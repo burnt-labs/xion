@@ -10,6 +10,11 @@ set -euo pipefail
 lib="${1:?library file name, e.g. libwasmvm_muslc.x86_64.a}"
 dest="${2:?destination directory}"
 
+# The marker only means "the library was staged by this run". Clear it first so a
+# marker left by an earlier private build cannot make a public rebuild in the same
+# working tree skip the public download (exit 3 below leaves it absent).
+rm -f "${dest}/.libwasmvm-from-module"
+
 modpath="$(go list -m -f '{{.Path}}' all 2>/dev/null \
   | grep -E '^github\.com/CosmWasm/wasmvm(/v[0-9]+)?$' | head -1 || true)"
 [ -n "${modpath}" ] || exit 3
