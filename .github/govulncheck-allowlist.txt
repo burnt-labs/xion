@@ -25,3 +25,12 @@ GO-2026-4513  # shamaton/msgpack v2.4.1 denial of service. Transitive, reached
               # only through decoding paths that do not take untrusted input.
 GO-2026-4740  # shamaton/msgpack v2.4.1 denial of service. As above.
 GO-2026-5932  # golang.org/x/crypto/openpgp is unmaintained by design.
+
+# --- Fix available, blocked on the toolchain -------------------------------
+# Debt, not a decision. Delete these lines when go.mod moves to go1.26.11.
+GO-2026-6859  # net/http HTTP/1 MaxBytesReader header race, fixed in go1.26.11.
+              # go1.26.11 rejects the Barretenberg static library that
+              # barretenberg-go v0.6.1 ships (SHT_LLVM_LINKER_OPTIONS section,
+              # "disallowed ELF embedded linker options section"), so xiond
+              # does not build on it until barretenberg-go publishes a library
+              # without that section. Tracked in ENG-2062.
