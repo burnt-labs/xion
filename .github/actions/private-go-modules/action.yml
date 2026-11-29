@@ -20,9 +20,10 @@ runs:
       env:
         PRIVATE_MODULES_TOKEN: ${{ inputs.token }}
       run: |
+        # grep exits 1 when go.mod pulls no private modules; that is the public case.
         mods="$(cat go.mod e2e_tests/go.mod 2>/dev/null \
           | grep -oE 'github\.com/burnt-labs/[A-Za-z0-9._-]*(_priv|_private)\b' \
-          | sort -u | paste -sd, -)"
+          | sort -u | paste -sd, - || true)"
         if [ -z "${mods}" ]; then
           echo "go.mod pulls no private modules; nothing to configure"
           exit 0
