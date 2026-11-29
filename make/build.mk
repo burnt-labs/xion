@@ -25,6 +25,18 @@ GORELEASER_RELEASE ?= false
 GORELEASER_SKIP_FLAGS ?= ""
 XION_IMAGE ?= xiond:local
 
+# A go.mod that pulls the private security forks (modules named *_priv or
+# *_private) needs GOPRIVATE and credentials inside the goreleaser container.
+# Both stay empty for a public build, so these targets are identical in xion
+# and xion_private. Put a ~/.netrc-style file at ./.netrc (gitignored) or in
+# $HOME and it is mounted read-only. In CI the private-go-modules action sets
+# GOPRIVATE and writes ~/.netrc.
+GOPRIVATE ?= $(shell cat $(CURDIR)/go.mod $(CURDIR)/e2e_tests/go.mod 2>/dev/null | grep -oE 'github\.com/burnt-labs/[A-Za-z0-9._-]*(_priv|_private)\b' | sort -u | paste -sd, -)
+NETRC_FILE ?= $(if $(GOPRIVATE),$(firstword $(wildcard $(CURDIR)/.netrc $(HOME)/.netrc)))
+NETRC_MOUNT := $(if $(NETRC_FILE),--volume $(NETRC_FILE):/root/.netrc:ro,)
+COMMA := ,
+NETRC_SECRET := $(if $(NETRC_FILE),--secret id=netrc$(COMMA)src=$(NETRC_FILE),)
+
 # Build tags processing
 build_tags = netgo
 ifeq ($(LEDGER_ENABLED),true)
@@ -107,6 +119,8 @@ endif
 build-all:
 	$(DOCKER) run --rm \
 		--env NODISTDIR=false \
+		--env GOPRIVATE=$(GOPRIVATE) \
+		$(NETRC_MOUNT) \
 		--env GORELEASER_CURRENT_TAG \
 		--platform linux/amd64 \
 		--volume $(CURDIR):/root/go/src/github.com/burnt-network/xion \
@@ -121,6 +135,8 @@ build-local:
 		--env NODISTDIR=true \
 		--env GORELEASER_KEY=$(GORELEASER_KEY) \
 		--env GORELEASER_CURRENT_TAG \
+		--env GOPRIVATE=$(GOPRIVATE) \
+		$(NETRC_MOUNT) \
 		--volume $(CURDIR):/root/go/src/github.com/burnt-network/xion \
 		--workdir /root/go/src/github.com/burnt-network/xion \
 		$(GORELEASER_CROSS_IMAGE):$(GORELEASER_CROSS_VERSION) \
@@ -138,6 +154,8 @@ build-docker:
 	  --progress=plain \
 	  --build-arg=GORELEASER_IMAGE=$(GORELEASER_IMAGE) \
 	  --build-arg=GORELEASER_VERSION=$(GORELEASER_VERSION) \
+	  --build-arg=GOPRIVATE=$(GOPRIVATE) \
+	  $(NETRC_SECRET) \
 	  --tag $(XION_IMAGE) .
 
 build-docker-arm64 build-docker-amd64:

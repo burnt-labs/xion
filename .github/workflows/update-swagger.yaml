@@ -15,6 +15,11 @@ jobs:
       - name: Check out code
         uses: actions/checkout@v7
 
+      - name: Configure access to private Go modules
+        uses: ./.github/actions/private-go-modules
+        with:
+          token: ${{ secrets.PRIVATE_MODULES_TOKEN }}
+
       - name: Generate Swagger
         env:
           DOCKER_IMAGE: ghcr.io/cosmos/proto-builder:0.15.0

@@ -34,6 +34,11 @@ jobs:
           go-version: ${{ env.GO_VERSION }}
           cache: false
 
+      - name: Configure access to private Go modules
+        uses: ./.github/actions/private-go-modules
+        with:
+          token: ${{ secrets.PRIVATE_MODULES_TOKEN }}
+
       - name: Build Linux Binary
         env:
           GORELEASER_KEY: ${{ secrets.GORELEASER_KEY }}
@@ -64,6 +69,9 @@ jobs:
           binary="${binaries[0]}"
           file "$binary"
           "$binary" version --long
+          # No-op for a public build; for a build from the private security
+          # forks, checks that the binary really contains them.
+          ./scripts/verify-private-build.sh "$binary"
 
           if readelf -l "$binary" | grep -q INTERP; then
             echo "$binary unexpectedly has an ELF interpreter"
