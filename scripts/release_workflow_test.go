@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -20,11 +21,13 @@ type releaseStep struct {
 }
 
 type releaseJob struct {
-	Uses            string        `json:"uses"`
-	Needs           any           `json:"needs"`
-	If              string        `json:"if"`
-	ContinueOnError any           `json:"continue-on-error"`
-	Steps           []releaseStep `json:"steps"`
+	Uses            string         `json:"uses"`
+	Needs           any            `json:"needs"`
+	If              string         `json:"if"`
+	ContinueOnError any            `json:"continue-on-error"`
+	Steps           []releaseStep  `json:"steps"`
+	Secrets         any            `json:"secrets"`
+	Permissions     map[string]any `json:"permissions"`
 }
 
 // releasePrivateSkip is the condition create-release.yaml puts on the public
@@ -438,5 +441,62 @@ func TestPublishPackagesOnlySkipsDownstream(t *testing.T) {
 	args, _ := goreleaser.With["args"].(string)
 	if !strings.HasSuffix(args, "--skip=announce,validate,homebrew") {
 		t.Fatalf("GoReleaser in publish-fury does not always skip Homebrew: %q", args)
+	}
+}
+
+// A private build hands its binaries to validators through the shared
+// distribution flow. The job must be pinned, fail closed outside xion_private,
+// wait for the draft release, and nothing else may wait for it.
+func TestReleasePublishesToValidators(t *testing.T) {
+	jobs := readReleaseWorkflow(t, "create-release.yaml")
+	job, ok := jobs["publish-validators"]
+	if !ok {
+		t.Fatal("create-release.yaml has no publish-validators job")
+	}
+	if !regexp.MustCompile(`^burnt-labs/github-workflows/\.github/workflows/validator-dist\.yml@[0-9a-f]{40}$`).MatchString(job.Uses) {
+		t.Fatalf("publish-validators is not pinned to a full commit: %q", job.Uses)
+	}
+	if job.Secrets != "inherit" {
+		t.Fatalf("publish-validators secrets = %v, want inherit", job.Secrets)
+	}
+	if job.Permissions["contents"] != "read" || len(job.Permissions) != 1 {
+		t.Fatalf("publish-validators permissions = %v, want contents: read only", job.Permissions)
+	}
+	needs := releaseNeeds(t, job)
+	for _, dep := range []string{"check-ref", "create-private-release"} {
+		if !slices.Contains(needs, dep) {
+			t.Errorf("publish-validators does not wait for %s", dep)
+		}
+	}
+	for _, want := range []string{"needs.check-ref.outputs.private == 'true'", "github.repository == 'burnt-labs/xion_private'", "'-sec'"} {
+		if !strings.Contains(job.If, want) {
+			t.Errorf("publish-validators condition %q lacks %s", job.If, want)
+		}
+	}
+	for name, other := range jobs {
+		if slices.Contains(releaseNeeds(t, other), "publish-validators") {
+			t.Errorf("%s waits for publish-validators; nothing may depend on it", name)
+		}
+	}
+
+	// The policy downloads exactly the artifacts the draft release collects,
+	// and only xion_private may publish.
+	download, _ := releaseStepByName(t, jobs["create-private-release"], "Download binaries")
+	pattern, _ := download.With["pattern"].(string)
+	b, err := os.ReadFile(filepath.Join("..", ".github", "dist-policy.jsonc"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	policy := string(b)
+	for _, want := range []string{
+		`"artifactPattern": "` + pattern + `"`,
+		`"repository": "burnt-labs/xion_private"`,
+		`"githubEnvironment": "validator-release"`,
+		`"source": "xiond-linux-amd64"`,
+		`"source": "xiond-linux-arm64"`,
+	} {
+		if !strings.Contains(policy, want) {
+			t.Errorf("dist-policy.jsonc lacks %s", want)
+		}
 	}
 }

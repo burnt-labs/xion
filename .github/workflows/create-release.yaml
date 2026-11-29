@@ -192,3 +192,19 @@ jobs:
             --prerelease \
             --title "${GITHUB_REF_NAME}" \
             --notes "Private security build of ${GITHUB_SHA}. Linux amd64 and arm64 binaries with SHA-256 checksums. Do not publish this release or share the binaries beyond the validator set before disclosure."
+
+  # Private build: hand the binaries to validators through the validator
+  # distribution service. Runs only in xion_private (the policy refuses any
+  # other repository), only for a -sec tag, and only after the draft release
+  # exists. The credential is a secret of the validator-release environment,
+  # which only v*-sec* tags may use. Nothing public waits on this job.
+  publish-validators:
+    name: Publish to validators (private)
+    needs:
+      - check-ref
+      - create-private-release
+    if: needs.check-ref.outputs.private == 'true' && github.repository == 'burnt-labs/xion_private' && contains(github.ref_name, '-sec')
+    permissions:
+      contents: read
+    uses: burnt-labs/github-workflows/.github/workflows/validator-dist.yml@e5008eeb68f28942354495d9dcadae6066be1157 # unreleased
+    secrets: inherit
