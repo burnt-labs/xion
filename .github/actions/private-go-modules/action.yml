@@ -1,0 +1,37 @@
+name: Configure access to private Go modules
+description: >-
+  Give the job access to the private burnt-labs forks that go.mod resolves to
+  (modules named *_priv or *_private). Does nothing when go.mod pulls none,
+  so the same workflows run unmodified in both xion and xion_private.
+
+inputs:
+  token:
+    description: >-
+      Token with read access to the private fork repositories. Only needed
+      when go.mod pulls private forks.
+    required: false
+    default: ""
+
+runs:
+  using: composite
+  steps:
+    - name: Configure access to private Go modules
+      shell: bash
+      env:
+        PRIVATE_MODULES_TOKEN: ${{ inputs.token }}
+      run: |
+        mods="$(cat go.mod e2e_tests/go.mod 2>/dev/null \
+          | grep -oE 'github\.com/burnt-labs/[A-Za-z0-9._-]*(_priv|_private)\b' \
+          | sort -u | paste -sd, -)"
+        if [ -z "${mods}" ]; then
+          echo "go.mod pulls no private modules; nothing to configure"
+          exit 0
+        fi
+        if [ -z "${PRIVATE_MODULES_TOKEN}" ]; then
+          echo "::error::go.mod pulls private modules (${mods}) but PRIVATE_MODULES_TOKEN is not set; it needs read access to those repositories"
+          exit 1
+        fi
+        # make build-local mounts ~/.netrc read-only into the goreleaser container.
+        umask 077
+        printf 'machine github.com\nlogin x-access-token\npassword %s\n' "${PRIVATE_MODULES_TOKEN}" > "${HOME}/.netrc"
+        echo "GOPRIVATE=${mods}" >> "${GITHUB_ENV}"

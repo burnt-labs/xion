@@ -25,6 +25,11 @@ jobs:
           go-version: ${{ steps.go-version.outputs.version }}
           cache: false
 
+      - name: Configure access to private Go modules
+        uses: ./.github/actions/private-go-modules
+        with:
+          token: ${{ secrets.PRIVATE_MODULES_TOKEN }}
+
       - name: golangci-lint-xiond
         uses: golangci/golangci-lint-action@v9
         with:

@@ -3,7 +3,10 @@
 # Protobuf configuration
 protoVer=0.17.1
 protoImageName=ghcr.io/cosmos/proto-builder:$(protoVer)
-protoImage=$(shell which docker) run --rm -v $(CURDIR):/workspace --workdir /workspace -e GOTOOLCHAIN=auto $(protoImageName)
+# proto-gen.sh downloads cosmos-sdk and wasmd; for a private build those resolve to
+# the private forks, so the container gets GOPRIVATE and the read-only netrc that
+# make/build.mk selects. Both are empty for a public build.
+protoImage=$(shell which docker) run --rm -v $(CURDIR):/workspace --workdir /workspace -e GOTOOLCHAIN=auto -e GOPRIVATE=$(GOPRIVATE) $(NETRC_MOUNT) $(protoImageName)
 HTTPS_GIT := https://github.com/burnt-labs/xion.git
 
 # Generate all protobuf files with full pipeline

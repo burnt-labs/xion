@@ -7,6 +7,9 @@ on:
     tags:
       - 'v[0-9]+\.[0-9]+\.[0-9]+'
       - 'v[0-9]+\.[0-9]+\.[0-9]+-rc[0-9]+'
+      # Private security builds (never published; see create-private-release)
+      - 'v[0-9]+\.[0-9]+\.[0-9]+-sec'
+      - 'v[0-9]+\.[0-9]+\.[0-9]+-sec-rc[0-9]+'
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -22,18 +25,38 @@ jobs:
   # A manual run from a branch would hand the branch name to GoReleaser as the
   # release tag, and from the default branch would also push `latest`. Every
   # other job waits on this check.
+  #
+  # It also decides the mode. A private build (a -sec or -sec-rcN tag, or any
+  # run in a repository other than burnt-labs/xion) builds the Linux binaries
+  # and attaches them to a draft prerelease in this repository, and publishes
+  # nothing anywhere else. Everything else is the public release.
   check-ref:
     name: Check release tag
     runs-on: ubicloud-standard-2
+    outputs:
+      private: ${{ steps.mode.outputs.private }}
     steps:
       - name: Require a release tag ref
         env:
           REF_TYPE: ${{ github.ref_type }}
           REF_NAME: ${{ github.ref_name }}
         run: |
-          if [ "$REF_TYPE" != "tag" ] || ! [[ "$REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-rc[0-9]+)?$ ]]; then
-            echo "::error::Create Release runs only on a release tag (vX.Y.Z or vX.Y.Z-rcN), not ${REF_TYPE} '${REF_NAME}'"
+          if [ "$REF_TYPE" != "tag" ] || ! [[ "$REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-rc[0-9]+|-sec|-sec-rc[0-9]+)?$ ]]; then
+            echo "::error::Create Release runs only on a release tag (vX.Y.Z, vX.Y.Z-rcN, vX.Y.Z-sec or vX.Y.Z-sec-rcN), not ${REF_TYPE} '${REF_NAME}'"
             exit 1
+          fi
+
+      - name: Decide public or private
+        id: mode
+        env:
+          REF_NAME: ${{ github.ref_name }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          if [[ "$REF_NAME" =~ -sec(-rc[0-9]+)?$ ]] || [ "$REPOSITORY" != "burnt-labs/xion" ]; then
+            echo "private=true" >> "$GITHUB_OUTPUT"
+            echo "Private build: binaries and a draft prerelease only, nothing is published"
+          else
+            echo "private=false" >> "$GITHUB_OUTPUT"
           fi
 
   # CI checks run in parallel with builds — they don't block each other,
@@ -42,30 +65,35 @@ jobs:
   lint:
     name: Golang CI Lint
     needs: check-ref
+    if: needs.check-ref.outputs.private != 'true'
     uses: ./.github/workflows/golangci-lint.yaml
     secrets: inherit
 
   update-swagger:
     name: Update Swagger
     needs: check-ref
+    if: needs.check-ref.outputs.private != 'true'
     uses: ./.github/workflows/update-swagger.yaml
     secrets: inherit
 
   unit-tests:
     name: Go Unit Tests
     needs: check-ref
+    if: needs.check-ref.outputs.private != 'true'
     uses: ./.github/workflows/tests.yaml
     secrets: inherit
 
   vulncheck:
     name: Vulnerability Scan
     needs: check-ref
+    if: needs.check-ref.outputs.private != 'true'
     uses: ./.github/workflows/govulncheck.yaml
     secrets: inherit
 
   build-darwin:
     name: Build Darwin Binaries
     needs: check-ref
+    if: needs.check-ref.outputs.private != 'true'
     uses: ./.github/workflows/binaries-darwin.yaml
     secrets: inherit
 
@@ -122,3 +150,45 @@ jobs:
       - e2e-tests
     uses: ./.github/workflows/exec-goreleaser.yaml
     secrets: inherit
+
+  # Private build: the Linux binaries and their checksums on a draft prerelease
+  # in this repository. A draft release does not fire the release "published"
+  # event, so nothing downstream (Gemfury, Homebrew, packages, registries) runs.
+  create-private-release:
+    name: Create Draft GitHub Release (private)
+    needs:
+      - check-ref
+      - build-linux
+    if: needs.check-ref.outputs.private == 'true'
+    runs-on: ubicloud-standard-2
+    permissions:
+      contents: write
+    steps:
+      - name: Download binaries
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: dist
+          pattern: xiond-linux-*
+          merge-multiple: true
+
+      - name: Collect binaries and checksums
+        run: |
+          mkdir -p release
+          find dist -type f -name 'xiond-linux-*' -exec cp {} release/ \;
+          test -f release/xiond-linux-amd64
+          test -f release/xiond-linux-arm64
+          chmod +x release/xiond-linux-*
+          cd release
+          sha256sum xiond-linux-* > "xiond-${GITHUB_REF_NAME}-checksums.txt"
+          cat "xiond-${GITHUB_REF_NAME}-checksums.txt"
+
+      - name: Create draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${GITHUB_REF_NAME}" release/* \
+            --repo "${GITHUB_REPOSITORY}" \
+            --draft \
+            --prerelease \
+            --title "${GITHUB_REF_NAME}" \
+            --notes "Private security build of ${GITHUB_SHA}. Linux amd64 and arm64 binaries with SHA-256 checksums. Do not publish this release or share the binaries beyond the validator set before disclosure."
