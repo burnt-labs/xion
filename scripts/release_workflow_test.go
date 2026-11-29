@@ -27,6 +27,10 @@ type releaseJob struct {
 	Steps           []releaseStep `json:"steps"`
 }
 
+// releasePrivateSkip is the condition create-release.yaml puts on the public
+// release gates so a private build skips them.
+const releasePrivateSkip = "needs.check-ref.outputs.private != 'true'"
+
 func readReleaseWorkflow(t *testing.T, name string) map[string]releaseJob {
 	t.Helper()
 	b, err := os.ReadFile(filepath.Join("..", ".github", "workflows", name))
@@ -96,8 +100,15 @@ func TestReleasePublicationGates(t *testing.T) {
 		if !ok {
 			t.Fatalf("missing job %s", name)
 		}
-		if j.If != "" || (j.ContinueOnError != nil && j.ContinueOnError != false) {
+		// The only condition allowed is the one that skips the public gates
+		// for a private build (a -sec tag or a repository other than xion);
+		// the jobs that publish run only after every one of them succeeds,
+		// and a skipped gate skips them too.
+		if (j.If != "" && j.If != releasePrivateSkip) || (j.ContinueOnError != nil && j.ContinueOnError != false) {
 			t.Fatalf("%s overrides the successful-dependency gate", name)
+		}
+		if name != "vulncheck" && j.If != "" {
+			t.Fatalf("%s must not carry a condition of its own", name)
 		}
 	}
 	for _, name := range []string{"push-docker", "create-release"} {

@@ -35,4 +35,9 @@ runs:
         # make build-local mounts ~/.netrc read-only into the goreleaser container.
         umask 077
         printf 'machine github.com\nlogin x-access-token\npassword %s\n' "${PRIVATE_MODULES_TOKEN}" > "${HOME}/.netrc"
+        # The proto-builder container runs as uid 1000, not the runner's uid, so
+        # it can read the file only if it is world-readable. The runner is a
+        # single-job ephemeral VM; the token is read-only and short-lived.
+        chmod 0644 "${HOME}/.netrc"
+        echo "PRIVATE_NETRC=${HOME}/.netrc" >> "${GITHUB_ENV}"
         echo "GOPRIVATE=${mods}" >> "${GITHUB_ENV}"

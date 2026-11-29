@@ -26,6 +26,11 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
+      - name: Configure access to private Go modules
+        uses: ./.github/actions/private-go-modules
+        with:
+          token: ${{ secrets.PRIVATE_MODULES_TOKEN }}
+
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4
 
@@ -56,6 +61,9 @@ jobs:
             COMMIT=${{ github.sha }}
             VERSION=${{ github.ref_name }}
             PREBUILT_BINARY=${{ env.PREBUILT_BINARY }}
+            GOPRIVATE=${{ env.GOPRIVATE }}
+          # Empty for a public build; the Dockerfile mounts it only for the build step.
+          secret-files: ${{ env.PRIVATE_NETRC && format('netrc={0}', env.PRIVATE_NETRC) || '' }}
 
       - name: Save Docker Image
         working-directory: ${{ runner.temp }}
