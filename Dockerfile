@@ -36,9 +36,9 @@ COPY . .
 
 # Build xiond binary
 # The private security forks need credentials: pass a netrc file as the BuildKit
-# secret "netrc" (make build-docker does this when GOPRIVATE is set and ./.netrc
-# or ~/.netrc exists); it is never written to an image layer. Both are empty and
-# ignored for a public build.
+# secret "netrc" (make build-docker does this when GOPRIVATE is set and
+# $PRIVATE_NETRC or ./.netrc exists); it is never written to an image layer.
+# Both are empty and ignored for a public build.
 ARG PREBUILT_BINARY
 ARG GOPRIVATE=""
 ENV PREBUILT_BINARY=${PREBUILT_BINARY} \

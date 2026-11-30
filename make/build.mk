@@ -28,11 +28,12 @@ XION_IMAGE ?= xiond:local
 # A go.mod that pulls the private security forks (modules named *_priv or
 # *_private) needs GOPRIVATE and credentials inside the goreleaser container.
 # Both stay empty for a public build, so these targets are identical in xion
-# and xion_private. Put a ~/.netrc-style file at ./.netrc (gitignored) or in
-# $HOME and it is mounted read-only. In CI the private-go-modules action sets
-# GOPRIVATE and writes ~/.netrc.
+# and xion_private. Put a netrc-style file for github.com at ./.netrc
+# (gitignored), or point PRIVATE_NETRC at one; it is mounted read-only. Your
+# own ~/.netrc is never used, because it may hold credentials for other hosts.
+# In CI the private-go-modules action sets GOPRIVATE and PRIVATE_NETRC.
 GOPRIVATE ?= $(shell cat $(CURDIR)/go.mod $(CURDIR)/e2e_tests/go.mod 2>/dev/null | grep -oE 'github\.com/burnt-labs/[A-Za-z0-9._-]*(_priv|_private)\b' | sort -u | paste -sd, -)
-NETRC_FILE ?= $(if $(GOPRIVATE),$(firstword $(wildcard $(CURDIR)/.netrc $(HOME)/.netrc)))
+NETRC_FILE ?= $(if $(GOPRIVATE),$(firstword $(wildcard $(PRIVATE_NETRC) $(CURDIR)/.netrc)))
 NETRC_MOUNT := $(if $(NETRC_FILE),--volume $(NETRC_FILE):/root/.netrc:ro,)
 COMMA := ,
 NETRC_SECRET := $(if $(NETRC_FILE),--secret id=netrc$(COMMA)src=$(NETRC_FILE),)

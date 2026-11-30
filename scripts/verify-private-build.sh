@@ -25,6 +25,19 @@ for m in ${mods}; do
   grep -q "${m}" "${version}" || { echo "::error::${binary} was not built against ${m}"; exit 1; }
 done
 
+# The path alone proves nothing about which revision was built. Every private
+# replace in go.mod must show up in the binary's build dependencies with its
+# exact version ("<module> => <private module>@<version>"). Handles both the
+# single-line and the block form of replace. `version --long` ends with a blank
+# line, hence the NF guard before indexing from the end.
+replaced="$(awk '
+  { for (i = 1; i < NF; i++) if ($i == "=>" && $(i+1) ~ /^github\.com\/burnt-labs\/[A-Za-z0-9._-]*(_priv|_private)(\/|$)/) print $(i+1), $(i+2) }
+' go.mod)"
+while read -r path ver; do
+  [ -n "${path}" ] || continue
+  awk -v want="${path}@${ver}" 'NF >= 2 && $(NF-1) == "=>" && $NF == want { found = 1 } END { exit !found }' "${version}" || { echo "::error::${binary} was not built against ${path}@${ver}"; exit 1; }
+done <<< "${replaced}"
+
 sums=".github/private-checksums.txt"
 if [ -f "${sums}" ]; then
   modpath="$(go list -m -f '{{.Path}}' all | grep -E '^github\.com/CosmWasm/wasmvm(/v[0-9]+)?$' | head -1)"

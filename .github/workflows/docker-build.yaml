@@ -30,6 +30,8 @@ jobs:
         uses: ./.github/actions/private-go-modules
         with:
           token: ${{ secrets.PRIVATE_MODULES_TOKEN }}
+          download: false
+          keep-credentials: true
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4
@@ -64,6 +66,10 @@ jobs:
             GOPRIVATE=${{ env.GOPRIVATE }}
           # Empty for a public build; the Dockerfile mounts it only for the build step.
           secret-files: ${{ env.PRIVATE_NETRC && format('netrc={0}', env.PRIVATE_NETRC) || '' }}
+
+      - name: Remove private module credentials
+        if: always()
+        run: rm -f "${PRIVATE_NETRC:-}"
 
       - name: Save Docker Image
         working-directory: ${{ runner.temp }}

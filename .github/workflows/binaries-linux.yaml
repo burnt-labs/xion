@@ -38,6 +38,7 @@ jobs:
         uses: ./.github/actions/private-go-modules
         with:
           token: ${{ secrets.PRIVATE_MODULES_TOKEN }}
+          keep-credentials: true
 
       - name: Build Linux Binary
         env:
@@ -56,6 +57,10 @@ jobs:
             echo "::error::static link still depends on shared libraries at runtime"
             exit 1
           fi
+
+      - name: Remove private module credentials
+        if: always()
+        run: rm -f "${PRIVATE_NETRC:-}"
 
       - name: Verify Linux Binary
         run: |

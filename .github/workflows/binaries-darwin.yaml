@@ -34,6 +34,13 @@ jobs:
           go-version: ${{ env.GO_VERSION }}
           cache: false
 
+      - name: Configure access to private Go modules
+        uses: ./.github/actions/private-go-modules
+        with:
+          token: ${{ secrets.PRIVATE_MODULES_TOKEN }}
+          download: false
+          keep-credentials: true
+
       - name: Build darwin Binary
         env:
           GORELEASER_KEY: ${{ secrets.GORELEASER_KEY }}
@@ -44,6 +51,10 @@ jobs:
           GORELEASER_CURRENT_TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
         run: |
           make build-${{ matrix.os }}-${{ matrix.arch }}
+
+      - name: Remove private module credentials
+        if: always()
+        run: rm -f "${PRIVATE_NETRC:-}"
 
       - name: Upload Binary
         uses: actions/upload-artifact@v7

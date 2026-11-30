@@ -10,6 +10,7 @@ permissions:
 
 jobs:
   build-release:
+    if: github.repository == 'burnt-labs/xion'
     runs-on: ubicloud-standard-2
 
     steps:
