@@ -656,7 +656,7 @@ func TestVerifyPrivateBuildChecksExactVersions(t *testing.T) {
 				t.Fatal(err)
 			}
 			bin := filepath.Join(dir, "xiond")
-			if err := os.WriteFile(bin, []byte("#!/bin/sh\ncat <<'EOF'\n"+deps(c.wasmd)+"EOF\n"), 0o755); err != nil {
+			if err := os.WriteFile(bin, []byte("#!/bin/sh\ncat <<'EOF'\n"+deps(c.wasmd)+"\nEOF\n"), 0o755); err != nil {
 				t.Fatal(err)
 			}
 			cmd := exec.Command("bash", script, bin)
@@ -664,6 +664,70 @@ func TestVerifyPrivateBuildChecksExactVersions(t *testing.T) {
 			out, err := cmd.CombinedOutput()
 			if (err == nil) != c.pass {
 				t.Fatalf("pass=%v, err=%v: %s", c.pass, err, out)
+			}
+		})
+	}
+}
+
+// The action must delete ~/.netrc only when this invocation wrote it: a
+// download:false call never touches the host file, so a pre-existing one
+// survives, while a download:true call that created it removes it again.
+func TestPrivateModuleActionKeepsPreexistingHostNetrc(t *testing.T) {
+	raw, err := os.ReadFile(filepath.Join("..", ".github", "actions", "private-go-modules", "action.yml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var a struct {
+		Runs struct {
+			Steps []releaseStep `json:"steps"`
+		} `json:"runs"`
+	}
+	if err := yaml.Unmarshal(raw, &a); err != nil {
+		t.Fatal(err)
+	}
+	var run string
+	for _, s := range a.Runs.Steps {
+		if strings.Contains(s.Run, "PRIVATE_MODULES_TOKEN") {
+			run = s.Run
+		}
+	}
+	if run == "" {
+		t.Fatal("no credentials step in the action")
+	}
+	const existing = "machine example.com login other password keep\n"
+	for _, c := range []struct {
+		name, download string
+		preexisting    bool
+		wantHostNetrc  bool
+	}{
+		{"container-only call keeps an existing host netrc", "false", true, true},
+		{"container-only call creates no host netrc", "false", false, false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			dir, home, tmp := t.TempDir(), t.TempDir(), t.TempDir()
+			if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module x\n\nrequire github.com/burnt-labs/wasmd_private v1.0.0\n"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			hostNetrc := filepath.Join(home, ".netrc")
+			if c.preexisting {
+				if err := os.WriteFile(hostNetrc, []byte(existing), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			cmd := exec.Command("bash", "-e", "-c", run)
+			cmd.Dir = dir
+			cmd.Env = append(os.Environ(),
+				"HOME="+home, "RUNNER_TEMP="+tmp, "GITHUB_ENV="+filepath.Join(tmp, "env"),
+				"PRIVATE_MODULES_TOKEN=tok", "DOWNLOAD_MODULES="+c.download, "KEEP_CREDENTIALS=false")
+			if out, err := cmd.CombinedOutput(); err != nil {
+				t.Fatalf("%v: %s", err, out)
+			}
+			got, err := os.ReadFile(hostNetrc)
+			if c.wantHostNetrc && (err != nil || string(got) != existing) {
+				t.Fatalf("host netrc = %q, %v; want it untouched", got, err)
+			}
+			if !c.wantHostNetrc && err == nil {
+				t.Fatalf("host netrc was created: %q", got)
 			}
 		})
 	}
