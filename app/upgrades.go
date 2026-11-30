@@ -4,13 +4,10 @@ import (
 	"context"
 	"fmt"
 
-	"cosmossdk.io/collections"
-
 	"github.com/cosmos/cosmos-sdk/baseapp"
 	storetypes "github.com/cosmos/cosmos-sdk/store/v2/types"
 	sdktypes "github.com/cosmos/cosmos-sdk/types"
 	"github.com/cosmos/cosmos-sdk/types/module"
-	"github.com/cosmos/cosmos-sdk/x/feegrant"
 	upgradetypes "github.com/cosmos/cosmos-sdk/x/upgrade/types"
 )
 
@@ -108,43 +105,8 @@ func (app *WasmApp) NextUpgradeHandler(ctx context.Context, plan upgradetypes.Pl
 		panic(fmt.Sprintf("failed to run migrations: %s", err))
 	}
 
-	// v33
-	if err := app.migrateFeeAllowanceQueueValues(sdkCtx); err != nil {
-		return nil, fmt.Errorf("migrate feegrant queue values: %w", err)
-	}
-
 	sdkCtx.Logger().Info("upgrade complete", "name", plan.Name)
 	return migrations, err
-}
-
-// migrateFeeAllowanceQueueValues rewrites the fee allowance queue entries that
-// cosmossdk.io/x/feegrant stored with an empty value to the BoolValue encoding
-// the SDK v0.55 feegrant keeper reads. RemoveExpiredAllowances decodes the value
-// of every expired entry, and BoolValue rejects an empty one, so a single legacy
-// entry fails the feegrant EndBlocker once it expires. The module kept consensus
-// version 2, so RunMigrations does not cover this. Entries already holding a
-// value are left alone, which makes the rewrite idempotent.
-func (app *WasmApp) migrateFeeAllowanceQueueValues(ctx sdktypes.Context) error {
-	value, err := collections.BoolValue.Encode(true)
-	if err != nil {
-		return err
-	}
-	store := ctx.KVStore(app.GetKey(feegrant.StoreKey))
-	it := storetypes.KVStorePrefixIterator(store, feegrant.FeeAllowanceQueueKeyPrefix)
-	var legacy [][]byte
-	for ; it.Valid(); it.Next() {
-		if len(it.Value()) == 0 {
-			legacy = append(legacy, it.Key())
-		}
-	}
-	if err := it.Close(); err != nil {
-		return err
-	}
-	for _, key := range legacy {
-		store.Set(key, value)
-	}
-	ctx.Logger().Info("migrated feegrant queue values", "entries", len(legacy))
-	return nil
 }
 
 // isModuleInitialized checks if a module has been initialized by checking if its params exist.
