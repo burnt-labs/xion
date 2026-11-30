@@ -171,15 +171,17 @@ jobs:
       # The docker and e2e jobs need the Darwin build, which a private build
       # skips, so e2e is gated here instead: Build and Test (lint, vulncheck,
       # swagger, unit tests, docker build, e2e) must already have passed on
-      # exactly this commit. Run it with workflow_dispatch on the branch if the
-      # commit did not come through a pull request.
+      # exactly this commit. Only a workflow_dispatch run counts: a pull-request
+      # run checks out the synthetic merge commit (the head plus its base), so
+      # it can pass on a tree that is not the tagged one. Run Build and Test
+      # with workflow_dispatch on the branch before tagging.
       - name: Require a passing Build and Test run on this commit
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          passed="$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/build-test.yaml/runs?head_sha=${GITHUB_SHA}&status=success&per_page=1" --jq '.total_count')"
+          passed="$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/build-test.yaml/runs?head_sha=${GITHUB_SHA}&event=workflow_dispatch&status=success&per_page=1" --jq '.total_count')"
           if [ "${passed}" -lt 1 ]; then
-            echo "::error::no successful Build and Test run on ${GITHUB_SHA}; run it on this commit (workflow_dispatch) before tagging"
+            echo "::error::no successful Build and Test run on ${GITHUB_SHA}; run Build and Test on this commit with workflow_dispatch before tagging"
             exit 1
           fi
 

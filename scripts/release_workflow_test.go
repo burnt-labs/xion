@@ -499,7 +499,8 @@ func TestReleasePublishesToValidators(t *testing.T) {
 // checks a public release passes. Lint, swagger, unit tests and the
 // vulnerability scan run in both modes and gate the private release, and the
 // private release also demands a passing Build and Test run (which includes
-// e2e) on the tagged commit.
+// e2e) on the tagged commit, run by workflow_dispatch so it tests that commit and
+// not a pull request's merge commit.
 func TestPrivateReleaseKeepsGates(t *testing.T) {
 	jobs := readReleaseWorkflow(t, "create-release.yaml")
 	gates := []string{"lint", "update-swagger", "unit-tests", "vulncheck"}
@@ -524,6 +525,11 @@ func TestPrivateReleaseKeepsGates(t *testing.T) {
 	}
 	if _, i := releaseStepByName(t, priv, "Require a passing Build and Test run on this commit"); i != 0 {
 		t.Errorf("the Build and Test check is step %d, want the first step", i)
+	}
+	// A pull-request run tests the synthetic merge commit, not the tagged
+	// head, so only a manual run on the branch proves the tagged tree.
+	if step, _ := releaseStepByName(t, priv, "Require a passing Build and Test run on this commit"); !strings.Contains(step.Run, "event=workflow_dispatch") || !strings.Contains(step.Run, "head_sha=${GITHUB_SHA}") {
+		t.Errorf("the Build and Test check must match head_sha=${GITHUB_SHA} and event=workflow_dispatch: %q", step.Run)
 	}
 }
 
