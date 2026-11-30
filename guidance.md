@@ -1,11 +1,11 @@
 # Reviewer guidance
 
-Machine-maintained from weighted maintainer feedback. The available evidence remains one supply-chain rejection (weighted score: −0.3333; rejected title: “S2 on PR #599”). This weak, isolated signal does not establish a category-level preference.
+Machine-maintained from weighted maintainer feedback. Current category signals are based on one decision each; apply only the category preferences recorded below.
 
 ## Do not flag
 
-No category exclusions established.
+- **Supply-chain findings** (weighted score: −0.5). Rejected example title: “S2 on PR #599”.
 
 ## Prioritize
 
-No category priorities established.
+- **Destructive-cleanup findings** (weighted score: +0.5). Keep prioritizing this category; the feedback records one acceptance and no rejections.

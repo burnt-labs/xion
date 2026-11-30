@@ -1,45 +1,81 @@
 {
   "categories": {
+    "destructive-cleanup": {
+      "accepts": 1,
+      "examples": [],
+      "rejects": 0,
+      "weighted_score": 0.5
+    },
     "supply-chain": {
       "accepts": 0,
       "examples": [
         "S2 on PR #599"
       ],
       "rejects": 1,
-      "weighted_score": -0.3333
+      "weighted_score": -0.5
     }
   },
-  "events": 1,
+  "events": 2,
   "funnel": {
     "already_posted": 0,
-    "by_severity": {},
-    "duration_s": 0.0,
-    "killed": 0,
+    "by_severity": {
+      "held": {
+        "low": 8
+      },
+      "killed": {
+        "high": 1
+      },
+      "posted": {
+        "medium": 3
+      },
+      "raised": {
+        "high": 2,
+        "low": 8,
+        "medium": 2
+      }
+    },
+    "duration_s": 1139.4,
+    "held": 8,
+    "held_by_stage": {
+      "no_scenario": 0,
+      "outside_diff": 0,
+      "pre_existing": 4,
+      "scanner_dismissed": 4,
+      "unreachable": 0
+    },
+    "killed": 1,
     "killed_by_stage": {
-      "dismissed": 0,
+      "dismissed": 1,
       "gated": 0,
       "merged": 0,
       "unanchored": 0,
       "unruled": 0
     },
-    "outcomes": {},
-    "posted": 0,
-    "raised": 0,
-    "refuted": 0,
-    "reviews": 0,
-    "tokens": {
-      "billed_input": 0,
-      "cache_write": 0,
-      "input": 0
+    "outcomes": {
+      "posted": 17
     },
-    "tokens_per_posted_finding": null,
+    "posted": 3,
+    "raised": 12,
+    "refuted": 1,
+    "reviews": 17,
+    "tokens": {
+      "billed_input": 3389124,
+      "cache_read": 304896,
+      "cache_write": 0,
+      "input": 3389124,
+      "output": 30141
+    },
+    "tokens_per_posted_finding": {
+      "billed_input": 1129708,
+      "output": 10047
+    },
     "window_days": 30
   },
-  "generated_at": "2026-11-16T19:54:47+00:00",
+  "generated_at": "2026-11-30T02:32:27+00:00",
   "users": {
     "2xburnt": {
-      "accepts": 0,
-      "rate": 0.3333,
+      "accepts": 1,
+      "rate": 0.5,
       "rejects": 1
     }
   }
