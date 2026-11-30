@@ -30,10 +30,6 @@ type releaseJob struct {
 	Permissions     map[string]any `json:"permissions"`
 }
 
-// releasePrivateSkip is the condition create-release.yaml puts on the public
-// release gates so a private build skips them.
-const releasePrivateSkip = "needs.check-ref.outputs.private != 'true'"
-
 func readReleaseWorkflow(t *testing.T, name string) map[string]releaseJob {
 	t.Helper()
 	b, err := os.ReadFile(filepath.Join("..", ".github", "workflows", name))
@@ -103,15 +99,12 @@ func TestReleasePublicationGates(t *testing.T) {
 		if !ok {
 			t.Fatalf("missing job %s", name)
 		}
-		// The only condition allowed is the one that skips the public gates
-		// for a private build (a -sec tag or a repository other than xion);
-		// the jobs that publish run only after every one of them succeeds,
-		// and a skipped gate skips them too.
-		if (j.If != "" && j.If != releasePrivateSkip) || (j.ContinueOnError != nil && j.ContinueOnError != false) {
+		// No condition of its own: a private build skips the jobs that
+		// publish because the docker and e2e jobs they wait for are skipped
+		// (they need the Darwin build, which a private build does not make),
+		// and a skipped dependency skips them too.
+		if j.If != "" || (j.ContinueOnError != nil && j.ContinueOnError != false) {
 			t.Fatalf("%s overrides the successful-dependency gate", name)
-		}
-		if name != "vulncheck" && j.If != "" {
-			t.Fatalf("%s must not carry a condition of its own", name)
 		}
 	}
 	for _, name := range []string{"push-docker", "create-release"} {
@@ -498,5 +491,180 @@ func TestReleasePublishesToValidators(t *testing.T) {
 		if !strings.Contains(policy, want) {
 			t.Errorf("dist-policy.jsonc lacks %s", want)
 		}
+	}
+}
+
+// A private build (a -sec tag, or any run outside burnt-labs/xion) attaches
+// binaries to a draft release and publishes nothing, but it must not skip the
+// checks a public release passes. Lint, swagger, unit tests and the
+// vulnerability scan run in both modes and gate the private release, and the
+// private release also demands a passing Build and Test run (which includes
+// e2e) on the tagged commit.
+func TestPrivateReleaseKeepsGates(t *testing.T) {
+	jobs := readReleaseWorkflow(t, "create-release.yaml")
+	gates := []string{"lint", "update-swagger", "unit-tests", "vulncheck"}
+	for _, name := range gates {
+		j, ok := jobs[name]
+		if !ok {
+			t.Fatalf("missing job %s", name)
+		}
+		if j.If != "" {
+			t.Errorf("%s is skipped for a private build: if=%q", name, j.If)
+		}
+	}
+	priv, ok := jobs["create-private-release"]
+	if !ok {
+		t.Fatal("missing create-private-release job")
+	}
+	deps := releaseNeeds(t, priv)
+	for _, gate := range append([]string{"check-ref", "build-linux"}, gates...) {
+		if !slices.Contains(deps, gate) {
+			t.Errorf("the private release can be created without %s succeeding", gate)
+		}
+	}
+	if _, i := releaseStepByName(t, priv, "Require a passing Build and Test run on this commit"); i != 0 {
+		t.Errorf("the Build and Test check is step %d, want the first step", i)
+	}
+}
+
+// Nothing in the private repository may publish to a registry, a package
+// feed, Homebrew or a downstream repository. The workflows are identical in
+// xion and xion_private, so every job that publishes carries the repository
+// guard itself, or waits (without always()) for a job that does.
+func TestPublishingJobsAreGuardedToXion(t *testing.T) {
+	const guard = "github.repository == 'burnt-labs/xion'"
+	for _, wf := range []string{"heighliner.yaml", "docker-push.yaml", "exec-goreleaser.yaml", "trigger-types.yaml", "publish-release.yaml"} {
+		jobs := readReleaseWorkflow(t, wf)
+		var guarded func(name string, seen map[string]bool) bool
+		guarded = func(name string, seen map[string]bool) bool {
+			if seen[name] {
+				return false
+			}
+			seen[name] = true
+			j := jobs[name]
+			if strings.Contains(j.If, guard) {
+				return true
+			}
+			if strings.Contains(j.If, "always()") {
+				return false
+			}
+			for _, dep := range releaseNeeds(t, j) {
+				if guarded(dep, seen) {
+					return true
+				}
+			}
+			return false
+		}
+		for name := range jobs {
+			if !guarded(name, map[string]bool{}) {
+				t.Errorf("%s: job %s can run in a repository other than burnt-labs/xion", wf, name)
+			}
+		}
+	}
+	// publish-fury is the package publisher, so it states the guard itself.
+	if fury := readReleaseWorkflow(t, "publish-release.yaml")["publish-fury"]; !strings.Contains(fury.If, guard) {
+		t.Errorf("publish-fury has no explicit repository guard: if=%q", fury.If)
+	}
+}
+
+// The private-module credentials are read-only, but they must not sit on disk
+// while branch code runs. Every job that keeps them for a container build
+// removes them in an always() step, and no workflow falls back to another
+// secret.
+func TestPrivateModuleCredentialsAreRemoved(t *testing.T) {
+	const action = "./.github/actions/private-go-modules"
+	files, err := filepath.Glob(filepath.Join("..", ".github", "workflows", "*.yaml"))
+	if err != nil || len(files) == 0 {
+		t.Fatalf("no workflows: %v", err)
+	}
+	for _, f := range files {
+		raw, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(string(raw), "BURNT_PAT_GITHUB_ACTIONS_TOKEN") {
+			t.Errorf("%s falls back to the broad automation token", filepath.Base(f))
+		}
+		var w struct {
+			Jobs map[string]struct {
+				Steps []struct {
+					Uses string         `json:"uses"`
+					If   string         `json:"if"`
+					Run  string         `json:"run"`
+					With map[string]any `json:"with"`
+				} `json:"steps"`
+			} `json:"jobs"`
+		}
+		if err := yaml.Unmarshal(raw, &w); err != nil {
+			t.Fatalf("%s: %v", f, err)
+		}
+		for name, job := range w.Jobs {
+			var uses, keep bool
+			var cleanup int
+			for _, step := range job.Steps {
+				if step.Uses == action {
+					uses = true
+					if tok, _ := step.With["token"].(string); tok != "${{ secrets.PRIVATE_MODULES_TOKEN }}" {
+						t.Errorf("%s/%s: private modules token is %q", filepath.Base(f), name, tok)
+					}
+					if k, _ := step.With["keep-credentials"].(bool); k {
+						keep = true
+					}
+				}
+				if step.If == "always()" && strings.TrimSpace(step.Run) == `rm -f "${PRIVATE_NETRC:-}"` {
+					cleanup++
+				}
+			}
+			if uses && keep && cleanup != 1 {
+				t.Errorf("%s/%s keeps the private credentials but has %d cleanup steps, want 1", filepath.Base(f), name, cleanup)
+			}
+			if uses && !keep && cleanup != 0 {
+				t.Errorf("%s/%s removes credentials it never keeps", filepath.Base(f), name)
+			}
+		}
+	}
+}
+
+// verify-private-build.sh must reject a binary built against the right private
+// module at the wrong version, not just one built without the module.
+func TestVerifyPrivateBuildChecksExactVersions(t *testing.T) {
+	gomod := "module example.com/x\n\ngo 1.26\n\nreplace (\n" +
+		"\tgithub.com/CosmWasm/wasmd => github.com/burnt-labs/wasmd_private v0.70.6-rc.4-xion.1\n" +
+		"\tgithub.com/CosmWasm/wasmvm/v3 => github.com/burnt-labs/wasmvm_priv/v3 v3.0.10-rc.4\n)\n" +
+		"replace github.com/cometbft/cometbft => github.com/burnt-labs/cometbft_private v0.40.1-rc2\n"
+	deps := func(wasmd string) string {
+		return "build_deps:\n" +
+			"- github.com/CosmWasm/wasmd@v0.70.5 => github.com/burnt-labs/wasmd_private@" + wasmd + "\n" +
+			"- github.com/CosmWasm/wasmvm/v3@v3.0.10 => github.com/burnt-labs/wasmvm_priv/v3@v3.0.10-rc.4\n" +
+			"- github.com/cometbft/cometbft@v0.40.0 => github.com/burnt-labs/cometbft_private@v0.40.1-rc2\n"
+	}
+	script, err := filepath.Abs("verify-private-build.sh")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		name, wasmd string
+		pass        bool
+	}{
+		{"exact versions", "v0.70.6-rc.4-xion.1", true},
+		{"older private wasmd", "v0.70.6-rc.3-xion.1", false},
+		{"version prefix only", "v0.70.6-rc.4-xion.10", false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			dir := t.TempDir()
+			if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte(gomod), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			bin := filepath.Join(dir, "xiond")
+			if err := os.WriteFile(bin, []byte("#!/bin/sh\ncat <<'EOF'\n"+deps(c.wasmd)+"EOF\n"), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			cmd := exec.Command("bash", script, bin)
+			cmd.Dir = dir
+			out, err := cmd.CombinedOutput()
+			if (err == nil) != c.pass {
+				t.Fatalf("pass=%v, err=%v: %s", c.pass, err, out)
+			}
+		})
 	}
 }

@@ -30,6 +30,7 @@ permissions:
 jobs:
   resolve-tag:
     name: Resolve Release Tag
+    if: github.repository == 'burnt-labs/xion'
     runs-on: ubicloud-standard-2
     outputs:
       tag: ${{ steps.tag.outputs.tag }}
@@ -56,6 +57,7 @@ jobs:
 
   publish-fury:
     name: Publish to Fury
+    if: github.repository == 'burnt-labs/xion'
     needs: resolve-tag
     runs-on: ubicloud-standard-2
 

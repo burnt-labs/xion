@@ -19,6 +19,8 @@ jobs:
         uses: ./.github/actions/private-go-modules
         with:
           token: ${{ secrets.PRIVATE_MODULES_TOKEN }}
+          download: false
+          keep-credentials: true
 
       - name: Generate Swagger
         env:
@@ -28,6 +30,10 @@ jobs:
           chmod -R o+wX client
           make proto-gen-swagger
           chmod -R o-w client/*
+
+      - name: Remove private module credentials
+        if: always()
+        run: rm -f "${PRIVATE_NETRC:-}"
 
       # Need to sort out using signed commits to use
       # - name: Commit if Changed
