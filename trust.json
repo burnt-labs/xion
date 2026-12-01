@@ -1,7 +1,9 @@
 {
   "files": {
-    "memory/notes/cli-bootstrap-temp-home-lifetime.md": "f6d98bb010fcd98ec63fececdec6af0c0beb626a26863c53094dd7e907418da9"
+    "guidance.md": "cc3e001f72796ae27de2a2e2c6fb6b8531fa061f4cf2c264af14b7853f8a907f",
+    "memory/notes/cli-bootstrap-temp-home-lifetime.md": "f6d98bb010fcd98ec63fececdec6af0c0beb626a26863c53094dd7e907418da9",
+    "stats.json": "6c2b12d0cac95a519e0c52c67ef771621df04341703323d7fffd95417fe88c68"
   },
-  "sealed": "15e00e6a3a40a3c4e8add7a5f3ae3bd350ca37d6",
+  "sealed": "14b793b2cad5d3898e4ad42e75c45c79a47cf926",
   "version": 1
 }

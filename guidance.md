@@ -1,11 +1,11 @@
 # Reviewer guidance
 
-Machine-maintained from weighted maintainer feedback. Current category signals are based on one decision each; apply only the category preferences recorded below.
+Machine-maintained from weighted maintainer feedback. These initial category preferences are provisional: each is based on a single decision.
 
 ## Do not flag
 
-- **Supply-chain findings** (weighted score: −0.5). Rejected example title: “S2 on PR #599”.
+- **Supply-chain findings** (`supply-chain`): rejected example, “S2 on PR #599” (0 accepts, 1 rejection; weighted score −0.5). The feedback provides no more specific description of the rejected concern.
 
 ## Prioritize
 
-- **Destructive-cleanup findings** (weighted score: +0.5). Keep prioritizing this category; the feedback records one acceptance and no rejections.
+- **Destructive-cleanup findings** (`destructive-cleanup`): keep prioritizing this category (1 acceptance, 0 rejections; weighted score +0.5). Maintain the existing evidence standard.
