@@ -1,10 +1,10 @@
 # Reviewer guidance
 
-Machine-maintained from weighted maintainer feedback. These initial category preferences are provisional: each is based on a single decision.
+Machine-maintained from weighted maintainer feedback. These category preferences remain provisional: each is supported by only one decision. Evidence standards are unchanged.
 
 ## Do not flag
 
-- **Supply-chain findings** (`supply-chain`): rejected example, “S2 on PR #599” (0 accepts, 1 rejection; weighted score −0.5). The feedback provides no more specific description of the rejected concern.
+- **Supply-chain findings** (`supply-chain`): rejected example, “S2 on PR #599” (0 accepts, 1 rejection; weighted score −0.5). The feedback supplies no narrower description of the rejected concern; do not infer additional excluded categories.
 
 ## Prioritize
 
