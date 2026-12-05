@@ -1,0 +1,93 @@
+name: Configure access to private Go modules
+description: >-
+  Give the job access to the private burnt-labs forks that go.mod resolves to
+  (modules named *_priv or *_private). Does nothing when go.mod pulls none,
+  so the same workflows run unmodified in both xion and xion_private.
+
+  The credentials are short-lived by default: the step downloads the Go
+  modules into the module cache and deletes the credentials before it ends, so
+  tests, linters and scanners never run with them on disk. A job whose build
+  needs them afterwards (a container build) sets keep-credentials and must end
+  with an always() step that runs `rm -f "${PRIVATE_NETRC:-}"`.
+
+inputs:
+  token:
+    description: >-
+      Read-only token for the private fork repositories (the forks and nothing
+      else). Only needed when go.mod pulls private forks.
+    required: false
+    default: ""
+  download:
+    description: >-
+      Run `go mod download` for the root and e2e_tests modules while the
+      credentials exist. Needs Go on the PATH; turn it off for a job without Go.
+    required: false
+    default: "true"
+  keep-credentials:
+    description: >-
+      Leave the credentials in PRIVATE_NETRC for later steps (a container build
+      that mounts them) instead of deleting them. The job must remove the file
+      in a final step that runs always().
+    required: false
+    default: "false"
+
+runs:
+  using: composite
+  steps:
+    - name: Configure access to private Go modules
+      shell: bash
+      env:
+        PRIVATE_MODULES_TOKEN: ${{ inputs.token }}
+        DOWNLOAD_MODULES: ${{ inputs.download }}
+        KEEP_CREDENTIALS: ${{ inputs.keep-credentials }}
+      run: |
+        # grep exits 1 when go.mod pulls no private modules; that is the public case.
+        mods="$(cat go.mod e2e_tests/go.mod 2>/dev/null \
+          | grep -oE 'github\.com/burnt-labs/[A-Za-z0-9._-]*(_priv|_private)\b' \
+          | sort -u | paste -sd, - || true)"
+        if [ -z "${mods}" ]; then
+          echo "go.mod pulls no private modules; nothing to configure"
+          exit 0
+        fi
+        if [ -z "${PRIVATE_MODULES_TOKEN}" ]; then
+          echo "::error::go.mod pulls private modules (${mods}) but PRIVATE_MODULES_TOKEN is not set; it needs read access to those repositories"
+          exit 1
+        fi
+
+        # go and git on the host read ~/.netrc. Never overwrite or delete one
+        # that is already there.
+        if [ "${DOWNLOAD_MODULES}" = "true" ] && [ -e "${HOME}/.netrc" ]; then
+          echo "::error::${HOME}/.netrc already exists; refusing to overwrite it"
+          exit 1
+        fi
+
+        # A dedicated file for the container mounts and the Docker build secret;
+        # make build-local mounts it read-only into the goreleaser container.
+        # The proto-builder container runs as uid 1000, not the runner's uid, so
+        # it can read the file only if it is world-readable. The runner is a
+        # single-job ephemeral VM and the token is read-only.
+        netrc_file="${RUNNER_TEMP}/private-modules.netrc"
+        # Remove ~/.netrc only if this invocation created it, and the dedicated
+        # file unless the job asked to keep it and everything succeeded.
+        host_netrc_created=false
+        trap 'rc=$?; if [ "${host_netrc_created}" = "true" ]; then rm -f "${HOME}/.netrc"; fi; if [ "${rc}" -ne 0 ] || [ "${KEEP_CREDENTIALS}" != "true" ]; then rm -f "${netrc_file}"; fi' EXIT
+        umask 077
+        printf 'machine github.com\nlogin x-access-token\npassword %s\n' "${PRIVATE_MODULES_TOKEN}" > "${netrc_file}"
+        chmod 0644 "${netrc_file}"
+        echo "GOPRIVATE=${mods}" >> "${GITHUB_ENV}"
+
+        if [ "${DOWNLOAD_MODULES}" = "true" ]; then
+          cp "${netrc_file}" "${HOME}/.netrc"
+          host_netrc_created=true
+          export GOPRIVATE="${mods}"
+          go mod download
+          if [ -f e2e_tests/go.mod ]; then
+            (cd e2e_tests && go mod download)
+          fi
+        fi
+
+        if [ "${KEEP_CREDENTIALS}" = "true" ]; then
+          echo "PRIVATE_NETRC=${netrc_file}" >> "${GITHUB_ENV}"
+        else
+          echo "private module credentials removed; the modules are in the module cache"
+        fi

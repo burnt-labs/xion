@@ -17,6 +17,7 @@ on:
 jobs:
   release-types:
     name: Release Types
+    if: github.repository == 'burnt-labs/xion'
     uses: burnt-labs/xion-types/.github/workflows/release.yaml@main
     with:
       release_tag: ${{ inputs.release_tag }}
