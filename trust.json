@@ -1,11 +1,11 @@
 {
   "files": {
-    "guidance.md": "cd6983698b27c00d8a174f3547458ce02581aa7ee062d3c27b7af11605a420af",
+    "guidance.md": "8dc3c5e9a5f34676aa0a63128b96bf91b5b67b6df87e5c2d587117d7008a6099",
     "memory/INDEX.md": "9ba72579c636fd741fa388e6f183271951423c4b6d9ade6f88cd608e7d88ee03",
     "memory/notes/cli-bootstrap-temp-home-lifetime.md": "f6d98bb010fcd98ec63fececdec6af0c0beb626a26863c53094dd7e907418da9",
     "memory/notes/legacy-params-store-retirement-contract.md": "fa811c00887ca2250711fc2ca3eddbd60d5090217bac0c3e310a618a028c3d58",
-    "stats.json": "7115642e2c8ba8a3c46d6ff07cd5c51ce32a08d315cbda2b13fa5050ef61df1b"
+    "stats.json": "e0a9e2a16f039439af76b18e5c4f6882057b9682040a458454e40edb8a37ff1e"
   },
-  "sealed": "c855d9f4e155b2c07880729dba8e517b2ee96779",
+  "sealed": "37f712b86be81c7d94516713cadd36bc9b6f7141",
   "version": 1
 }
