@@ -23,6 +23,26 @@ compatibility with the latest cosmos-sdk and CosmWasm releases.
 - [docker](https://docs.docker.com/get-docker/) - Required for protobuf generation and some build targets
 - [heighliner](https://github.com/strangelove-ventures/heighliner) - Required for integration testing
 
+> **Note:** `github.com/burnt-labs/barretenberg-go` stores its prebuilt
+> `.a` binaries via Git LFS. The Go module proxy does not run the LFS
+> smudge filter, so a plain `go get`/`go mod download`/`go build` can
+> leave a small LFS pointer file in the module cache instead of the
+> real binary, causing a linker error such as:
+>
+> ```
+> /usr/bin/ld:.../libbarretenberg.a: file format not recognized; treating as linker script
+> ```
+>
+> If you hit this, run `make barretenberg-build-wrapper` (after
+> installing `clang`/`libc++-dev`/`libc++abi-dev`) — the same step CI
+> uses in `tests.yaml` — which fetches the real, checksum-verified
+> binary from `barretenberg-go`'s GitHub Releases via
+> `scripts/download-barretenberg.sh`, independently of Git LFS. A
+> fresh Codespace now runs this automatically on container creation
+> (see `.devcontainer/devcontainer.json`). See
+> [burnt-labs/barretenberg-go#24](https://github.com/burnt-labs/barretenberg-go/issues/24)
+> for more detail on the underlying LFS issue.
+
 ## Quick Start
 
 ```bash
