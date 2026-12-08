@@ -1,6 +1,6 @@
 # Reviewer guidance
 
-Machine-maintained from weighted maintainer feedback. Preferences remain provisional: each category has only one decision. Evidence standards are unchanged.
+Machine-maintained from weighted maintainer feedback. Preferences are provisional: each category has only one decision. Evidence standards are unchanged.
 
 ## Do not flag
 
