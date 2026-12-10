@@ -89,6 +89,17 @@ On every rc release:
 
 - When creating a temporary application home for `app.NewWasmApp` in `cmd/xiond/root.go`, defer `os.RemoveAll` in the caller that uses the directory (such as `NewRootCmd`), after successful creation; do not defer removal inside a helper that returns the path. Keep the directory alive until application initialization and command construction finish.
 
+## Commits, merges and branch history
+
+These rules apply in xion, xion_private and every fork, to people, bots and automation alike. The `protected-history` ruleset enforces the server-side parts on `main` and `release/**`. It has no bypass, admins included.
+
+- **Sign every commit, including local ones.** Keep `commit.gpgsign` and `tag.gpgsign` on, and never turn them off for a commit you "will fix later". If signing fails, stop and fix the signing setup. Don't commit without it.
+- **Never push an unsigned commit to any branch,** work branches included. GitHub rejects unsigned commits on `main` and `release/**`, but an unsigned commit on a work branch still reaches them through a merge.
+- **Never add attribution.** No `Co-authored-by`, `Signed-off-by`, `Claude-Session` or any other attribution trailer, and no tool or model credit in the message. Credit people in the PR description if needed. Coding tools that add trailers by default must have that setting turned off.
+- **Squash-merge PRs.** A work PR into `release/vN` is squashed. The only merge commit is `release/vN` → `main`, and nothing else merges into `main`. Rebase merges are turned off. Never use "Update branch" (`gh pr update-branch`) or any other GitHub write that creates a commit we didn't sign.
+- **Never force-push or delete `main` or `release/**`.** History on those branches is final, so fix mistakes forward with a new PR. Rewriting it requires removing the ruleset, and that is twiceburnt's decision.
+- **Commits authored by bots or Actions don't land on `main` or `release/**`.** A workflow that needs to commit signs with a key we hold or opens a PR for a person to sign.
+
 ## Public and private repositories
 
 `burnt-labs/xion` is the public repository. `burnt-labs/xion_private` holds work that cannot be public yet (embargoed security fixes and anything else that references private repositories).
