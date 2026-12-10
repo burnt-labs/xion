@@ -1118,10 +1118,31 @@ func CosmosChainUpgradeTest(t *testing.T, xion *cosmos.CosmosChain, upgradeConta
 		"jwk", "params")
 	require.NoError(t, err)
 	t.Logf("jwk params response: %v", jwkParams)
-	require.Equal(t, jwkBefore, jwkParams, "jwk params must survive the upgrade")
+	requireJWKParamsUpgraded(t, jwkBefore, jwkParams)
 
 	tokenFactoryParams, err := ExecQuery(t, ctx, chain.GetNode(),
 		"tokenfactory", "params")
 	require.NoError(t, err)
 	t.Logf("tokenfactory params response: %v", tokenFactoryParams)
+}
+
+// requireJWKParamsUpgraded checks that every x/jwk param present before the
+// upgrade is unchanged and that the trusted-issuer tracking params the
+// jwk 4 -> 5 migration adds are at their defaults.
+func requireJWKParamsUpgraded(t *testing.T, before, after map[string]interface{}) {
+	t.Helper()
+	b, ok := before["params"].(map[string]interface{})
+	require.True(t, ok, "jwk params before the upgrade: %v", before)
+	a, ok := after["params"].(map[string]interface{})
+	require.True(t, ok, "jwk params after the upgrade: %v", after)
+	for key, value := range b {
+		require.Equal(t, value, a[key], "jwk param %s must survive the upgrade", key)
+	}
+	for key, want := range map[string]string{
+		"jwks_key_grace_period_seconds": "3600",
+		"max_keys_per_issuer":           "4",
+		"observation_record_interval":   "100",
+	} {
+		require.Equal(t, want, fmt.Sprint(a[key]), "jwk param %s after the upgrade", key)
+	}
 }

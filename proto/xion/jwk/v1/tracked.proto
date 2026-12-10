@@ -1,0 +1,71 @@
+syntax = "proto3";
+package xion.jwk.v1;
+
+import "gogoproto/gogo.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/burnt-labs/xion/x/jwk/types";
+
+// TrustedIssuer is a JWT issuer whose published JWKS validators track.
+message TrustedIssuer {
+  // Short governance-chosen identifier, ^[a-z0-9][a-z0-9-]{0,63}$.
+  string id = 1;
+  // HTTPS URL of the issuer's JWKS document.
+  string jwks_uri = 2;
+  // When set, tokens for a bound audience must carry exactly this iss.
+  string iss = 3;
+  // A pinned issuer's committed key set is frozen.
+  bool pinned = 4;
+}
+
+// TrackedKey is one key of an issuer's committed key set.
+message TrackedKey {
+  // Key id; the RFC 7638 thumbprint when the issuer publishes none.
+  string kid = 1;
+  // Canonical JSON of the public key.
+  string jwk = 2;
+}
+
+// RetiringKey is a key that left the committed set and keeps verifying until
+// its grace period ends.
+message RetiringKey {
+  // Key id.
+  string kid = 1;
+  // Canonical JSON of the public key.
+  string jwk = 2;
+  // Block time after which the key no longer verifies.
+  google.protobuf.Timestamp until = 3
+      [ (gogoproto.nullable) = false, (gogoproto.stdtime) = true ];
+}
+
+// TrackedJWKS is the key set of a trusted issuer that validators agreed on.
+message TrackedJWKS {
+  // The trusted issuer id.
+  string issuer_id = 1;
+  // Active keys, sorted by kid.
+  repeated TrackedKey keys = 2 [ (gogoproto.nullable) = false ];
+  // SHA-256 of the canonical key set bytes.
+  bytes set_hash = 3;
+  // Height of the block that committed this set.
+  int64 updated_height = 4;
+  // Block time of the block that committed this set.
+  google.protobuf.Timestamp updated_time = 5
+      [ (gogoproto.nullable) = false, (gogoproto.stdtime) = true ];
+  // Keys that left the set and are still within their grace period.
+  repeated RetiringKey retiring = 6 [ (gogoproto.nullable) = false ];
+}
+
+// ValidatorObservation is a validator's latest reported key set hash for an
+// issuer. It is monitoring state only.
+message ValidatorObservation {
+  // Consensus address of the validator.
+  bytes validator_cons_address = 1;
+  // The trusted issuer id.
+  string issuer_id = 2;
+  // Reported set hash; empty means the validator abstained.
+  bytes set_hash = 3;
+  // Voting power of the validator in the recorded commit.
+  int64 power = 4;
+  // Height at which the observation was recorded.
+  int64 recorded_height = 5;
+}

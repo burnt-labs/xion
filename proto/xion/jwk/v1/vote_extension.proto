@@ -1,0 +1,44 @@
+syntax = "proto3";
+package xion.jwk.v1;
+
+import "gogoproto/gogo.proto";
+
+option go_package = "github.com/burnt-labs/xion/x/jwk/types";
+
+// JWKSVoteExtension is the vote extension a validator signs with its
+// precommit. It is consensus wire format and never stored.
+message JWKSVoteExtension {
+  // Format version; 1.
+  uint32 version = 1;
+  // One observation per issuer the validator has a fresh observation for,
+  // sorted by issuer_id.
+  repeated IssuerObservation observations = 2 [ (gogoproto.nullable) = false ];
+}
+
+// IssuerObservation is a validator's view of one issuer's key set.
+message IssuerObservation {
+  // The trusted issuer id.
+  string issuer_id = 1;
+  // SHA-256 of the canonical key set.
+  bytes set_hash = 2;
+  // The canonical key set, present only when it differs from committed state.
+  bytes canonical_jwks = 3;
+}
+
+// TrackedSetUpdate is a key set update agreed by more than 2/3 of power.
+message TrackedSetUpdate {
+  // The trusted issuer id.
+  string issuer_id = 1;
+  // SHA-256 of canonical_jwks.
+  bytes set_hash = 2;
+  // The canonical key set.
+  bytes canonical_jwks = 3;
+}
+
+// JWKSInjection is the payload a proposer places at transaction index 0.
+message JWKSInjection {
+  // The CometBFT ExtendedCommitInfo the updates were tallied from.
+  bytes extended_commit_info = 1;
+  // The updates, sorted by issuer_id.
+  repeated TrackedSetUpdate updates = 2 [ (gogoproto.nullable) = false ];
+}
