@@ -83,7 +83,7 @@ func mustJSON(t *testing.T, v interface{}) string {
 }
 
 // verifyAll runs a token through DecodeJWT, ValidateJWT and VerifyJWS.
-func verifyAll(t *testing.T, k keeper.Keeper, ctx sdk.Context, aud, sub, token string) (decodeErr, validateErr, jwsErr error, decoded map[string]string) {
+func verifyAll(t *testing.T, k keeper.Keeper, ctx sdk.Context, aud, sub, token string) (decoded map[string]string, decodeErr, validateErr, jwsErr error) {
 	t.Helper()
 	dec, decodeErr := k.DecodeJWT(ctx, &types.QueryDecodeJWTRequest{Aud: aud, Sub: sub, SigBytes: token})
 	if decodeErr == nil {
@@ -94,7 +94,7 @@ func verifyAll(t *testing.T, k keeper.Keeper, ctx sdk.Context, aud, sub, token s
 	}
 	_, validateErr = k.ValidateJWT(ctx, &types.QueryValidateJWTRequest{Aud: aud, Sub: sub, SigBytes: token})
 	_, jwsErr = k.VerifyJWS(ctx, &types.QueryVerifyJWSRequest{Aud: aud, SigBytes: token})
-	return decodeErr, validateErr, jwsErr, decoded
+	return decoded, decodeErr, validateErr, jwsErr
 }
 
 func TestMLDSAJWTVerification(t *testing.T) {
@@ -154,7 +154,7 @@ func TestMLDSAJWTVerification(t *testing.T) {
 	validAKP := signMLDSA(t, sk, mldsaHeader, claimsFor(akpAud), nil)
 
 	t.Run("AKP: valid ML-DSA token", func(t *testing.T) {
-		dErr, vErr, jErr, claims := verifyAll(t, k, ctx, akpAud, sub, validAKP)
+		claims, dErr, vErr, jErr := verifyAll(t, k, ctx, akpAud, sub, validAKP)
 		require.NoError(t, dErr)
 		require.NoError(t, vErr)
 		require.NoError(t, jErr)
@@ -164,7 +164,7 @@ func TestMLDSAJWTVerification(t *testing.T) {
 
 	t.Run("AKP: token kid equal to the key thumbprint", func(t *testing.T) {
 		token := signMLDSA(t, sk, with(mldsaHeader, "kid", thumbprint), claimsFor(akpAud), nil)
-		dErr, vErr, jErr, _ := verifyAll(t, k, ctx, akpAud, sub, token)
+		_, dErr, vErr, jErr := verifyAll(t, k, ctx, akpAud, sub, token)
 		require.NoError(t, dErr)
 		require.NoError(t, vErr)
 		require.NoError(t, jErr)
@@ -210,7 +210,7 @@ func TestMLDSAJWTVerification(t *testing.T) {
 	}
 	for _, tc := range rejectAll {
 		t.Run(tc.name, func(t *testing.T) {
-			dErr, vErr, jErr, _ := verifyAll(t, k, ctx, tc.aud, tc.sub, tc.token)
+			_, dErr, vErr, jErr := verifyAll(t, k, ctx, tc.aud, tc.sub, tc.token)
 			for name, err := range map[string]error{"DecodeJWT": dErr, "ValidateJWT": vErr, "VerifyJWS": jErr} {
 				require.Error(t, err, name)
 				require.Contains(t, err.Error(), tc.wantMsg, name)
@@ -230,7 +230,7 @@ func TestMLDSAJWTVerification(t *testing.T) {
 	}
 	for _, tc := range claimCases {
 		t.Run(tc.name, func(t *testing.T) {
-			dErr, vErr, jErr, _ := verifyAll(t, k, ctx, akpAud, tc.sub, tc.token)
+			_, dErr, vErr, jErr := verifyAll(t, k, ctx, akpAud, tc.sub, tc.token)
 			require.Error(t, dErr)
 			require.Error(t, vErr)
 			require.NoError(t, jErr)
@@ -249,7 +249,7 @@ func TestMLDSAJWTVerification(t *testing.T) {
 	}
 	for _, tc := range acceptAll {
 		t.Run(tc.name, func(t *testing.T) {
-			dErr, vErr, jErr, claims := verifyAll(t, k, ctx, tc.aud, sub, tc.token)
+			claims, dErr, vErr, jErr := verifyAll(t, k, ctx, tc.aud, sub, tc.token)
 			require.NoError(t, dErr)
 			require.NoError(t, vErr)
 			require.NoError(t, jErr)
@@ -259,7 +259,7 @@ func TestMLDSAJWTVerification(t *testing.T) {
 
 	t.Run("set: ML-DSA token with the wrong kid", func(t *testing.T) {
 		token := signMLDSA(t, sk, with(mldsaHeader, "kid", thumbprint), claimsFor(setAud), nil)
-		dErr, vErr, jErr, _ := verifyAll(t, k, ctx, setAud, sub, token)
+		_, dErr, vErr, jErr := verifyAll(t, k, ctx, setAud, sub, token)
 		for _, err := range []error{dErr, vErr, jErr} {
 			require.ErrorContains(t, err, "no matching audience key")
 		}
@@ -268,7 +268,7 @@ func TestMLDSAJWTVerification(t *testing.T) {
 	t.Run("set: RS256 token signed by another RSA key", func(t *testing.T) {
 		other, err := rsa.GenerateKey(rand.Reader, 2048)
 		require.NoError(t, err)
-		dErr, vErr, jErr, _ := verifyAll(t, k, ctx, setAud, sub, signRS256(t, other, rsaHeader, claimsFor(setAud)))
+		_, dErr, vErr, jErr := verifyAll(t, k, ctx, setAud, sub, signRS256(t, other, rsaHeader, claimsFor(setAud)))
 		require.Error(t, dErr)
 		require.Error(t, vErr)
 		require.Error(t, jErr)
@@ -281,19 +281,19 @@ func TestMLDSAJWTVerification(t *testing.T) {
 		k.SetAudience(ctx, types.Audience{Admin: admin, Aud: "two-akp", Key: key})
 
 		noKid := signMLDSA(t, sk2, mldsaHeader, claimsFor("two-akp"), nil)
-		dErr, vErr, jErr, _ := verifyAll(t, k, ctx, "two-akp", sub, noKid)
+		_, dErr, vErr, jErr := verifyAll(t, k, ctx, "two-akp", sub, noKid)
 		for _, err := range []error{dErr, vErr, jErr} {
 			require.ErrorContains(t, err, "ambiguous audience key")
 		}
 
 		withKid := signMLDSA(t, sk2, with(mldsaHeader, "kid", "b"), claimsFor("two-akp"), nil)
-		dErr, vErr, jErr, _ = verifyAll(t, k, ctx, "two-akp", sub, withKid)
+		_, dErr, vErr, jErr = verifyAll(t, k, ctx, "two-akp", sub, withKid)
 		require.NoError(t, dErr)
 		require.NoError(t, vErr)
 		require.NoError(t, jErr)
 
 		wrongKey := signMLDSA(t, sk2, with(mldsaHeader, "kid", "a"), claimsFor("two-akp"), nil)
-		dErr, vErr, jErr, _ = verifyAll(t, k, ctx, "two-akp", sub, wrongKey)
+		_, dErr, vErr, jErr = verifyAll(t, k, ctx, "two-akp", sub, wrongKey)
 		require.Error(t, dErr)
 		require.Error(t, vErr)
 		require.Error(t, jErr)
@@ -302,7 +302,7 @@ func TestMLDSAJWTVerification(t *testing.T) {
 	t.Run("stored AKP key that fails validation", func(t *testing.T) {
 		bad := mustJSON(t, with(akpPublicJWK(pk, ""), "priv", "AAAA"))
 		k.SetAudience(ctx, types.Audience{Admin: admin, Aud: "bad-aud", Key: bad})
-		dErr, vErr, jErr, _ := verifyAll(t, k, ctx, "bad-aud", sub, signMLDSA(t, sk, mldsaHeader, claimsFor("bad-aud"), nil))
+		_, dErr, vErr, jErr := verifyAll(t, k, ctx, "bad-aud", sub, signMLDSA(t, sk, mldsaHeader, claimsFor("bad-aud"), nil))
 		for _, err := range []error{dErr, vErr, jErr} {
 			require.ErrorContains(t, err, "stored key validation failed")
 		}
