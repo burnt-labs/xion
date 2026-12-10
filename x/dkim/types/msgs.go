@@ -165,8 +165,8 @@ func (msg *MsgUpdateParams) GetSigners() []sdk.AccAddress {
 
 // ValidateDkimPubKeys validates DKIM keys for genesis and state-loading paths.
 // Unlike ValidateDkimPubKeysWithRevocation, it does NOT enforce a minimum RSA key
-// size, so exported state that still holds keys registered before the minimum
-// was raised (such as 1024-bit keys) remains valid. Use
+// size, so Yahoo's 1024-bit s1024 selector in the default genesis and exported
+// state that holds keys registered before the minimum was raised stay valid. Use
 // ValidateDkimPubKeysWithRevocation for message validation paths where new-key
 // policy should be enforced.
 func ValidateDkimPubKeys(dkimKeys []DkimPubKey, params Params) error {
@@ -177,7 +177,8 @@ func ValidateDkimPubKeys(dkimKeys []DkimPubKey, params Params) error {
 // isRevoked should return true if the provided pubkey has been revoked.
 // When enforceMinKeySize is true, keys below DefaultMinRSAKeyBits (2048) are rejected
 // (use for message validation). Genesis/state-loading paths should pass false
-// so that keys registered before the minimum was raised still load.
+// so that Yahoo's s1024 selector and keys registered before the minimum was
+// raised still load.
 func ValidateDkimPubKeysWithRevocation(
 	ctx context.Context,
 	dkimKeys []DkimPubKey,

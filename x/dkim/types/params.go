@@ -11,8 +11,9 @@ const (
 
 	// DefaultMinRSAKeyBits is the minimum RSA key size accepted on the message path.
 	// Keys added by MsgAddDkimPubKeys must be at least 2048 bits. Genesis and
-	// state loading do not enforce it, so keys registered before the minimum
-	// was raised stay readable until governance removes them.
+	// state loading do not enforce it, so Yahoo's 1024-bit s1024 selector in the
+	// default genesis, and keys registered before the minimum was raised, still
+	// load.
 	DefaultMinRSAKeyBits int = 2048
 
 	// ValidateBasicMaxPubKeySizeBytes is a higher ceiling for ValidateBasic

@@ -108,6 +108,7 @@ func TestDefaultDkimPubKeys(t *testing.T) {
 		"icloud.com":   "1a1hai",
 		"outlook.com":  "selector1",
 		"proton.me":    "ck677gxvmnehzmitcrhii5zb3q.protonmail",
+		"yahoo.com":    "s1024",
 		"fastmail.com": "fm2",
 	}
 
@@ -133,9 +134,18 @@ func TestDefaultDkimPubKeysValidation(t *testing.T) {
 	err := types.ValidateDkimPubKeys(dkimPubKeys, params)
 	require.NoError(t, err, "default DKIM public keys should pass validation")
 
-	// Every default key must also meet the message-path minimum key size.
-	err = types.ValidateDkimPubKeysWithRevocation(context.Background(), dkimPubKeys, params, nil, true)
-	require.NoError(t, err, "default DKIM public keys should meet the minimum RSA key size")
+	// Every default key except Yahoo's s1024 must also meet the message-path
+	// minimum key size. Yahoo still publishes s1024 as a 1024-bit key, and
+	// mainnet and testnet register only that selector for yahoo.com, so it
+	// stays in the defaults; no other default may be weaker than the minimum.
+	for _, record := range dkimPubKeys {
+		err = types.ValidateDkimPubKeysWithRevocation(context.Background(), []types.DkimPubKey{record}, params, nil, true)
+		if record.Domain == "yahoo.com" && record.Selector == "s1024" {
+			require.ErrorContains(t, err, "below minimum", "yahoo.com/s1024 is the one 1024-bit default key")
+			continue
+		}
+		require.NoError(t, err, "default DKIM key %s/%s should meet the minimum RSA key size", record.Domain, record.Selector)
+	}
 
 	// Verify each public key can be decoded and parsed, and poseidon hash matches
 	for _, record := range dkimPubKeys {
