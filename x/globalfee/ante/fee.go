@@ -1,7 +1,10 @@
 package ante
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
+	"fmt"
 
 	tmstrings "github.com/cometbft/cometbft/libs/strings"
 
@@ -10,9 +13,14 @@ import (
 
 	sdk "github.com/cosmos/cosmos-sdk/types"
 	sdkerrors "github.com/cosmos/cosmos-sdk/types/errors"
+	"github.com/cosmos/cosmos-sdk/x/authz"
+	"github.com/cosmos/cosmos-sdk/x/feegrant"
 
 	"github.com/burnt-labs/xion/x/globalfee/keeper"
 	"github.com/burnt-labs/xion/x/globalfee/types"
+	jwktypes "github.com/burnt-labs/xion/x/jwk/types"
+	xionkeeper "github.com/burnt-labs/xion/x/xion/keeper"
+	xiontypes "github.com/burnt-labs/xion/x/xion/types"
 )
 
 // FeeWithBypassDecorator checks if the transaction's fee is at least as large
@@ -31,6 +39,9 @@ var _ sdk.AnteDecorator = FeeDecorator{}
 type FeeDecorator struct {
 	Keeper                 *keeper.Keeper
 	StakingKeeperBondDenom func(sdk.Context) string
+	// Precheck, when set, rejects zero-fee bypass transactions whose messages
+	// cannot succeed. The app always sets it (see app/ante.go).
+	Precheck *BypassPrecheckKeepers
 }
 
 func NewFeeDecorator(k *keeper.Keeper, stakingKeeperDenom func(sdk.Context) string) FeeDecorator {
@@ -38,6 +49,13 @@ func NewFeeDecorator(k *keeper.Keeper, stakingKeeperDenom func(sdk.Context) stri
 		Keeper:                 k,
 		StakingKeeperBondDenom: stakingKeeperDenom,
 	}
+}
+
+// WithBypassPrecheck returns a copy of the decorator that checks every
+// zero-fee bypass message against current state before admitting the tx.
+func (mfd FeeDecorator) WithBypassPrecheck(keepers BypassPrecheckKeepers) FeeDecorator {
+	mfd.Precheck = &keepers
+	return mfd
 }
 
 // AnteHandle implements the AnteDecorator interface
@@ -96,6 +114,14 @@ func (mfd FeeDecorator) AnteHandle(ctx sdk.Context, tx sdk.Tx, simulate bool, ne
 						)
 					}
 				}
+			}
+		}
+
+		// A zero-fee bypass tx is included in a block at no cost, so it must not
+		// carry a message that is certain to fail. A tx that pays a fee skips this.
+		if feeCoins.IsZero() && mfd.Precheck != nil {
+			if err := mfd.Precheck.check(ctx, feeTx.GetMsgs()); err != nil {
+				return ctx, errorsmod.Wrapf(sdkerrors.ErrInsufficientFee, "zero-fee bypass message would fail: %s", err)
 			}
 		}
 
@@ -227,4 +253,203 @@ func GetMinGasPrice(ctx sdk.Context) sdk.DecCoins {
 	}
 
 	return minGasPrices.Sort()
+}
+
+// BypassPrecheckKeepers are the read-only lookups that decide whether a
+// zero-fee bypass message can succeed. Every field is required.
+type BypassPrecheckKeepers struct {
+	Bank     BypassBankKeeper
+	Authz    BypassAuthzKeeper
+	Feegrant BypassFeegrantKeeper
+	Xion     BypassXionKeeper
+	Jwk      BypassJwkKeeper
+}
+
+// Validate reports the first missing keeper.
+func (k BypassPrecheckKeepers) Validate() error {
+	switch {
+	case k.Bank == nil:
+		return errors.New("bypass pre-check needs the bank keeper")
+	case k.Authz == nil:
+		return errors.New("bypass pre-check needs the authz keeper")
+	case k.Feegrant == nil:
+		return errors.New("bypass pre-check needs the feegrant keeper")
+	case k.Xion == nil:
+		return errors.New("bypass pre-check needs the xion keeper")
+	case k.Jwk == nil:
+		return errors.New("bypass pre-check needs the jwk keeper")
+	}
+	return nil
+}
+
+// check runs, without writing state, the checks each bypass message's handler
+// would fail on. Sends are summed per sender before the balance check. Bypass
+// types it does not know pass through unchecked.
+func (k BypassPrecheckKeepers) check(ctx sdk.Context, msgs []sdk.Msg) error {
+	var (
+		senders   []string
+		spend     = map[string]sdk.Coins{}
+		removed   = map[string]bool{}
+		minimums  sdk.Coins
+		minLoaded bool
+	)
+
+	meetsMinimum := func(i int, amt sdk.Coins) error {
+		if !minLoaded {
+			mins, err := k.Xion.GetPlatformMinimums(ctx)
+			if err != nil {
+				return fmt.Errorf("message %d: reading platform minimums: %w", i, err)
+			}
+			minimums, minLoaded = mins, true
+		}
+		if !xionkeeper.MeetsConfiguredMinimums(amt, minimums) {
+			return fmt.Errorf("message %d: amount %s does not meet the platform minimum %s", i, amt, minimums)
+		}
+		return nil
+	}
+
+	addSpend := func(i int, from string, amt sdk.Coins) error {
+		if _, err := sdk.AccAddressFromBech32(from); err != nil {
+			return fmt.Errorf("message %d: invalid sender: %w", i, err)
+		}
+		if !amt.IsValid() {
+			return fmt.Errorf("message %d: invalid amount %s", i, amt)
+		}
+		if err := k.Bank.IsSendEnabledCoins(ctx, amt...); err != nil {
+			return fmt.Errorf("message %d: %w", i, err)
+		}
+		if _, ok := spend[from]; !ok {
+			senders = append(senders, from)
+		}
+		spend[from] = spend[from].Add(amt...)
+		return nil
+	}
+
+	canReceive := func(i int, to string) error {
+		addr, err := sdk.AccAddressFromBech32(to)
+		if err != nil {
+			return fmt.Errorf("message %d: invalid recipient: %w", i, err)
+		}
+		if k.Bank.BlockedAddr(addr) {
+			return fmt.Errorf("message %d: %s is not allowed to receive funds", i, to)
+		}
+		return nil
+	}
+
+	// once fails when an earlier message in the tx already removes the same entry.
+	once := func(i int, key, what string) error {
+		if removed[key] {
+			return fmt.Errorf("message %d: removes the same %s more than once", i, what)
+		}
+		removed[key] = true
+		return nil
+	}
+
+	for i, msg := range msgs {
+		switch m := msg.(type) {
+		case *xiontypes.MsgSend:
+			if err := addSpend(i, m.FromAddress, m.Amount); err != nil {
+				return err
+			}
+			if err := canReceive(i, m.ToAddress); err != nil {
+				return err
+			}
+			if err := meetsMinimum(i, m.Amount); err != nil {
+				return err
+			}
+
+		case *xiontypes.MsgMultiSend:
+			if len(m.Inputs) != 1 {
+				return fmt.Errorf("message %d: multi-send needs exactly one input, got %d", i, len(m.Inputs))
+			}
+			in := m.Inputs[0]
+			if err := addSpend(i, in.Address, in.Coins); err != nil {
+				return err
+			}
+			for _, out := range m.Outputs {
+				if err := canReceive(i, out.Address); err != nil {
+					return err
+				}
+			}
+			if err := meetsMinimum(i, in.Coins); err != nil {
+				return err
+			}
+
+		case *authz.MsgRevoke:
+			granter, grantee, err := grantPair(m.Granter, m.Grantee)
+			if err != nil {
+				return fmt.Errorf("message %d: %w", i, err)
+			}
+			if err := once(i, "authz/"+m.Granter+"/"+m.Grantee+"/"+m.MsgTypeUrl, "authorization"); err != nil {
+				return err
+			}
+			if auth, _ := k.Authz.GetAuthorization(ctx, grantee, granter, m.MsgTypeUrl); auth == nil {
+				return fmt.Errorf("message %d: no authorization for %s from %s to %s", i, m.MsgTypeUrl, m.Granter, m.Grantee)
+			}
+
+		case *feegrant.MsgRevokeAllowance:
+			if m.Granter == m.Grantee {
+				return fmt.Errorf("message %d: granter and grantee are the same address", i)
+			}
+			granter, grantee, err := grantPair(m.Granter, m.Grantee)
+			if err != nil {
+				return fmt.Errorf("message %d: %w", i, err)
+			}
+			if err := once(i, "feegrant/"+m.Granter+"/"+m.Grantee, "fee allowance"); err != nil {
+				return err
+			}
+			if _, err := k.Feegrant.GetAllowance(ctx, granter, grantee); err != nil {
+				return fmt.Errorf("message %d: no fee allowance from %s to %s", i, m.Granter, m.Grantee)
+			}
+
+		case *jwktypes.MsgDeleteAudience:
+			if err := once(i, "aud/"+m.Aud, "audience"); err != nil {
+				return err
+			}
+			aud, found := k.Jwk.GetAudience(ctx, m.Aud)
+			if !found {
+				return fmt.Errorf("message %d: audience %q does not exist", i, m.Aud)
+			}
+			if aud.Admin != m.Admin {
+				return fmt.Errorf("message %d: %s is not the audience admin", i, m.Admin)
+			}
+			// Deleting an audience also deletes its claim.
+			audHash := sha256.Sum256([]byte(m.Aud))
+			removed["claim/"+hex.EncodeToString(audHash[:])] = true
+
+		case *jwktypes.MsgDeleteAudienceClaim:
+			if err := once(i, "claim/"+hex.EncodeToString(m.AudHash), "audience claim"); err != nil {
+				return err
+			}
+			claim, found := k.Jwk.GetAudienceClaim(ctx, m.AudHash)
+			if !found {
+				return fmt.Errorf("message %d: audience claim %X does not exist", i, m.AudHash)
+			}
+			if claim.Signer != m.Admin {
+				return fmt.Errorf("message %d: %s is not the claim signer", i, m.Admin)
+			}
+		}
+	}
+
+	for _, from := range senders {
+		addr := sdk.MustAccAddressFromBech32(from) // parsed in addSpend
+		for _, need := range spend[from] {
+			have := k.Bank.SpendableCoin(ctx, addr, need.Denom)
+			if have.Amount.LT(need.Amount) {
+				return fmt.Errorf("%s has %s spendable, needs %s", from, have, need)
+			}
+		}
+	}
+
+	return nil
+}
+
+func grantPair(granterStr, granteeStr string) (granter, grantee sdk.AccAddress, err error) {
+	if granter, err = sdk.AccAddressFromBech32(granterStr); err != nil {
+		return nil, nil, fmt.Errorf("invalid granter: %w", err)
+	}
+	if grantee, err = sdk.AccAddressFromBech32(granteeStr); err != nil {
+		return nil, nil, fmt.Errorf("invalid grantee: %w", err)
+	}
+	return granter, grantee, nil
 }

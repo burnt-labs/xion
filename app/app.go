@@ -134,6 +134,7 @@ import (
 	dkimkeeper "github.com/burnt-labs/xion/x/dkim/keeper"
 	dkimtypes "github.com/burnt-labs/xion/x/dkim/types"
 	"github.com/burnt-labs/xion/x/globalfee"
+	globalfeeante "github.com/burnt-labs/xion/x/globalfee/ante"
 	globalfeekeeper "github.com/burnt-labs/xion/x/globalfee/keeper"
 	"github.com/burnt-labs/xion/x/jwk"
 	jwkkeeper "github.com/burnt-labs/xion/x/jwk/keeper"
@@ -1078,6 +1079,13 @@ func (app *WasmApp) setAnteHandler(txConfig client.TxConfig, nodeConfig wasmtype
 			TXCounterStoreService: runtime.NewKVStoreService(txCounterStoreKey),
 			GlobalFeeKeeper:       &app.GlobalFeeKeeper,
 			StakingKeeper:         app.StakingKeeper,
+			BypassPrecheck: globalfeeante.BypassPrecheckKeepers{
+				Bank:     app.BankKeeper,
+				Authz:    app.AuthzKeeper,
+				Feegrant: app.FeeGrantKeeper,
+				Xion:     app.XionKeeper,
+				Jwk:      app.JwkKeeper,
+			},
 		},
 	)
 	if err != nil {

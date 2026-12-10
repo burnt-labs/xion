@@ -62,7 +62,7 @@ func (k msgServer) Send(goCtx context.Context, msg *types.MsgSend) (*types.MsgSe
 	throughCoins := msg.Amount
 	// Enforce per-denom minimums: for any denom that has a configured minimum,
 	// the sent amount for that denom must be >= that minimum.
-	if !meetsConfiguredMinimums(msg.Amount, minimums) {
+	if !MeetsConfiguredMinimums(msg.Amount, minimums) {
 		return nil, errorsmod.Wrapf(types.ErrMinimumNotMet, "received %v, needed at least %v", msg.Amount, minimums)
 	}
 
@@ -118,7 +118,7 @@ func (k msgServer) MultiSend(goCtx context.Context, msg *types.MsgMultiSend) (*t
 
 	// Enforce per-denom minimums on the input: for any denom that has a configured minimum,
 	// the input amount for that denom must be >= that minimum.
-	if !meetsConfiguredMinimums(msg.Inputs[0].Coins, minimums) {
+	if !MeetsConfiguredMinimums(msg.Inputs[0].Coins, minimums) {
 		return nil, errorsmod.Wrapf(types.ErrMinimumNotMet, "received %v, needed at least %v", msg.Inputs[0].Coins, minimums)
 	}
 
@@ -162,12 +162,12 @@ func (k msgServer) MultiSend(goCtx context.Context, msg *types.MsgMultiSend) (*t
 	return &types.MsgMultiSendResponse{}, nil
 }
 
-// meetsConfiguredMinimums returns true if every coin in amt has a configured minimum
+// MeetsConfiguredMinimums returns true if every coin in amt has a configured minimum
 // and meets it.  Denoms not present in mins are rejected: the minimums list acts as
 // an explicit allowlist so that unconfigured denoms cannot bypass the minimum check.
 // If no minimums are configured at all, this returns false to maintain backwards
 // compatibility requiring platform minimums to be explicitly set.
-func meetsConfiguredMinimums(amt sdk.Coins, mins sdk.Coins) bool {
+func MeetsConfiguredMinimums(amt sdk.Coins, mins sdk.Coins) bool {
 	// Require that platform minimums be explicitly set (backwards compatibility)
 	if len(mins) == 0 {
 		return false
