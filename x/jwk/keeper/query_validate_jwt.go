@@ -22,13 +22,6 @@ func (k Keeper) ValidateJWT(goCtx context.Context, req *types.QueryValidateJWTRe
 
 	ctx := sdk.UnwrapSDKContext(goCtx)
 
-	// NOTE: No explicit gas charge here.
-	// ValidateJWT is Stargate-whitelisted and called by CosmWasm abstract-account
-	// contracts in their sudo handler. Charging 50 k+ gas per call would push
-	// those contracts over their existing gas budgets and break them post-upgrade.
-	// DoS protection is handled structurally: audience keys are bounded to
-	// MaxJWKKeySize bytes at registration time and validated again when loaded,
-	// so the cryptographic work per call is already capped.
 	token, err := k.ParseAndVerifyJWT(ctx, req.Aud, req.Sub, req.SigBytes)
 	if err != nil {
 		return nil, err

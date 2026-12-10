@@ -46,8 +46,8 @@ func (k Keeper) loadAudienceVerifier(ctx sdk.Context, aud string) (*audienceVeri
 			return nil, err
 		}
 
-		// Validate key size to prevent DoS attacks from oversized keys
-		// that might have been stored before validation was implemented
+		// Check the key size again: keys stored before size validation
+		// existed may be larger than the limit.
 		if err := types.ValidateJWKKeySize(key); err != nil {
 			return nil, status.Error(codes.FailedPrecondition, fmt.Sprintf("stored key validation failed: %s", err))
 		}
@@ -116,19 +116,32 @@ func (v *audienceVerifier) selectKey(compact string) (jwa.KeyAlgorithm, interfac
 	return match.Alg, match.Key, nil
 }
 
+// chargeVerifyGas charges the cost of one verification under v: a flat base
+// plus a per-byte charge on the stored key. It is charged before the token is
+// looked at, so rejected tokens pay it too.
+func chargeVerifyGas(ctx sdk.Context, v *audienceVerifier, descriptor string) {
+	ctx.GasMeter().ConsumeGas(types.JWSVerifyBaseGas+types.JWSVerifyPerByteGas*uint64(v.keySize), descriptor)
+}
+
 // ParseAndVerifyJWT verifies compact against the key(s) of audience aud and
 // validates its claims (aud, sub, exp/nbf/iat at block time plus the module's
 // time offset). It is the one JWT verification path of x/jwk: DecodeJWT and
 // ValidateJWT call it, and other modules verifying JWT authenticators must too.
+// It charges verification gas and rejects tokens over types.MaxJWTSize bytes.
 func (k Keeper) ParseAndVerifyJWT(ctx sdk.Context, aud, sub, compact string) (jwt.Token, error) {
 	verifier, err := k.loadAudienceVerifier(ctx, aud)
 	if err != nil {
 		return nil, err
 	}
 
+	chargeVerifyGas(ctx, verifier, "jwk/ParseAndVerifyJWT: JWT verification cost")
+
 	// basic sanity check
 	if len(compact) == 0 {
 		return nil, status.Error(codes.InvalidArgument, "empty jwt")
+	}
+	if len(compact) > types.MaxJWTSize {
+		return nil, status.Errorf(codes.InvalidArgument, "jwt is %d bytes; the maximum is %d", len(compact), types.MaxJWTSize)
 	}
 
 	// SECURITY: Do not remove or relax this check without a thorough security review.
@@ -197,22 +210,21 @@ func (k Keeper) ParseAndVerifyJWT(ctx sdk.Context, aud, sub, compact string) (jw
 }
 
 // VerifyJWSPayload verifies the compact JWS against the key(s) of audience
-// aud and returns its payload. It charges gas proportional to the stored key
-// size.
+// aud and returns its payload.
 func (k Keeper) VerifyJWSPayload(ctx sdk.Context, aud, compact string) ([]byte, error) {
 	verifier, err := k.loadAudienceVerifier(ctx, aud)
 	if err != nil {
 		return nil, err
 	}
 
-	// Charge gas proportional to key size to prevent free DoS via
-	// Stargate-whitelisted or CosmWasm-callable query endpoints.
-	verifyGas := types.JWSVerifyBaseGas + types.JWSVerifyPerByteGas*uint64(verifier.keySize)
-	ctx.GasMeter().ConsumeGas(verifyGas, "jwk/VerifyJWS: JWS verification cost")
+	chargeVerifyGas(ctx, verifier, "jwk/VerifyJWS: JWS verification cost")
 
 	// basic sanity check
 	if len(compact) == 0 {
 		return nil, status.Error(codes.InvalidArgument, "empty jws")
+	}
+	if len(compact) > types.MaxJWTSize {
+		return nil, status.Errorf(codes.InvalidArgument, "jws is %d bytes; the maximum is %d", len(compact), types.MaxJWTSize)
 	}
 
 	// SECURITY: Do not remove or relax this check without a thorough security review.
