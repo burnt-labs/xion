@@ -2,3 +2,5 @@
 .github/
 .vscode/
 devnet/
+# Module credentials reach the build only through the BuildKit secret, never COPY
+.netrc

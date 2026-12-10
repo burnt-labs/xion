@@ -35,27 +35,41 @@ WORKDIR /go/src/github.com/burnt-labs/xion
 COPY . .
 
 # Build xiond binary
+# The private security forks need credentials: pass a netrc file as the BuildKit
+# secret "netrc" (make build-docker does this when GOPRIVATE is set and
+# $PRIVATE_NETRC or ./.netrc exists); it is never written to an image layer.
+# Both are empty and ignored for a public build.
 ARG PREBUILT_BINARY
-ENV PREBUILT_BINARY=${PREBUILT_BINARY}
+ARG GOPRIVATE=""
+ENV PREBUILT_BINARY=${PREBUILT_BINARY} \
+    GOPRIVATE=${GOPRIVATE}
 RUN --mount=type=cache,target=/root/.cache/go-build \
     --mount=type=cache,target=/root/pkg/mod \
+    --mount=type=secret,id=netrc,target=/root/.netrc,required=false \
     set -eux; \
     mkdir -p /go/bin; \
     if [ -e "${PREBUILT_BINARY:-}" ]; then \
         cp -a "${PREBUILT_BINARY}" /go/bin/xiond; \
         chmod a+x /go/bin/xiond; \
     else \
-        # Download wasmvm static library and place in module cache
-        WASMVM_VERSION=$(grep 'github.com/CosmWasm/wasmvm' go.mod | cut -d ' ' -f 2); \
         WASM_ARCH=$([ "${GOARCH}" = "arm64" ] && echo "aarch64" || echo "x86_64"); \
         WASM_LIB="libwasmvm_muslc.${WASM_ARCH}.a"; \
         mkdir -p /tmp/wasmvm; \
-        curl -sSfL "https://github.com/CosmWasm/wasmvm/releases/download/${WASMVM_VERSION}/${WASM_LIB}" \
-            -o "/tmp/wasmvm/${WASM_LIB}"; \
-        WASM_MODPATH=$(grep 'github.com/CosmWasm/wasmvm' go.mod | awk '{print $1}'); \
-        WASM_MOD_DIR=$(go mod download -json "${WASM_MODPATH}@${WASMVM_VERSION}" | grep '"Dir"' | cut -d'"' -f4); \
-        chmod -R u+w "${WASM_MOD_DIR}" 2>/dev/null || true; \
-        cp "/tmp/wasmvm/${WASM_LIB}" "${WASM_MOD_DIR}/internal/api/${WASM_LIB}"; \
+        # A wasmvm module that ships libwasmvm itself (the private security forks)
+        # is staged from the module; exit 3 means it does not, so download the
+        # public release library and place it in the module cache.
+        if ./scripts/stage-private-libwasmvm.sh "${WASM_LIB}" /tmp/wasmvm; then \
+            echo "libwasmvm staged from the wasmvm module"; \
+        else \
+            [ "$?" -eq 3 ] || exit 1; \
+            WASMVM_VERSION=$(grep 'github.com/CosmWasm/wasmvm' go.mod | cut -d ' ' -f 2); \
+            curl -sSfL "https://github.com/CosmWasm/wasmvm/releases/download/${WASMVM_VERSION}/${WASM_LIB}" \
+                -o "/tmp/wasmvm/${WASM_LIB}"; \
+            WASM_MODPATH=$(grep 'github.com/CosmWasm/wasmvm' go.mod | awk '{print $1}'); \
+            WASM_MOD_DIR=$(go mod download -json "${WASM_MODPATH}@${WASMVM_VERSION}" | grep '"Dir"' | cut -d'"' -f4); \
+            chmod -R u+w "${WASM_MOD_DIR}" 2>/dev/null || true; \
+            cp "/tmp/wasmvm/${WASM_LIB}" "${WASM_MOD_DIR}/internal/api/${WASM_LIB}"; \
+        fi; \
         # Replace the barretenberg-go LFS pointer with the verified musl archive.
         BB_VERSION=$(grep 'github.com/burnt-labs/barretenberg-go' go.mod | cut -d ' ' -f 2); \
         if [ -n "${BB_VERSION}" ]; then \
