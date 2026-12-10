@@ -181,3 +181,16 @@ func TestGetAllTrustedIssuersAscending(t *testing.T) {
 	}
 	require.Equal(t, []string{"a", "a-b", "a0", "b"}, ids)
 }
+
+func TestGetAllTrackedJWKS(t *testing.T) {
+	k, ctx := setupKeeper(t)
+	require.Empty(t, k.GetAllTrackedJWKS(ctx))
+	for _, id := range []string{"b", "a-b", "a"} {
+		k.SetTrackedJWKS(ctx, trackedFixture(id))
+	}
+	var ids []string
+	for _, tr := range k.GetAllTrackedJWKS(ctx) {
+		ids = append(ids, tr.IssuerId)
+	}
+	require.Equal(t, []string{"a", "a-b", "b"}, ids)
+}

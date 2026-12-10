@@ -1,6 +1,7 @@
 package types_test
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
@@ -124,4 +125,60 @@ func TestTrackedMsgsValidateBasic(t *testing.T) {
 	require.Error(t, (&types.MsgSetAudienceIssuer{Authority: authority, Aud: "", IssuerId: "a"}).ValidateBasic())
 	require.Error(t, (&types.MsgSetAudienceIssuer{Authority: authority, Aud: "aud", IssuerId: "A"}).ValidateBasic())
 	require.Error(t, (&types.MsgSetAudienceIssuer{Authority: authority, Aud: "aud", Key: strings.Repeat("k", types.MaxJWKKeySize+1)}).ValidateBasic())
+}
+
+func TestParamsWithTrackingDefaults(t *testing.T) {
+	p := types.Params{TimeOffset: 7, DeploymentGas: 9, JwksKeyGracePeriodSeconds: 1, MaxKeysPerIssuer: 2, ObservationRecordInterval: 3}
+	got := p.WithTrackingDefaults()
+	require.Equal(t, types.Params{
+		TimeOffset:                7,
+		DeploymentGas:             9,
+		JwksKeyGracePeriodSeconds: types.DefaultJWKSKeyGracePeriodSeconds,
+		MaxKeysPerIssuer:          types.DefaultMaxKeysPerIssuer,
+		ObservationRecordInterval: types.DefaultObservationRecordInterval,
+	}, got)
+	require.Equal(t, types.DefaultParams(), types.NewParams(types.DefaultParams().TimeOffset, types.DefaultParams().DeploymentGas))
+}
+
+func TestGenesisValidateTrackedTypes(t *testing.T) {
+	admin := authtypes.NewModuleAddress(govtypes.ModuleName).String()
+	base := func() types.GenesisState {
+		return types.GenesisState{
+			Params:         types.DefaultParams(),
+			TrustedIssuers: []types.TrustedIssuer{{Id: "burnt", JwksUri: "https://h.example/jwks"}},
+			TrackedJwks:    []types.TrackedJWKS{{IssuerId: "burnt"}},
+			AudienceList:   []types.Audience{{Aud: "aud", Admin: admin, IssuerId: "burnt"}},
+		}
+	}
+	require.NoError(t, base().Validate())
+	require.NoError(t, types.DefaultGenesis().Validate())
+
+	tests := []struct {
+		name   string
+		mutate func(*types.GenesisState)
+		err    string
+	}{
+		{"duplicate issuer id", func(g *types.GenesisState) {
+			g.TrustedIssuers = append(g.TrustedIssuers, types.TrustedIssuer{Id: "burnt", JwksUri: "https://x.example/"})
+		}, "duplicate trusted issuer"},
+		{"invalid uri", func(g *types.GenesisState) { g.TrustedIssuers[0].JwksUri = "http://h.example/jwks" }, "https"},
+		{"invalid id", func(g *types.GenesisState) { g.TrustedIssuers[0].Id = "Burnt" }, "issuer id"},
+		{"audience bound to unknown issuer", func(g *types.GenesisState) { g.AudienceList[0].IssuerId = "nope" }, "unknown trusted issuer"},
+		{"tracked set for unknown issuer", func(g *types.GenesisState) { g.TrackedJwks[0].IssuerId = "nope" }, "unknown trusted issuer"},
+		{"duplicate tracked set", func(g *types.GenesisState) {
+			g.TrackedJwks = append(g.TrackedJwks, types.TrackedJWKS{IssuerId: "burnt"})
+		}, "duplicate tracked"},
+		{"too many issuers", func(g *types.GenesisState) {
+			for i := 0; i < types.MaxTrustedIssuers; i++ {
+				g.TrustedIssuers = append(g.TrustedIssuers, types.TrustedIssuer{Id: fmt.Sprintf("i-%d", i), JwksUri: "https://h/"})
+			}
+		}, "at most 16 trusted issuers"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			g := base()
+			tt.mutate(&g)
+			require.ErrorContains(t, g.Validate(), tt.err)
+		})
+	}
 }
