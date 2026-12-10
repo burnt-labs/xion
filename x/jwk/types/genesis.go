@@ -1,6 +1,7 @@
 package types
 
 import (
+	"crypto/sha256"
 	"fmt"
 
 	"github.com/lestrrat-go/jwx/v2/jwa"
@@ -18,7 +19,9 @@ const DefaultIndex uint64 = 1
 // DefaultGenesis returns the default genesis state
 func DefaultGenesis() *GenesisState {
 	return &GenesisState{
-		AudienceList: []Audience{},
+		AudienceList:        []Audience{},
+		AudienceClaimList:   []AudienceClaimEntry{},
+		RetiredAudienceList: []AudienceClaimEntry{},
 		// this line is used by starport scaffolding # genesis/types/default
 		Params: DefaultParams(),
 	}
@@ -75,7 +78,33 @@ func (gs GenesisState) Validate() error {
 			}
 		}
 	}
+	if err := validateAudienceClaimEntries("audience claim", gs.AudienceClaimList); err != nil {
+		return err
+	}
+	if err := validateAudienceClaimEntries("retired audience", gs.RetiredAudienceList); err != nil {
+		return err
+	}
 	// this line is used by starport scaffolding # genesis/types/validate
 
 	return gs.Params.Validate()
+}
+
+// validateAudienceClaimEntries checks that every entry has a SHA-256 hash and a
+// valid signer address, and that no hash appears twice.
+func validateAudienceClaimEntries(kind string, entries []AudienceClaimEntry) error {
+	seen := make(map[string]struct{}, len(entries))
+	for _, elem := range entries {
+		if len(elem.AudHash) != sha256.Size {
+			return fmt.Errorf("%s hash is %d bytes; expected %d", kind, len(elem.AudHash), sha256.Size)
+		}
+		if _, err := sdk.AccAddressFromBech32(elem.Signer); err != nil {
+			return errorsmod.Wrapf(sdkerrors.ErrInvalidAddress, "invalid %s signer address (%s)", kind, err)
+		}
+		key := string(elem.AudHash)
+		if _, ok := seen[key]; ok {
+			return fmt.Errorf("duplicated %s hash %x", kind, elem.AudHash)
+		}
+		seen[key] = struct{}{}
+	}
+	return nil
 }
