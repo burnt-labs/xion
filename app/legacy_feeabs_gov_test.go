@@ -144,7 +144,7 @@ func TestLegacyFeeabsGovQueries(t *testing.T) {
 		require.NoError(t, err)
 		require.Len(t, msgs, 1)
 
-		var got gogoproto.Message = msgs[0]
+		got := msgs[0]
 		if f.content {
 			exec, ok := msgs[0].(*govv1.MsgExecLegacyContent)
 			require.True(t, ok, "message is %T", msgs[0])
