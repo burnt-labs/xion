@@ -67,13 +67,6 @@ func TestNewWasmAppWithIndexerEnabled(t *testing.T) {
 	require.NoError(t, err)
 }
 
-func TestTokenFactoryGrantsNoSudoAdmin(t *testing.T) {
-	gapp := Setup(t)
-	ctx := gapp.NewContext(false)
-
-	require.False(t, gapp.TokenFactoryKeeper.IsSudoAdminFunc(ctx, RandomAccAddress().String()))
-}
-
 func TestInitChainerRejectsMalformedGenesis(t *testing.T) {
 	gapp := Setup(t)
 	ctx := gapp.NewContext(false)

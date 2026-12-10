@@ -33,7 +33,7 @@ import (
 	"github.com/go-webauthn/webauthn/protocol/webauthncose"
 	"github.com/go-webauthn/webauthn/webauthn"
 	"github.com/icza/dyno"
-	tokenfactorytypes "github.com/strangelove-ventures/tokenfactory/x/tokenfactory/types"
+	tokenfactorytypes "github.com/cosmos/tokenfactory/x/tokenfactory/types"
 	"github.com/stretchr/testify/require"
 
 	wasmbinding "github.com/burnt-labs/xion/wasmbindings"
