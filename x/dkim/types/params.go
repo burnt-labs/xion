@@ -11,8 +11,9 @@ const (
 
 	// DefaultMinRSAKeyBits is the minimum RSA key size accepted on the message path.
 	// Keys added by MsgAddDkimPubKeys must be at least 2048 bits. Genesis and
-	// state loading do not enforce it, so keys registered before the minimum
-	// was raised stay readable until governance removes them.
+	// state loading do not enforce it, so an exported state that still holds a
+	// shorter key loads. The x/dkim v2 -> v3 migration removes shorter keys
+	// from live networks.
 	DefaultMinRSAKeyBits int = 2048
 
 	// ValidateBasicMaxPubKeySizeBytes is a higher ceiling for ValidateBasic
