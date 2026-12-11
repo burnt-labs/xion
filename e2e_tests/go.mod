@@ -12,7 +12,7 @@ replace (
 	github.com/burnt-labs/xion => ../
 
 	// Cosmos SDK v0.55.2 with the go directive at 1.26.10 (barretenberg-go does not link under go1.26.11 yet)
-	github.com/cosmos/cosmos-sdk => github.com/burnt-labs/cosmos-sdk v0.55.2-xion.1
+	github.com/cosmos/cosmos-sdk => github.com/burnt-labs/cosmos-sdk v0.55.2-xion.2
 
 	// interchaintest requires v11.0.0, which sorts after the SDK 0.55 migration pin.
 	github.com/cosmos/ibc-go/v11 => github.com/cosmos/ibc-go/v11 v11.0.0-20261019144822-2757a8778d05
@@ -40,6 +40,7 @@ require (
 	github.com/CosmWasm/wasmd v0.70.4
 	github.com/btcsuite/btcd/btcutil v1.2.0
 	github.com/burnt-labs/xion v0.0.0-00010101000000-000000000000
+	github.com/cloudflare/circl v1.6.3
 	github.com/cosmos/cosmos-sdk v0.55.0
 	github.com/cosmos/gogoproto v1.7.2
 	github.com/cosmos/ibc-go/v11 v11.0.0
@@ -119,7 +120,6 @@ require (
 	github.com/cenkalti/backoff/v5 v5.0.3 // indirect
 	github.com/cespare/xxhash/v2 v2.3.0 // indirect
 	github.com/chzyer/readline v1.5.1 // indirect
-	github.com/cloudflare/circl v1.6.3 // indirect
 	github.com/cloudwego/base64x v0.1.7 // indirect
 	github.com/cncf/xds/go v0.0.0-20260202195803-dba9d589def2 // indirect
 	github.com/cockroachdb/errors v1.13.0 // indirect
@@ -392,11 +392,11 @@ require (
 	go.yaml.in/yaml/v2 v2.4.4 // indirect
 	go.yaml.in/yaml/v3 v3.0.5 // indirect
 	golang.org/x/arch v0.26.0 // indirect
-	golang.org/x/crypto v0.59.0 // indirect
+	golang.org/x/crypto v0.60.0 // indirect
 	golang.org/x/crypto/openpgp v0.1.0-deprecated // indirect
 	golang.org/x/exp v0.0.0-20260908205506-85c1c2202aba // indirect
 	golang.org/x/mod v0.42.0 // indirect
-	golang.org/x/net v0.62.0 // indirect
+	golang.org/x/net v0.64.0 // indirect
 	golang.org/x/oauth2 v0.37.0 // indirect
 	golang.org/x/sync v0.25.0 // indirect
 	golang.org/x/sys v0.50.0 // indirect

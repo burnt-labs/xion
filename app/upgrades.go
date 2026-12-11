@@ -11,7 +11,7 @@ import (
 	upgradetypes "github.com/cosmos/cosmos-sdk/x/upgrade/types"
 )
 
-const UpgradeName = "v34"
+const UpgradeName = "v35"
 
 // The legacy x/params store, read by the globalfee 2->3 and jwk 3->4
 // migrations. Both networks ran them in v32; removing the store takes a store
@@ -51,7 +51,7 @@ func (app *WasmApp) NextStoreLoader(upgradeInfo upgradetypes.Plan) (storeLoader 
 	return storeLoader
 }
 
-// nextStoreUpgrades lists the stores the upgrade adds, renames, or deletes. v34
+// nextStoreUpgrades lists the stores the upgrade adds, renames, or deletes. v35
 // changes none; v32 already deleted the retired module stores.
 func nextStoreUpgrades() storetypes.StoreUpgrades {
 	return storetypes.StoreUpgrades{

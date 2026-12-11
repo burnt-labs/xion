@@ -1,6 +1,7 @@
 package types_test
 
 import (
+	"context"
 	"testing"
 
 	"github.com/google/uuid"
@@ -101,23 +102,25 @@ func TestDefaultDkimPubKeys(t *testing.T) {
 	dkimPubKeys := types.DefaultDkimPubKeys()
 	require.NotEmpty(t, dkimPubKeys)
 
-	// Expected domains and selectors
-	expectedRecords := map[string]string{
-		"gmail.com":    "20230601",
-		"icloud.com":   "1a1hai",
-		"outlook.com":  "selector1",
-		"proton.me":    "ck677gxvmnehzmitcrhii5zb3q.protonmail",
-		"yahoo.com":    "s1024",
-		"fastmail.com": "fm2",
+	// Expected domain/selector pairs
+	expectedRecords := map[string]bool{
+		"gmail.com/20230601":                              true,
+		"icloud.com/1a1hai":                               true,
+		"outlook.com/selector1":                           true,
+		"proton.me/ck677gxvmnehzmitcrhii5zb3q.protonmail": true,
+		"yahoo.com/s2048":                                 true,
+		"fastmail.com/fm2":                                true,
 	}
 
 	require.Equal(t, len(expectedRecords), len(dkimPubKeys), "should have exactly %d default DKIM records", len(expectedRecords))
 
-	// Verify each expected record is present
+	// Verify each expected record is present exactly once
+	seen := map[string]bool{}
 	for _, record := range dkimPubKeys {
-		expectedSelector, exists := expectedRecords[record.Domain]
-		require.True(t, exists, "unexpected domain in default DKIM records: %s", record.Domain)
-		require.Equal(t, expectedSelector, record.Selector, "selector mismatch for domain %s", record.Domain)
+		id := record.Domain + "/" + record.Selector
+		require.True(t, expectedRecords[id], "unexpected record in default DKIM records: %s", id)
+		require.False(t, seen[id], "duplicate default DKIM record: %s", id)
+		seen[id] = true
 		require.NotEmpty(t, record.PubKey, "public key should not be empty for domain %s", record.Domain)
 		require.Equal(t, types.Version_VERSION_DKIM1_UNSPECIFIED, record.Version, "version should be DKIM1 for domain %s", record.Domain)
 		require.Equal(t, types.KeyType_KEY_TYPE_RSA_UNSPECIFIED, record.KeyType, "key type should be RSA for domain %s", record.Domain)
@@ -132,6 +135,10 @@ func TestDefaultDkimPubKeysValidation(t *testing.T) {
 
 	err := types.ValidateDkimPubKeys(dkimPubKeys, params)
 	require.NoError(t, err, "default DKIM public keys should pass validation")
+
+	// Every default key must also meet the message-path minimum key size.
+	err = types.ValidateDkimPubKeysWithRevocation(context.Background(), dkimPubKeys, params, nil, true)
+	require.NoError(t, err, "default DKIM public keys should meet the minimum RSA key size")
 
 	// Verify each public key can be decoded and parsed, and poseidon hash matches
 	for _, record := range dkimPubKeys {

@@ -31,5 +31,16 @@ GO-2026-5932  # golang.org/x/crypto/openpgp is unmaintained by design.
 GO-2026-6859  # net/http MaxBytesReader header race (HTTP/1 server crash). Fixed in
               # go1.26.11, but that cmd/go rejects libbarretenberg.a ("disallowed ELF
               # embedded linker options section", a .deplibs section in the archive),
-              # so go.mod stays on go1.26.10. Tracked in ENG-2062: rebuild the
+              # so go.mod stays on go1.26.10. Tracked in ENG-2182: rebuild the
               # barretenberg-go archives without it, then bump the toolchain.
+GO-2026-7037  # net/http, mime/multipart media type parsing allocations. Fixed in
+              # go1.26.12; blocked as above, tracked in ENG-2182.
+GO-2026-7039  # mime/multipart Content-Disposition field names pin memory. Fixed in
+              # go1.26.12; blocked as above, tracked in ENG-2182.
+GO-2026-7049  # net/http HTTPS proxy HTTP/2 connection pooled under the target
+              # authority. Fixed in go1.26.12; blocked as above, tracked in ENG-2182.
+GO-2026-7051  # net/http IDNA processing CPU. The golang.org/x/net/idna path is fixed
+              # by x/net v0.64.0; the standard library path needs go1.26.12,
+              # blocked as above, tracked in ENG-2182.
+GO-2026-7052  # net/http/httputil ReverseProxy trailer forwarding CPU. Fixed in
+              # go1.26.12; blocked as above, tracked in ENG-2182.

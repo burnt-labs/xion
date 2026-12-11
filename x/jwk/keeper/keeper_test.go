@@ -20,7 +20,20 @@ import (
 	"github.com/burnt-labs/xion/x/jwk/types"
 )
 
+// setupKeeper returns a keeper whose params let any account create audience
+// claims, as most tests here set up audiences from ordinary accounts. Use
+// setupKeeperWithDefaultParams to test the default, authority-only behaviour.
 func setupKeeper(t testing.TB) (keeper.Keeper, sdk.Context) {
+	k, ctx := setupKeeperWithDefaultParams(t)
+	params := types.DefaultParams()
+	params.AllowPublicClaims = true
+	require.NoError(t, k.SetParams(ctx, params))
+	return k, ctx
+}
+
+// setupKeeperWithDefaultParams returns a keeper with no stored params, so
+// GetParams returns types.DefaultParams().
+func setupKeeperWithDefaultParams(t testing.TB) (keeper.Keeper, sdk.Context) {
 	storeKey := storetypes.NewKVStoreKey(types.StoreKey)
 	tkey := storetypes.NewTransientStoreKey("transient_test")
 
@@ -49,7 +62,7 @@ func TestKeeperLogger(t *testing.T) {
 }
 
 func TestKeeperParams(t *testing.T) {
-	k, ctx := setupKeeper(t)
+	k, ctx := setupKeeperWithDefaultParams(t)
 
 	// Test GetParams
 	params := k.GetParams(ctx)
