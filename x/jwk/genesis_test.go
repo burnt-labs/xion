@@ -1,6 +1,7 @@
 package jwk_test
 
 import (
+	"crypto/sha256"
 	"fmt"
 	"testing"
 	"time"
@@ -358,4 +359,46 @@ func TestGenesisValidateTracked(t *testing.T) {
 			require.ErrorContains(t, g.Validate(), tt.err)
 		})
 	}
+}
+
+func TestGenesisRoundTripClaimsAndRetired(t *testing.T) {
+	k1, ctx1 := setupKeeperForGenesis(t)
+
+	signerOne := authtypes.NewModuleAddress("admin-one")
+	signerTwo := authtypes.NewModuleAddress("admin-two")
+	formerAdmin := authtypes.NewModuleAddress("former-admin")
+
+	appOneHash := sha256.Sum256([]byte("app-one"))
+	appTwoHash := sha256.Sum256([]byte("app-two"))
+	retiredHash := sha256.Sum256([]byte("app-three"))
+
+	k1.SetAudienceClaim(ctx1, appOneHash[:], signerOne)
+	k1.SetAudienceClaim(ctx1, appTwoHash[:], signerTwo)
+	k1.SetRetiredAudience(ctx1, retiredHash[:], formerAdmin)
+
+	exported := jwk.ExportGenesis(ctx1, k1)
+	require.Len(t, exported.AudienceClaimList, 2)
+	require.Contains(t, exported.AudienceClaimList, types.AudienceClaimEntry{AudHash: appOneHash[:], Signer: signerOne.String()})
+	require.Contains(t, exported.AudienceClaimList, types.AudienceClaimEntry{AudHash: appTwoHash[:], Signer: signerTwo.String()})
+	require.Equal(t, []types.AudienceClaimEntry{{AudHash: retiredHash[:], Signer: formerAdmin.String()}}, exported.RetiredAudienceList)
+	require.NoError(t, exported.Validate())
+
+	k2, ctx2 := setupKeeperForGenesis(t)
+	jwk.InitGenesis(ctx2, k2, *exported)
+
+	claim, found := k2.GetAudienceClaim(ctx2, appOneHash[:])
+	require.True(t, found)
+	require.Equal(t, signerOne.String(), claim.Signer)
+
+	claim, found = k2.GetAudienceClaim(ctx2, appTwoHash[:])
+	require.True(t, found)
+	require.Equal(t, signerTwo.String(), claim.Signer)
+
+	require.True(t, k2.IsRetiredAudience(ctx2, retiredHash[:]))
+	require.False(t, k2.IsRetiredAudience(ctx2, appOneHash[:]))
+	_, found = k2.GetAudienceClaim(ctx2, retiredHash[:])
+	require.False(t, found)
+
+	require.Equal(t, exported.RetiredAudienceList, k2.GetAllRetiredAudiences(ctx2))
+	require.ElementsMatch(t, exported.AudienceClaimList, k2.GetAllAudienceClaims(ctx2))
 }
