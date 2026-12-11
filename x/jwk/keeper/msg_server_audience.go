@@ -16,6 +16,17 @@ import (
 func (k msgServer) CreateAudienceClaim(goCtx context.Context, msg *types.MsgCreateAudienceClaim) (*types.MsgCreateAudienceClaimResponse, error) {
 	ctx := sdk.UnwrapSDKContext(goCtx)
 
+	isAuthority := msg.Admin == k.GetAuthority()
+	if !isAuthority && !k.GetParams(ctx).AllowPublicClaims {
+		return nil, errorsmod.Wrap(sdkerrors.ErrUnauthorized, "audience claims are created by the module authority")
+	}
+
+	// A deleted or renamed audience name can only be claimed again by the
+	// module authority, whatever AllowPublicClaims says.
+	if !isAuthority && k.IsRetiredAudience(ctx, msg.AudHash) {
+		return nil, errorsmod.Wrap(sdkerrors.ErrUnauthorized, "audience name is retired")
+	}
+
 	// check if the audience is already claimed
 	_, isFound := k.GetAudienceClaim(
 		ctx,
@@ -91,6 +102,9 @@ func (k msgServer) CreateAudience(goCtx context.Context, msg *types.MsgCreateAud
 		Key:   msg.Key,
 	}
 
+	// Same charge as CreateAudienceClaim, to price audience creation.
+	ctx.GasMeter().ConsumeGas(k.GetDeploymentGas(ctx), "jwk/CreateAudience")
+
 	k.SetAudience(
 		ctx,
 		audience,
@@ -144,10 +158,17 @@ func (k msgServer) UpdateAudience(goCtx context.Context, msg *types.MsgUpdateAud
 			return nil, errorsmod.Wrapf(sdkerrors.ErrorInvalidSigner, "expected %s, got %s", claim.Signer, msg.Admin)
 		}
 
+		formerAdmin, err := sdk.AccAddressFromBech32(valFound.Admin)
+		if err != nil {
+			return nil, errorsmod.Wrapf(sdkerrors.ErrInvalidAddress, "invalid audience admin address (%s)", err)
+		}
+
 		k.RemoveAudience(ctx, valFound.Aud)
 		// Remove the old audience's claim so it does not become an orphan.
 		oldAudHash := sha256.Sum256([]byte(valFound.Aud))
 		k.RemoveAudienceClaim(ctx, oldAudHash[:])
+		// Retire the old name: only the module authority can claim it again.
+		k.SetRetiredAudience(ctx, oldAudHash[:], formerAdmin)
 		audience.Aud = msg.NewAud
 	}
 
@@ -189,14 +210,21 @@ func (k msgServer) DeleteAudience(goCtx context.Context, msg *types.MsgDeleteAud
 		return nil, errorsmod.Wrap(sdkerrors.ErrUnauthorized, "incorrect owner")
 	}
 
+	formerAdmin, err := sdk.AccAddressFromBech32(valFound.Admin)
+	if err != nil {
+		return nil, errorsmod.Wrapf(sdkerrors.ErrInvalidAddress, "invalid audience admin address (%s)", err)
+	}
+
 	k.RemoveAudience(
 		ctx,
 		msg.Aud,
 	)
 
-	// Also remove the audience claim so the name can be re-claimed in the future.
+	// Also remove the audience claim and retire the name: only the module
+	// authority can claim it again.
 	audHash := sha256.Sum256([]byte(msg.Aud))
 	k.RemoveAudienceClaim(ctx, audHash[:])
+	k.SetRetiredAudience(ctx, audHash[:], formerAdmin)
 
 	return &types.MsgDeleteAudienceResponse{}, nil
 }

@@ -1118,10 +1118,32 @@ func CosmosChainUpgradeTest(t *testing.T, xion *cosmos.CosmosChain, upgradeConta
 		"jwk", "params")
 	require.NoError(t, err)
 	t.Logf("jwk params response: %v", jwkParams)
-	require.Equal(t, jwkBefore, jwkParams, "jwk params must survive the upgrade")
+	requireJWKParamsSurvive(t, jwkBefore, jwkParams)
 
 	tokenFactoryParams, err := ExecQuery(t, ctx, chain.GetNode(),
 		"tokenfactory", "params")
 	require.NoError(t, err)
 	t.Logf("tokenfactory params response: %v", tokenFactoryParams)
+}
+
+// requireJWKParamsSurvive checks that every jwk param present before the
+// upgrade has the same value after it. allow_public_claims is new in v35: when
+// the old binary did not report it, the new one must report false.
+func requireJWKParamsSurvive(t *testing.T, before, after map[string]interface{}) {
+	t.Helper()
+	beforeParams, ok := before["params"].(map[string]interface{})
+	require.True(t, ok, "jwk params before the upgrade: %v", before)
+	afterParams, ok := after["params"].(map[string]interface{})
+	require.True(t, ok, "jwk params after the upgrade: %v", after)
+
+	for key, value := range beforeParams {
+		require.Equal(t, value, afterParams[key], "jwk param %s must survive the upgrade", key)
+	}
+	for key, value := range afterParams {
+		if _, existed := beforeParams[key]; existed {
+			continue
+		}
+		require.Equal(t, "allow_public_claims", key, "unexpected new jwk param %s", key)
+		require.Equal(t, false, value, "allow_public_claims must default to false")
+	}
 }
