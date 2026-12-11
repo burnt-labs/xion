@@ -1121,6 +1121,311 @@ func (m *QueryDecodeJWTResponse) GetClaims() []*JWTClaim {
 	return nil
 }
 
+// QueryTrustedIssuersRequest is the request type for Query/TrustedIssuers.
+type QueryTrustedIssuersRequest struct {
+	// Pagination parameters
+	Pagination *query.PageRequest `protobuf:"bytes,1,opt,name=pagination,proto3" json:"pagination,omitempty"`
+}
+
+func (m *QueryTrustedIssuersRequest) Reset()         { *m = QueryTrustedIssuersRequest{} }
+func (m *QueryTrustedIssuersRequest) String() string { return proto.CompactTextString(m) }
+func (*QueryTrustedIssuersRequest) ProtoMessage()    {}
+func (*QueryTrustedIssuersRequest) Descriptor() ([]byte, []int) {
+	return fileDescriptor_6aa237fef6ed9f02, []int{22}
+}
+func (m *QueryTrustedIssuersRequest) XXX_Unmarshal(b []byte) error {
+	return m.Unmarshal(b)
+}
+func (m *QueryTrustedIssuersRequest) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	if deterministic {
+		return xxx_messageInfo_QueryTrustedIssuersRequest.Marshal(b, m, deterministic)
+	} else {
+		b = b[:cap(b)]
+		n, err := m.MarshalToSizedBuffer(b)
+		if err != nil {
+			return nil, err
+		}
+		return b[:n], nil
+	}
+}
+func (m *QueryTrustedIssuersRequest) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_QueryTrustedIssuersRequest.Merge(m, src)
+}
+func (m *QueryTrustedIssuersRequest) XXX_Size() int {
+	return m.Size()
+}
+func (m *QueryTrustedIssuersRequest) XXX_DiscardUnknown() {
+	xxx_messageInfo_QueryTrustedIssuersRequest.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_QueryTrustedIssuersRequest proto.InternalMessageInfo
+
+func (m *QueryTrustedIssuersRequest) GetPagination() *query.PageRequest {
+	if m != nil {
+		return m.Pagination
+	}
+	return nil
+}
+
+// QueryTrustedIssuersResponse is the response type for Query/TrustedIssuers.
+type QueryTrustedIssuersResponse struct {
+	// Trusted issuers in store key order.
+	Issuers []TrustedIssuer `protobuf:"bytes,1,rep,name=issuers,proto3" json:"issuers"`
+	// Pagination response
+	Pagination *query.PageResponse `protobuf:"bytes,2,opt,name=pagination,proto3" json:"pagination,omitempty"`
+}
+
+func (m *QueryTrustedIssuersResponse) Reset()         { *m = QueryTrustedIssuersResponse{} }
+func (m *QueryTrustedIssuersResponse) String() string { return proto.CompactTextString(m) }
+func (*QueryTrustedIssuersResponse) ProtoMessage()    {}
+func (*QueryTrustedIssuersResponse) Descriptor() ([]byte, []int) {
+	return fileDescriptor_6aa237fef6ed9f02, []int{23}
+}
+func (m *QueryTrustedIssuersResponse) XXX_Unmarshal(b []byte) error {
+	return m.Unmarshal(b)
+}
+func (m *QueryTrustedIssuersResponse) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	if deterministic {
+		return xxx_messageInfo_QueryTrustedIssuersResponse.Marshal(b, m, deterministic)
+	} else {
+		b = b[:cap(b)]
+		n, err := m.MarshalToSizedBuffer(b)
+		if err != nil {
+			return nil, err
+		}
+		return b[:n], nil
+	}
+}
+func (m *QueryTrustedIssuersResponse) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_QueryTrustedIssuersResponse.Merge(m, src)
+}
+func (m *QueryTrustedIssuersResponse) XXX_Size() int {
+	return m.Size()
+}
+func (m *QueryTrustedIssuersResponse) XXX_DiscardUnknown() {
+	xxx_messageInfo_QueryTrustedIssuersResponse.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_QueryTrustedIssuersResponse proto.InternalMessageInfo
+
+func (m *QueryTrustedIssuersResponse) GetIssuers() []TrustedIssuer {
+	if m != nil {
+		return m.Issuers
+	}
+	return nil
+}
+
+func (m *QueryTrustedIssuersResponse) GetPagination() *query.PageResponse {
+	if m != nil {
+		return m.Pagination
+	}
+	return nil
+}
+
+// QueryTrackedJWKSRequest is the request type for Query/TrackedJWKS.
+type QueryTrackedJWKSRequest struct {
+	// The trusted issuer id.
+	IssuerId string `protobuf:"bytes,1,opt,name=issuer_id,json=issuerId,proto3" json:"issuer_id,omitempty"`
+}
+
+func (m *QueryTrackedJWKSRequest) Reset()         { *m = QueryTrackedJWKSRequest{} }
+func (m *QueryTrackedJWKSRequest) String() string { return proto.CompactTextString(m) }
+func (*QueryTrackedJWKSRequest) ProtoMessage()    {}
+func (*QueryTrackedJWKSRequest) Descriptor() ([]byte, []int) {
+	return fileDescriptor_6aa237fef6ed9f02, []int{24}
+}
+func (m *QueryTrackedJWKSRequest) XXX_Unmarshal(b []byte) error {
+	return m.Unmarshal(b)
+}
+func (m *QueryTrackedJWKSRequest) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	if deterministic {
+		return xxx_messageInfo_QueryTrackedJWKSRequest.Marshal(b, m, deterministic)
+	} else {
+		b = b[:cap(b)]
+		n, err := m.MarshalToSizedBuffer(b)
+		if err != nil {
+			return nil, err
+		}
+		return b[:n], nil
+	}
+}
+func (m *QueryTrackedJWKSRequest) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_QueryTrackedJWKSRequest.Merge(m, src)
+}
+func (m *QueryTrackedJWKSRequest) XXX_Size() int {
+	return m.Size()
+}
+func (m *QueryTrackedJWKSRequest) XXX_DiscardUnknown() {
+	xxx_messageInfo_QueryTrackedJWKSRequest.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_QueryTrackedJWKSRequest proto.InternalMessageInfo
+
+func (m *QueryTrackedJWKSRequest) GetIssuerId() string {
+	if m != nil {
+		return m.IssuerId
+	}
+	return ""
+}
+
+// QueryTrackedJWKSResponse is the response type for Query/TrackedJWKS.
+type QueryTrackedJWKSResponse struct {
+	// The trusted issuer.
+	Issuer TrustedIssuer `protobuf:"bytes,1,opt,name=issuer,proto3" json:"issuer"`
+	// Its committed key set; empty until validators agree on one.
+	Tracked TrackedJWKS `protobuf:"bytes,2,opt,name=tracked,proto3" json:"tracked"`
+}
+
+func (m *QueryTrackedJWKSResponse) Reset()         { *m = QueryTrackedJWKSResponse{} }
+func (m *QueryTrackedJWKSResponse) String() string { return proto.CompactTextString(m) }
+func (*QueryTrackedJWKSResponse) ProtoMessage()    {}
+func (*QueryTrackedJWKSResponse) Descriptor() ([]byte, []int) {
+	return fileDescriptor_6aa237fef6ed9f02, []int{25}
+}
+func (m *QueryTrackedJWKSResponse) XXX_Unmarshal(b []byte) error {
+	return m.Unmarshal(b)
+}
+func (m *QueryTrackedJWKSResponse) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	if deterministic {
+		return xxx_messageInfo_QueryTrackedJWKSResponse.Marshal(b, m, deterministic)
+	} else {
+		b = b[:cap(b)]
+		n, err := m.MarshalToSizedBuffer(b)
+		if err != nil {
+			return nil, err
+		}
+		return b[:n], nil
+	}
+}
+func (m *QueryTrackedJWKSResponse) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_QueryTrackedJWKSResponse.Merge(m, src)
+}
+func (m *QueryTrackedJWKSResponse) XXX_Size() int {
+	return m.Size()
+}
+func (m *QueryTrackedJWKSResponse) XXX_DiscardUnknown() {
+	xxx_messageInfo_QueryTrackedJWKSResponse.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_QueryTrackedJWKSResponse proto.InternalMessageInfo
+
+func (m *QueryTrackedJWKSResponse) GetIssuer() TrustedIssuer {
+	if m != nil {
+		return m.Issuer
+	}
+	return TrustedIssuer{}
+}
+
+func (m *QueryTrackedJWKSResponse) GetTracked() TrackedJWKS {
+	if m != nil {
+		return m.Tracked
+	}
+	return TrackedJWKS{}
+}
+
+// QueryValidatorObservationsRequest is the request type for
+// Query/ValidatorObservations.
+type QueryValidatorObservationsRequest struct {
+	// The trusted issuer id.
+	IssuerId string `protobuf:"bytes,1,opt,name=issuer_id,json=issuerId,proto3" json:"issuer_id,omitempty"`
+}
+
+func (m *QueryValidatorObservationsRequest) Reset()         { *m = QueryValidatorObservationsRequest{} }
+func (m *QueryValidatorObservationsRequest) String() string { return proto.CompactTextString(m) }
+func (*QueryValidatorObservationsRequest) ProtoMessage()    {}
+func (*QueryValidatorObservationsRequest) Descriptor() ([]byte, []int) {
+	return fileDescriptor_6aa237fef6ed9f02, []int{26}
+}
+func (m *QueryValidatorObservationsRequest) XXX_Unmarshal(b []byte) error {
+	return m.Unmarshal(b)
+}
+func (m *QueryValidatorObservationsRequest) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	if deterministic {
+		return xxx_messageInfo_QueryValidatorObservationsRequest.Marshal(b, m, deterministic)
+	} else {
+		b = b[:cap(b)]
+		n, err := m.MarshalToSizedBuffer(b)
+		if err != nil {
+			return nil, err
+		}
+		return b[:n], nil
+	}
+}
+func (m *QueryValidatorObservationsRequest) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_QueryValidatorObservationsRequest.Merge(m, src)
+}
+func (m *QueryValidatorObservationsRequest) XXX_Size() int {
+	return m.Size()
+}
+func (m *QueryValidatorObservationsRequest) XXX_DiscardUnknown() {
+	xxx_messageInfo_QueryValidatorObservationsRequest.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_QueryValidatorObservationsRequest proto.InternalMessageInfo
+
+func (m *QueryValidatorObservationsRequest) GetIssuerId() string {
+	if m != nil {
+		return m.IssuerId
+	}
+	return ""
+}
+
+// QueryValidatorObservationsResponse is the response type for
+// Query/ValidatorObservations.
+type QueryValidatorObservationsResponse struct {
+	// One entry per validator in the recorded commit.
+	Observations []ValidatorObservation `protobuf:"bytes,1,rep,name=observations,proto3" json:"observations"`
+	// Height at which the snapshot was recorded; 0 if none.
+	RecordedHeight int64 `protobuf:"varint,2,opt,name=recorded_height,json=recordedHeight,proto3" json:"recorded_height,omitempty"`
+}
+
+func (m *QueryValidatorObservationsResponse) Reset()         { *m = QueryValidatorObservationsResponse{} }
+func (m *QueryValidatorObservationsResponse) String() string { return proto.CompactTextString(m) }
+func (*QueryValidatorObservationsResponse) ProtoMessage()    {}
+func (*QueryValidatorObservationsResponse) Descriptor() ([]byte, []int) {
+	return fileDescriptor_6aa237fef6ed9f02, []int{27}
+}
+func (m *QueryValidatorObservationsResponse) XXX_Unmarshal(b []byte) error {
+	return m.Unmarshal(b)
+}
+func (m *QueryValidatorObservationsResponse) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	if deterministic {
+		return xxx_messageInfo_QueryValidatorObservationsResponse.Marshal(b, m, deterministic)
+	} else {
+		b = b[:cap(b)]
+		n, err := m.MarshalToSizedBuffer(b)
+		if err != nil {
+			return nil, err
+		}
+		return b[:n], nil
+	}
+}
+func (m *QueryValidatorObservationsResponse) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_QueryValidatorObservationsResponse.Merge(m, src)
+}
+func (m *QueryValidatorObservationsResponse) XXX_Size() int {
+	return m.Size()
+}
+func (m *QueryValidatorObservationsResponse) XXX_DiscardUnknown() {
+	xxx_messageInfo_QueryValidatorObservationsResponse.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_QueryValidatorObservationsResponse proto.InternalMessageInfo
+
+func (m *QueryValidatorObservationsResponse) GetObservations() []ValidatorObservation {
+	if m != nil {
+		return m.Observations
+	}
+	return nil
+}
+
+func (m *QueryValidatorObservationsResponse) GetRecordedHeight() int64 {
+	if m != nil {
+		return m.RecordedHeight
+	}
+	return 0
+}
+
 func init() {
 	proto.RegisterType((*QueryParamsRequest)(nil), "xion.jwk.v1.QueryParamsRequest")
 	proto.RegisterType((*QueryParamsResponse)(nil), "xion.jwk.v1.QueryParamsResponse")
@@ -1144,70 +1449,93 @@ func init() {
 	proto.RegisterType((*QueryDecodeJWTRequest)(nil), "xion.jwk.v1.QueryDecodeJWTRequest")
 	proto.RegisterType((*JWTClaim)(nil), "xion.jwk.v1.JWTClaim")
 	proto.RegisterType((*QueryDecodeJWTResponse)(nil), "xion.jwk.v1.QueryDecodeJWTResponse")
+	proto.RegisterType((*QueryTrustedIssuersRequest)(nil), "xion.jwk.v1.QueryTrustedIssuersRequest")
+	proto.RegisterType((*QueryTrustedIssuersResponse)(nil), "xion.jwk.v1.QueryTrustedIssuersResponse")
+	proto.RegisterType((*QueryTrackedJWKSRequest)(nil), "xion.jwk.v1.QueryTrackedJWKSRequest")
+	proto.RegisterType((*QueryTrackedJWKSResponse)(nil), "xion.jwk.v1.QueryTrackedJWKSResponse")
+	proto.RegisterType((*QueryValidatorObservationsRequest)(nil), "xion.jwk.v1.QueryValidatorObservationsRequest")
+	proto.RegisterType((*QueryValidatorObservationsResponse)(nil), "xion.jwk.v1.QueryValidatorObservationsResponse")
 }
 
 func init() { proto.RegisterFile("xion/jwk/v1/query.proto", fileDescriptor_6aa237fef6ed9f02) }
 
 var fileDescriptor_6aa237fef6ed9f02 = []byte{
-	// 915 bytes of a gzipped FileDescriptorProto
-	0x1f, 0x8b, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0xff, 0xcc, 0x56, 0xcf, 0x6f, 0x1b, 0x45,
-	0x14, 0xf6, 0x3a, 0x8d, 0x6b, 0x3f, 0xb7, 0xa8, 0x9a, 0xba, 0xd4, 0x5d, 0x8a, 0x93, 0x0e, 0xe0,
-	0x44, 0x40, 0x77, 0x6b, 0x83, 0x40, 0xdc, 0xda, 0x80, 0x1a, 0x94, 0x03, 0x72, 0xb7, 0x55, 0x83,
-	0x2a, 0x24, 0x6b, 0xd6, 0x1e, 0x36, 0x6b, 0xaf, 0x77, 0xb7, 0x9e, 0x5d, 0x3b, 0x56, 0x94, 0x0b,
-	0xe2, 0x00, 0x9c, 0x90, 0x22, 0x6e, 0xfc, 0x41, 0x39, 0x46, 0xe2, 0xc2, 0x09, 0xa1, 0x84, 0x3f,
-	0x04, 0xed, 0xcc, 0xac, 0xbd, 0x6b, 0xaf, 0x93, 0x00, 0x39, 0x70, 0xb1, 0xe6, 0xc7, 0x37, 0xdf,
-	0xf7, 0xbd, 0xb7, 0xef, 0xcd, 0x18, 0xee, 0xee, 0xdb, 0x9e, 0xab, 0xf7, 0xc6, 0x7d, 0x7d, 0xd4,
-	0xd0, 0x5f, 0x87, 0x74, 0x38, 0xd1, 0xfc, 0xa1, 0x17, 0x78, 0xa8, 0x1c, 0x6d, 0x68, 0xbd, 0x71,
-	0x5f, 0x1b, 0x35, 0xd4, 0x8a, 0xe5, 0x59, 0x1e, 0x5f, 0xd7, 0xa3, 0x91, 0x80, 0xa8, 0xf7, 0x2d,
-	0xcf, 0xb3, 0x1c, 0xaa, 0x13, 0xdf, 0xd6, 0x89, 0xeb, 0x7a, 0x01, 0x09, 0x6c, 0xcf, 0x65, 0x72,
-	0xf7, 0xfd, 0x8e, 0xc7, 0x06, 0x1e, 0xd3, 0x4d, 0xc2, 0xa8, 0x60, 0xd6, 0x47, 0x0d, 0x93, 0x06,
-	0xa4, 0xa1, 0xfb, 0xc4, 0xb2, 0x5d, 0x0e, 0x96, 0xd8, 0x6a, 0xd2, 0x85, 0x4f, 0x86, 0x64, 0x10,
-	0xb3, 0xa8, 0xc9, 0x1d, 0x12, 0x76, 0x6d, 0xea, 0x76, 0xa8, 0xd8, 0xc3, 0x15, 0x40, 0xcf, 0x22,
-	0xde, 0x16, 0x3f, 0x60, 0xd0, 0xd7, 0x21, 0x65, 0x01, 0xfe, 0x12, 0x6e, 0xa7, 0x56, 0x99, 0xef,
-	0xb9, 0x8c, 0xa2, 0x06, 0x14, 0x04, 0x71, 0x55, 0x59, 0x57, 0x36, 0xcb, 0xcd, 0xdb, 0x5a, 0x22,
-	0x40, 0x4d, 0x80, 0xb7, 0xae, 0x1d, 0xff, 0xb1, 0x96, 0x33, 0x24, 0x10, 0xeb, 0x70, 0x8f, 0x33,
-	0x3d, 0x91, 0xb2, 0x9f, 0x3b, 0xc4, 0x1e, 0x48, 0x19, 0x84, 0xe0, 0xda, 0x1e, 0x61, 0x7b, 0x9c,
-	0xed, 0x86, 0xc1, 0xc7, 0xf8, 0x2b, 0x50, 0xb3, 0x0e, 0x48, 0x07, 0x8f, 0x60, 0xb5, 0x13, 0x2d,
-	0x48, 0x03, 0x6a, 0xca, 0x40, 0xfa, 0x88, 0x00, 0xe2, 0x26, 0xdc, 0xe7, 0x7c, 0xdb, 0x34, 0xb8,
-	0xb4, 0x87, 0x67, 0xf0, 0xf6, 0x92, 0x33, 0xff, 0xda, 0xc6, 0x26, 0x54, 0x52, 0x61, 0xc5, 0xf2,
-	0xb7, 0x60, 0x85, 0x84, 0x5d, 0xce, 0x53, 0x32, 0xa2, 0x21, 0x6e, 0xc1, 0x9d, 0x39, 0xa4, 0x14,
-	0xfd, 0x14, 0x8a, 0xf1, 0xc7, 0x93, 0xba, 0x77, 0x32, 0x75, 0xe5, 0x17, 0x98, 0x82, 0xf1, 0x07,
-	0x70, 0x77, 0x3e, 0x9c, 0xe5, 0xf2, 0xcf, 0xa1, 0xba, 0x08, 0xfe, 0xaf, 0x0e, 0x88, 0x74, 0x10,
-	0x03, 0x9e, 0x38, 0x4e, 0xec, 0xe0, 0x29, 0xc0, 0xac, 0x94, 0x25, 0x6b, 0x5d, 0x13, 0x75, 0xaf,
-	0x45, 0x75, 0xaf, 0x89, 0x8e, 0x92, 0x75, 0xaf, 0xb5, 0x88, 0x15, 0xbb, 0x37, 0x12, 0x27, 0xf1,
-	0xaf, 0x8a, 0x34, 0x9e, 0xd2, 0xc8, 0x34, 0xbe, 0x72, 0x69, 0xe3, 0x68, 0x3b, 0xe5, 0x2e, 0xcf,
-	0xdd, 0x6d, 0x5c, 0xe8, 0x4e, 0xa8, 0xa6, 0xec, 0x4d, 0x33, 0xe0, 0x38, 0xf3, 0xdf, 0xe0, 0xea,
-	0x33, 0x90, 0xd4, 0xf8, 0xdf, 0x64, 0xe0, 0x95, 0xcc, 0xc0, 0x4b, 0xe2, 0xd8, 0x5d, 0x12, 0xd0,
-	0x9d, 0xdd, 0x17, 0x4b, 0xab, 0x30, 0x5a, 0x61, 0xa1, 0xc9, 0xe5, 0x4a, 0x46, 0x34, 0x44, 0x6f,
-	0x41, 0x89, 0xd9, 0x56, 0xdb, 0x9c, 0x04, 0x94, 0x55, 0x57, 0xf8, 0x7a, 0x91, 0xd9, 0xd6, 0x56,
-	0x34, 0xc7, 0x9f, 0xc0, 0x8d, 0xd6, 0xd0, 0x1e, 0x91, 0x40, 0x34, 0x5d, 0x74, 0xbc, 0x4f, 0x27,
-	0x31, 0x61, 0x9f, 0x4e, 0x50, 0x05, 0x56, 0x47, 0xc4, 0x09, 0xa9, 0xa4, 0x14, 0x13, 0xfc, 0x8d,
-	0xcc, 0x58, 0xca, 0x93, 0xcc, 0xd8, 0x63, 0x78, 0xc3, 0x17, 0x9c, 0x6d, 0xde, 0xc2, 0x4c, 0xe6,
-	0xed, 0x5e, 0xfa, 0xd2, 0x4b, 0xc8, 0x1a, 0x37, 0xfd, 0xc4, 0x8c, 0xe1, 0xa7, 0xb2, 0x93, 0x5f,
-	0xd2, 0xa1, 0xfd, 0xed, 0x64, 0x67, 0xf7, 0xf9, 0xf2, 0x78, 0x53, 0xd1, 0xe5, 0xe7, 0xa2, 0x6b,
-	0xc2, 0x9b, 0xf3, 0x3c, 0xd2, 0x63, 0x15, 0xae, 0xfb, 0x64, 0xe2, 0x78, 0xa4, 0x2b, 0xef, 0xaf,
-	0x78, 0x8a, 0xbf, 0x96, 0xda, 0x5f, 0xd0, 0x8e, 0xd7, 0xbd, 0xd2, 0x5c, 0x37, 0xa1, 0xb8, 0xb3,
-	0xfb, 0xe2, 0x9f, 0xe5, 0x79, 0x5b, 0x46, 0x90, 0x70, 0x23, 0x23, 0x78, 0x08, 0x85, 0x54, 0x76,
-	0xd3, 0x55, 0x19, 0x0b, 0x19, 0x12, 0xd4, 0x3c, 0xba, 0x0e, 0xab, 0x9c, 0x09, 0x51, 0x28, 0x88,
-	0x07, 0x07, 0xad, 0xa5, 0x8e, 0x2c, 0xbe, 0x66, 0xea, 0xfa, 0x72, 0x80, 0x70, 0x81, 0xab, 0xdf,
-	0xfd, 0xf6, 0xd7, 0x51, 0x1e, 0xa1, 0x5b, 0xfa, 0xf4, 0xa9, 0x14, 0xef, 0x17, 0xfa, 0x51, 0x81,
-	0x9b, 0xa9, 0x0b, 0x1d, 0xd5, 0x17, 0xd9, 0xb2, 0x1e, 0x16, 0x75, 0xe3, 0x42, 0x9c, 0x14, 0xdf,
-	0xe0, 0xe2, 0x0f, 0xd0, 0xda, 0x4c, 0x3c, 0xee, 0x3e, 0x51, 0x79, 0xfa, 0x41, 0xf4, 0x2a, 0x1d,
-	0x22, 0x06, 0xc5, 0x98, 0x01, 0x3d, 0x58, 0xce, 0x1e, 0x1b, 0xc0, 0xe7, 0x41, 0xa4, 0xf6, 0x3a,
-	0xd7, 0x56, 0x51, 0x75, 0x51, 0x5b, 0x3f, 0x20, 0x61, 0xf7, 0x10, 0x8d, 0xa0, 0x9c, 0xb8, 0x51,
-	0xd1, 0xbb, 0xcb, 0x49, 0x67, 0x97, 0xba, 0xfa, 0xde, 0x05, 0x28, 0xa9, 0xae, 0x72, 0xf5, 0x0a,
-	0x42, 0x8b, 0xea, 0xe8, 0x17, 0x05, 0xca, 0x89, 0xb6, 0xcc, 0x12, 0x5e, 0xbc, 0x49, 0xb2, 0x84,
-	0x33, 0x7a, 0x1b, 0x7f, 0xc6, 0x85, 0x1f, 0x21, 0x6d, 0x26, 0x3c, 0x92, 0xb0, 0x76, 0x6f, 0x1c,
-	0x88, 0xd0, 0xf5, 0x03, 0x16, 0x9a, 0xd1, 0x6f, 0xdc, 0x0a, 0x87, 0x3f, 0xe4, 0x15, 0xf4, 0xbd,
-	0x02, 0xa5, 0x69, 0x23, 0xa2, 0x8c, 0x1c, 0xcf, 0x77, 0xbb, 0xfa, 0xce, 0xb9, 0x18, 0xe9, 0x48,
-	0xe3, 0x8e, 0x36, 0x51, 0x3d, 0xe1, 0x88, 0x83, 0xda, 0xbd, 0x31, 0x9b, 0xfa, 0x99, 0x3a, 0x41,
-	0x3f, 0x29, 0x50, 0x9a, 0x76, 0x53, 0x96, 0x8d, 0xf9, 0xc6, 0xcf, 0xb2, 0xb1, 0xd0, 0x8e, 0xf8,
-	0x63, 0x6e, 0x43, 0x43, 0x1f, 0xce, 0x6c, 0x74, 0x39, 0xe8, 0xbc, 0xb4, 0x6c, 0x3d, 0x3e, 0x3e,
-	0xad, 0x29, 0x27, 0xa7, 0x35, 0xe5, 0xcf, 0xd3, 0x9a, 0xf2, 0xf3, 0x59, 0x2d, 0x77, 0x72, 0x56,
-	0xcb, 0xfd, 0x7e, 0x56, 0xcb, 0xbd, 0xaa, 0x5b, 0x76, 0xb0, 0x17, 0x9a, 0x5a, 0xc7, 0x1b, 0xe8,
-	0x66, 0x38, 0x74, 0x83, 0x87, 0x0e, 0x31, 0x99, 0x20, 0xdf, 0xe7, 0xf4, 0xc1, 0xc4, 0xa7, 0xcc,
-	0x2c, 0xf0, 0x7f, 0xa3, 0x1f, 0xfd, 0x1d, 0x00, 0x00, 0xff, 0xff, 0x71, 0xc7, 0x16, 0xd7, 0x4b,
-	0x0b, 0x00, 0x00,
+	// 1197 bytes of a gzipped FileDescriptorProto
+	0x1f, 0x8b, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0xff, 0xcc, 0x57, 0x4f, 0x6f, 0x1b, 0x45,
+	0x14, 0xcf, 0x26, 0xcd, 0x1f, 0xbf, 0xa4, 0xa1, 0x9a, 0x26, 0xd4, 0xd9, 0x14, 0x27, 0x19, 0x4a,
+	0x12, 0x15, 0xba, 0xdb, 0x04, 0x54, 0x0a, 0xa7, 0x34, 0xa0, 0xa6, 0x4d, 0x25, 0x48, 0xdd, 0xa8,
+	0x41, 0x15, 0x92, 0x35, 0xf6, 0x0e, 0xce, 0xc6, 0x8e, 0xd7, 0xdd, 0xd9, 0xb5, 0x6b, 0x45, 0xb9,
+	0x20, 0x54, 0x01, 0x07, 0x84, 0x84, 0xb8, 0x20, 0x4e, 0x7c, 0x00, 0x3e, 0x47, 0x8f, 0x95, 0x90,
+	0x10, 0x27, 0x84, 0x12, 0x3e, 0x08, 0xda, 0x99, 0xb7, 0xf6, 0xae, 0x3d, 0x4e, 0x02, 0xe4, 0xd0,
+	0x4b, 0xe4, 0x9d, 0xf9, 0xcd, 0xfb, 0xfd, 0xde, 0x9b, 0x79, 0x7f, 0x02, 0x57, 0x9e, 0xb9, 0x5e,
+	0xcd, 0xde, 0x6b, 0x56, 0xec, 0xc6, 0x8a, 0xfd, 0x34, 0xe4, 0x7e, 0xcb, 0xaa, 0xfb, 0x5e, 0xe0,
+	0x91, 0xf1, 0x68, 0xc3, 0xda, 0x6b, 0x56, 0xac, 0xc6, 0x8a, 0x39, 0x55, 0xf6, 0xca, 0x9e, 0x5c,
+	0xb7, 0xa3, 0x5f, 0x0a, 0x62, 0x5e, 0x2d, 0x7b, 0x5e, 0xb9, 0xca, 0x6d, 0x56, 0x77, 0x6d, 0x56,
+	0xab, 0x79, 0x01, 0x0b, 0x5c, 0xaf, 0x26, 0x70, 0xf7, 0x7a, 0xc9, 0x13, 0xfb, 0x9e, 0xb0, 0x8b,
+	0x4c, 0x70, 0x65, 0xd9, 0x6e, 0xac, 0x14, 0x79, 0xc0, 0x56, 0xec, 0x3a, 0x2b, 0xbb, 0x35, 0x09,
+	0x46, 0x6c, 0x36, 0xa9, 0xa2, 0xce, 0x7c, 0xb6, 0x1f, 0x5b, 0x31, 0x93, 0x3b, 0x2c, 0x74, 0x5c,
+	0x5e, 0x2b, 0x71, 0xdc, 0x9b, 0x49, 0xee, 0x05, 0x3e, 0x2b, 0x55, 0xb8, 0xa3, 0xb6, 0xe8, 0x14,
+	0x90, 0x87, 0x11, 0xe5, 0x96, 0xb4, 0x95, 0xe7, 0x4f, 0x43, 0x2e, 0x02, 0x7a, 0x0f, 0x2e, 0xa7,
+	0x56, 0x45, 0xdd, 0xab, 0x09, 0x4e, 0x56, 0x60, 0x44, 0x71, 0x66, 0x8d, 0x79, 0x63, 0x79, 0x7c,
+	0xf5, 0xb2, 0x95, 0xf0, 0xdd, 0x52, 0xe0, 0xf5, 0x0b, 0x2f, 0xfe, 0x9c, 0x1b, 0xc8, 0x23, 0x90,
+	0xda, 0x30, 0x23, 0x2d, 0xdd, 0x41, 0x45, 0x1f, 0x55, 0x99, 0xbb, 0x8f, 0x34, 0x84, 0xc0, 0x85,
+	0x5d, 0x26, 0x76, 0xa5, 0xb5, 0x89, 0xbc, 0xfc, 0x4d, 0x3f, 0x01, 0x53, 0x77, 0x00, 0x15, 0xdc,
+	0x84, 0xe1, 0x52, 0xb4, 0x80, 0x02, 0xcc, 0x94, 0x80, 0xf4, 0x11, 0x05, 0xa4, 0xab, 0x70, 0x55,
+	0xda, 0xdb, 0xe0, 0xc1, 0x99, 0x35, 0x3c, 0x84, 0x37, 0xfa, 0x9c, 0xf9, 0xcf, 0x32, 0x96, 0x61,
+	0x2a, 0xe5, 0x56, 0x4c, 0x7f, 0x09, 0x86, 0x58, 0xe8, 0x48, 0x3b, 0x99, 0x7c, 0xf4, 0x93, 0x6e,
+	0xc1, 0x74, 0x17, 0x12, 0x49, 0xdf, 0x87, 0xb1, 0xf8, 0x5e, 0x91, 0x77, 0x5a, 0xcb, 0x8b, 0x37,
+	0xd0, 0x06, 0xd3, 0xb7, 0xe1, 0x4a, 0xb7, 0x3b, 0xfd, 0xe9, 0x1f, 0x41, 0xb6, 0x17, 0xfc, 0x7f,
+	0x15, 0x30, 0x54, 0x10, 0x03, 0xee, 0x54, 0xab, 0xb1, 0x82, 0xbb, 0x00, 0x9d, 0x57, 0x8e, 0x56,
+	0x17, 0x2d, 0x95, 0x12, 0x56, 0x94, 0x12, 0x96, 0x4a, 0x36, 0x4c, 0x09, 0x6b, 0x8b, 0x95, 0x63,
+	0xf5, 0xf9, 0xc4, 0x49, 0xfa, 0xb3, 0x81, 0xc2, 0x53, 0x1c, 0x5a, 0xe1, 0x43, 0x67, 0x16, 0x4e,
+	0x36, 0x52, 0xea, 0x06, 0xa5, 0xba, 0xa5, 0x53, 0xd5, 0x29, 0xd6, 0x94, 0xbc, 0x76, 0x04, 0xaa,
+	0xd5, 0xee, 0x3b, 0x38, 0xff, 0x08, 0x24, 0x39, 0x5e, 0x99, 0x08, 0x3c, 0xc1, 0x08, 0x3c, 0x66,
+	0x55, 0xd7, 0x61, 0x01, 0xdf, 0xdc, 0xd9, 0xee, 0xfb, 0x0a, 0xa3, 0x15, 0x11, 0x16, 0x25, 0x5d,
+	0x26, 0x1f, 0xfd, 0x24, 0xb3, 0x90, 0x11, 0x6e, 0xb9, 0x50, 0x6c, 0x05, 0x5c, 0x64, 0x87, 0xe4,
+	0xfa, 0x98, 0x70, 0xcb, 0xeb, 0xd1, 0x37, 0xbd, 0x05, 0x13, 0x5b, 0xbe, 0xdb, 0x60, 0x81, 0x4a,
+	0xba, 0xe8, 0x78, 0x85, 0xb7, 0x62, 0x83, 0x15, 0xde, 0x22, 0x53, 0x30, 0xdc, 0x60, 0xd5, 0x90,
+	0xa3, 0x49, 0xf5, 0x41, 0x3f, 0xc7, 0x88, 0xa5, 0x34, 0x61, 0xc4, 0xd6, 0x60, 0xb2, 0xae, 0x6c,
+	0x16, 0x64, 0x0a, 0x0b, 0x8c, 0xdb, 0x4c, 0xba, 0xe8, 0x25, 0x68, 0xf3, 0x17, 0xeb, 0x89, 0x2f,
+	0x41, 0xef, 0x62, 0x26, 0x3f, 0xe6, 0xbe, 0xfb, 0x45, 0x6b, 0x73, 0xe7, 0x51, 0x7f, 0x7f, 0x53,
+	0xde, 0x0d, 0x76, 0x79, 0xb7, 0x0a, 0xaf, 0x77, 0xdb, 0x41, 0x8d, 0x59, 0x18, 0xad, 0xb3, 0x56,
+	0xd5, 0x63, 0x0e, 0xd6, 0xaf, 0xf8, 0x93, 0x7e, 0x86, 0xdc, 0x1f, 0xf3, 0x92, 0xe7, 0x9c, 0x6b,
+	0xac, 0x57, 0x61, 0x6c, 0x73, 0x67, 0xfb, 0xdf, 0xc5, 0x79, 0x03, 0x3d, 0x48, 0xa8, 0x41, 0x0f,
+	0x6e, 0xc0, 0x48, 0x2a, 0xba, 0xe9, 0x57, 0x19, 0x13, 0xe5, 0x11, 0x44, 0x1d, 0xec, 0x0e, 0xdb,
+	0x7e, 0x28, 0x02, 0xee, 0xdc, 0x17, 0x22, 0xe4, 0xbe, 0x38, 0xef, 0x4c, 0xfa, 0xc5, 0x80, 0x59,
+	0x2d, 0x0d, 0x8a, 0xfe, 0x10, 0x46, 0x5d, 0xb5, 0x84, 0xaa, 0xd3, 0x0d, 0x20, 0x75, 0x0a, 0x13,
+	0x2a, 0x3e, 0x70, 0x7e, 0xf9, 0x74, 0x0b, 0xf3, 0x69, 0x5b, 0xf5, 0xf3, 0xcd, 0x9d, 0x07, 0xed,
+	0xf7, 0x35, 0x0b, 0x19, 0x45, 0x57, 0x70, 0xe3, 0x9b, 0x1e, 0x53, 0x0b, 0xf7, 0x1d, 0xfa, 0x5d,
+	0x5c, 0x26, 0x52, 0x07, 0xd1, 0xb3, 0xdb, 0x30, 0xa2, 0x80, 0xda, 0xce, 0xa6, 0x73, 0x0c, 0xf1,
+	0xe4, 0x36, 0x8c, 0xe2, 0x64, 0x81, 0x4e, 0x65, 0xbb, 0x8e, 0xb6, 0xc9, 0xe2, 0x88, 0x20, 0x9c,
+	0xae, 0xc1, 0x42, 0x32, 0x09, 0x3d, 0xff, 0xd3, 0xa2, 0xe0, 0x7e, 0x43, 0xcd, 0x48, 0x67, 0x72,
+	0xe9, 0x27, 0x03, 0xe8, 0x49, 0x26, 0xd0, 0xb9, 0x07, 0x30, 0xe1, 0x25, 0xd6, 0xf1, 0xee, 0x16,
+	0x52, 0x3a, 0x75, 0x16, 0x50, 0x70, 0xea, 0x30, 0x59, 0x82, 0xd7, 0x7c, 0x5e, 0xf2, 0x7c, 0x87,
+	0x3b, 0x85, 0x5d, 0xee, 0x96, 0x77, 0x03, 0xe9, 0xf7, 0x50, 0x7e, 0x32, 0x5e, 0xbe, 0x27, 0x57,
+	0x57, 0x7f, 0x07, 0x18, 0x96, 0xe2, 0x08, 0x87, 0x11, 0x35, 0x23, 0x91, 0xb9, 0x14, 0x67, 0xef,
+	0x00, 0x66, 0xce, 0xf7, 0x07, 0x28, 0x67, 0x68, 0xf6, 0xcb, 0xdf, 0xfe, 0xfe, 0x61, 0x90, 0x90,
+	0x4b, 0x76, 0x7b, 0xb8, 0x53, 0x23, 0x17, 0xf9, 0xc6, 0x80, 0x8b, 0xa9, 0x19, 0x84, 0x2c, 0xf6,
+	0x5a, 0xd3, 0xcd, 0x42, 0xe6, 0xd2, 0xa9, 0x38, 0x24, 0x5f, 0x92, 0xe4, 0x0b, 0x64, 0xae, 0x43,
+	0x1e, 0x37, 0x0c, 0x55, 0x2c, 0xed, 0x83, 0x68, 0x90, 0x3a, 0x24, 0x02, 0xc6, 0x62, 0x0b, 0x64,
+	0xa1, 0xbf, 0xf5, 0x58, 0x00, 0x3d, 0x09, 0x82, 0xdc, 0xf3, 0x92, 0xdb, 0x24, 0xd9, 0x5e, 0x6e,
+	0xfb, 0x80, 0x85, 0xce, 0x21, 0x69, 0xc0, 0x78, 0x62, 0x08, 0x20, 0xd7, 0xfa, 0x1b, 0xed, 0xcc,
+	0x21, 0xe6, 0x5b, 0xa7, 0xa0, 0x90, 0xdd, 0x94, 0xec, 0x53, 0x84, 0xf4, 0xb2, 0x93, 0x1f, 0x0d,
+	0x18, 0x4f, 0x74, 0x12, 0x1d, 0x71, 0x6f, 0xf3, 0xd3, 0x11, 0x6b, 0xda, 0x11, 0xfd, 0x40, 0x12,
+	0xdf, 0x24, 0x56, 0x87, 0xb8, 0x81, 0xb0, 0xc2, 0x5e, 0x33, 0x50, 0xae, 0xdb, 0x07, 0x22, 0x2c,
+	0x46, 0x7f, 0xe3, 0xea, 0x7d, 0xf8, 0xf5, 0xa0, 0x41, 0xbe, 0x32, 0x20, 0xd3, 0xee, 0x1d, 0x44,
+	0x13, 0xe3, 0xee, 0x06, 0x65, 0xbe, 0x79, 0x22, 0x06, 0x15, 0x59, 0x52, 0xd1, 0x32, 0x59, 0x4c,
+	0x28, 0x92, 0xa0, 0xc2, 0x5e, 0x53, 0xb4, 0xf5, 0xb4, 0x95, 0x90, 0x6f, 0x0d, 0xc8, 0xb4, 0x1b,
+	0x80, 0x4e, 0x46, 0x77, 0xaf, 0xd2, 0xc9, 0xe8, 0xe9, 0x20, 0xf4, 0x3d, 0x29, 0xc3, 0x22, 0xef,
+	0x74, 0x64, 0x38, 0x12, 0x74, 0x52, 0x58, 0xc8, 0x73, 0x03, 0x26, 0xd3, 0xd5, 0x9d, 0x68, 0x5e,
+	0xbf, 0xb6, 0xcd, 0x98, 0xcb, 0xa7, 0x03, 0x51, 0xdb, 0x82, 0xd4, 0x36, 0x4b, 0x66, 0x3a, 0xda,
+	0x02, 0x85, 0x2c, 0xc4, 0xfd, 0xe0, 0xb9, 0x01, 0xe3, 0x89, 0xe2, 0xa8, 0x7b, 0x34, 0xbd, 0x15,
+	0x5e, 0xf7, 0x68, 0x34, 0xe5, 0x9c, 0x5e, 0x97, 0xfc, 0xd7, 0x08, 0x4d, 0xf2, 0x4b, 0x58, 0x61,
+	0xaf, 0x59, 0x11, 0xf6, 0x41, 0xbb, 0xa6, 0x1e, 0x92, 0x5f, 0x0d, 0x98, 0xd6, 0xd6, 0x4f, 0x62,
+	0xf5, 0x7d, 0xa1, 0xda, 0x5a, 0x6d, 0xda, 0x67, 0xc6, 0xf7, 0xbf, 0xc2, 0x46, 0x7c, 0xa0, 0x90,
+	0xac, 0xba, 0x49, 0xc1, 0xeb, 0x6b, 0x2f, 0x8e, 0x72, 0xc6, 0xcb, 0xa3, 0x9c, 0xf1, 0xd7, 0x51,
+	0xce, 0xf8, 0xfe, 0x38, 0x37, 0xf0, 0xf2, 0x38, 0x37, 0xf0, 0xc7, 0x71, 0x6e, 0xe0, 0xc9, 0x62,
+	0xd9, 0x0d, 0x76, 0xc3, 0xa2, 0x55, 0xf2, 0xf6, 0xed, 0x62, 0xe8, 0xd7, 0x82, 0x1b, 0x55, 0x56,
+	0x14, 0xca, 0xf8, 0x33, 0x15, 0x85, 0x56, 0x9d, 0x8b, 0xe2, 0x88, 0xfc, 0x1f, 0xf8, 0xdd, 0x7f,
+	0x02, 0x00, 0x00, 0xff, 0xff, 0xc6, 0x51, 0x03, 0xaa, 0xdc, 0x0f, 0x00, 0x00,
 }
 
 // Reference imports to suppress errors if they are not otherwise used.
@@ -1236,6 +1564,14 @@ type QueryClient interface {
 	VerifyJWS(ctx context.Context, in *QueryVerifyJWSRequest, opts ...grpc.CallOption) (*QueryVerifyJWSResponse, error)
 	// DecodeJWT validates a JWT and returns all claims (standard and private).
 	DecodeJWT(ctx context.Context, in *QueryDecodeJWTRequest, opts ...grpc.CallOption) (*QueryDecodeJWTResponse, error)
+	// TrustedIssuers lists the trusted JWT issuers.
+	TrustedIssuers(ctx context.Context, in *QueryTrustedIssuersRequest, opts ...grpc.CallOption) (*QueryTrustedIssuersResponse, error)
+	// TrackedJWKS returns a trusted issuer and its committed key set, including
+	// retiring keys.
+	TrackedJWKS(ctx context.Context, in *QueryTrackedJWKSRequest, opts ...grpc.CallOption) (*QueryTrackedJWKSResponse, error)
+	// ValidatorObservations returns the latest recorded snapshot of each
+	// validator's reported key set hash for an issuer.
+	ValidatorObservations(ctx context.Context, in *QueryValidatorObservationsRequest, opts ...grpc.CallOption) (*QueryValidatorObservationsResponse, error)
 }
 
 type queryClient struct {
@@ -1310,6 +1646,33 @@ func (c *queryClient) DecodeJWT(ctx context.Context, in *QueryDecodeJWTRequest, 
 	return out, nil
 }
 
+func (c *queryClient) TrustedIssuers(ctx context.Context, in *QueryTrustedIssuersRequest, opts ...grpc.CallOption) (*QueryTrustedIssuersResponse, error) {
+	out := new(QueryTrustedIssuersResponse)
+	err := c.cc.Invoke(ctx, "/xion.jwk.v1.Query/TrustedIssuers", in, out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *queryClient) TrackedJWKS(ctx context.Context, in *QueryTrackedJWKSRequest, opts ...grpc.CallOption) (*QueryTrackedJWKSResponse, error) {
+	out := new(QueryTrackedJWKSResponse)
+	err := c.cc.Invoke(ctx, "/xion.jwk.v1.Query/TrackedJWKS", in, out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *queryClient) ValidatorObservations(ctx context.Context, in *QueryValidatorObservationsRequest, opts ...grpc.CallOption) (*QueryValidatorObservationsResponse, error) {
+	out := new(QueryValidatorObservationsResponse)
+	err := c.cc.Invoke(ctx, "/xion.jwk.v1.Query/ValidatorObservations", in, out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // QueryServer is the server API for Query service.
 type QueryServer interface {
 	// Parameters queries the parameters of the module.
@@ -1326,6 +1689,14 @@ type QueryServer interface {
 	VerifyJWS(context.Context, *QueryVerifyJWSRequest) (*QueryVerifyJWSResponse, error)
 	// DecodeJWT validates a JWT and returns all claims (standard and private).
 	DecodeJWT(context.Context, *QueryDecodeJWTRequest) (*QueryDecodeJWTResponse, error)
+	// TrustedIssuers lists the trusted JWT issuers.
+	TrustedIssuers(context.Context, *QueryTrustedIssuersRequest) (*QueryTrustedIssuersResponse, error)
+	// TrackedJWKS returns a trusted issuer and its committed key set, including
+	// retiring keys.
+	TrackedJWKS(context.Context, *QueryTrackedJWKSRequest) (*QueryTrackedJWKSResponse, error)
+	// ValidatorObservations returns the latest recorded snapshot of each
+	// validator's reported key set hash for an issuer.
+	ValidatorObservations(context.Context, *QueryValidatorObservationsRequest) (*QueryValidatorObservationsResponse, error)
 }
 
 // UnimplementedQueryServer can be embedded to have forward compatible implementations.
@@ -1352,6 +1723,15 @@ func (*UnimplementedQueryServer) VerifyJWS(ctx context.Context, req *QueryVerify
 }
 func (*UnimplementedQueryServer) DecodeJWT(ctx context.Context, req *QueryDecodeJWTRequest) (*QueryDecodeJWTResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method DecodeJWT not implemented")
+}
+func (*UnimplementedQueryServer) TrustedIssuers(ctx context.Context, req *QueryTrustedIssuersRequest) (*QueryTrustedIssuersResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method TrustedIssuers not implemented")
+}
+func (*UnimplementedQueryServer) TrackedJWKS(ctx context.Context, req *QueryTrackedJWKSRequest) (*QueryTrackedJWKSResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method TrackedJWKS not implemented")
+}
+func (*UnimplementedQueryServer) ValidatorObservations(ctx context.Context, req *QueryValidatorObservationsRequest) (*QueryValidatorObservationsResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method ValidatorObservations not implemented")
 }
 
 func RegisterQueryServer(s grpc1.Server, srv QueryServer) {
@@ -1484,6 +1864,60 @@ func _Query_DecodeJWT_Handler(srv interface{}, ctx context.Context, dec func(int
 	return interceptor(ctx, in, info, handler)
 }
 
+func _Query_TrustedIssuers_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(QueryTrustedIssuersRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(QueryServer).TrustedIssuers(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: "/xion.jwk.v1.Query/TrustedIssuers",
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(QueryServer).TrustedIssuers(ctx, req.(*QueryTrustedIssuersRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Query_TrackedJWKS_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(QueryTrackedJWKSRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(QueryServer).TrackedJWKS(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: "/xion.jwk.v1.Query/TrackedJWKS",
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(QueryServer).TrackedJWKS(ctx, req.(*QueryTrackedJWKSRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Query_ValidatorObservations_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(QueryValidatorObservationsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(QueryServer).ValidatorObservations(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: "/xion.jwk.v1.Query/ValidatorObservations",
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(QueryServer).ValidatorObservations(ctx, req.(*QueryValidatorObservationsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 var Query_serviceDesc = _Query_serviceDesc
 var _Query_serviceDesc = grpc.ServiceDesc{
 	ServiceName: "xion.jwk.v1.Query",
@@ -1516,6 +1950,18 @@ var _Query_serviceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "DecodeJWT",
 			Handler:    _Query_DecodeJWT_Handler,
+		},
+		{
+			MethodName: "TrustedIssuers",
+			Handler:    _Query_TrustedIssuers_Handler,
+		},
+		{
+			MethodName: "TrackedJWKS",
+			Handler:    _Query_TrackedJWKS_Handler,
+		},
+		{
+			MethodName: "ValidatorObservations",
+			Handler:    _Query_ValidatorObservations_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},
@@ -2305,6 +2751,235 @@ func (m *QueryDecodeJWTResponse) MarshalToSizedBuffer(dAtA []byte) (int, error) 
 	return len(dAtA) - i, nil
 }
 
+func (m *QueryTrustedIssuersRequest) Marshal() (dAtA []byte, err error) {
+	size := m.Size()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBuffer(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *QueryTrustedIssuersRequest) MarshalTo(dAtA []byte) (int, error) {
+	size := m.Size()
+	return m.MarshalToSizedBuffer(dAtA[:size])
+}
+
+func (m *QueryTrustedIssuersRequest) MarshalToSizedBuffer(dAtA []byte) (int, error) {
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	if m.Pagination != nil {
+		{
+			size, err := m.Pagination.MarshalToSizedBuffer(dAtA[:i])
+			if err != nil {
+				return 0, err
+			}
+			i -= size
+			i = encodeVarintQuery(dAtA, i, uint64(size))
+		}
+		i--
+		dAtA[i] = 0xa
+	}
+	return len(dAtA) - i, nil
+}
+
+func (m *QueryTrustedIssuersResponse) Marshal() (dAtA []byte, err error) {
+	size := m.Size()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBuffer(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *QueryTrustedIssuersResponse) MarshalTo(dAtA []byte) (int, error) {
+	size := m.Size()
+	return m.MarshalToSizedBuffer(dAtA[:size])
+}
+
+func (m *QueryTrustedIssuersResponse) MarshalToSizedBuffer(dAtA []byte) (int, error) {
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	if m.Pagination != nil {
+		{
+			size, err := m.Pagination.MarshalToSizedBuffer(dAtA[:i])
+			if err != nil {
+				return 0, err
+			}
+			i -= size
+			i = encodeVarintQuery(dAtA, i, uint64(size))
+		}
+		i--
+		dAtA[i] = 0x12
+	}
+	if len(m.Issuers) > 0 {
+		for iNdEx := len(m.Issuers) - 1; iNdEx >= 0; iNdEx-- {
+			{
+				size, err := m.Issuers[iNdEx].MarshalToSizedBuffer(dAtA[:i])
+				if err != nil {
+					return 0, err
+				}
+				i -= size
+				i = encodeVarintQuery(dAtA, i, uint64(size))
+			}
+			i--
+			dAtA[i] = 0xa
+		}
+	}
+	return len(dAtA) - i, nil
+}
+
+func (m *QueryTrackedJWKSRequest) Marshal() (dAtA []byte, err error) {
+	size := m.Size()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBuffer(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *QueryTrackedJWKSRequest) MarshalTo(dAtA []byte) (int, error) {
+	size := m.Size()
+	return m.MarshalToSizedBuffer(dAtA[:size])
+}
+
+func (m *QueryTrackedJWKSRequest) MarshalToSizedBuffer(dAtA []byte) (int, error) {
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	if len(m.IssuerId) > 0 {
+		i -= len(m.IssuerId)
+		copy(dAtA[i:], m.IssuerId)
+		i = encodeVarintQuery(dAtA, i, uint64(len(m.IssuerId)))
+		i--
+		dAtA[i] = 0xa
+	}
+	return len(dAtA) - i, nil
+}
+
+func (m *QueryTrackedJWKSResponse) Marshal() (dAtA []byte, err error) {
+	size := m.Size()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBuffer(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *QueryTrackedJWKSResponse) MarshalTo(dAtA []byte) (int, error) {
+	size := m.Size()
+	return m.MarshalToSizedBuffer(dAtA[:size])
+}
+
+func (m *QueryTrackedJWKSResponse) MarshalToSizedBuffer(dAtA []byte) (int, error) {
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	{
+		size, err := m.Tracked.MarshalToSizedBuffer(dAtA[:i])
+		if err != nil {
+			return 0, err
+		}
+		i -= size
+		i = encodeVarintQuery(dAtA, i, uint64(size))
+	}
+	i--
+	dAtA[i] = 0x12
+	{
+		size, err := m.Issuer.MarshalToSizedBuffer(dAtA[:i])
+		if err != nil {
+			return 0, err
+		}
+		i -= size
+		i = encodeVarintQuery(dAtA, i, uint64(size))
+	}
+	i--
+	dAtA[i] = 0xa
+	return len(dAtA) - i, nil
+}
+
+func (m *QueryValidatorObservationsRequest) Marshal() (dAtA []byte, err error) {
+	size := m.Size()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBuffer(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *QueryValidatorObservationsRequest) MarshalTo(dAtA []byte) (int, error) {
+	size := m.Size()
+	return m.MarshalToSizedBuffer(dAtA[:size])
+}
+
+func (m *QueryValidatorObservationsRequest) MarshalToSizedBuffer(dAtA []byte) (int, error) {
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	if len(m.IssuerId) > 0 {
+		i -= len(m.IssuerId)
+		copy(dAtA[i:], m.IssuerId)
+		i = encodeVarintQuery(dAtA, i, uint64(len(m.IssuerId)))
+		i--
+		dAtA[i] = 0xa
+	}
+	return len(dAtA) - i, nil
+}
+
+func (m *QueryValidatorObservationsResponse) Marshal() (dAtA []byte, err error) {
+	size := m.Size()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBuffer(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *QueryValidatorObservationsResponse) MarshalTo(dAtA []byte) (int, error) {
+	size := m.Size()
+	return m.MarshalToSizedBuffer(dAtA[:size])
+}
+
+func (m *QueryValidatorObservationsResponse) MarshalToSizedBuffer(dAtA []byte) (int, error) {
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	if m.RecordedHeight != 0 {
+		i = encodeVarintQuery(dAtA, i, uint64(m.RecordedHeight))
+		i--
+		dAtA[i] = 0x10
+	}
+	if len(m.Observations) > 0 {
+		for iNdEx := len(m.Observations) - 1; iNdEx >= 0; iNdEx-- {
+			{
+				size, err := m.Observations[iNdEx].MarshalToSizedBuffer(dAtA[:i])
+				if err != nil {
+					return 0, err
+				}
+				i -= size
+				i = encodeVarintQuery(dAtA, i, uint64(size))
+			}
+			i--
+			dAtA[i] = 0xa
+		}
+	}
+	return len(dAtA) - i, nil
+}
+
 func encodeVarintQuery(dAtA []byte, offset int, v uint64) int {
 	offset -= sovQuery(v)
 	base := offset
@@ -2632,6 +3307,95 @@ func (m *QueryDecodeJWTResponse) Size() (n int) {
 			l = e.Size()
 			n += 1 + l + sovQuery(uint64(l))
 		}
+	}
+	return n
+}
+
+func (m *QueryTrustedIssuersRequest) Size() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	if m.Pagination != nil {
+		l = m.Pagination.Size()
+		n += 1 + l + sovQuery(uint64(l))
+	}
+	return n
+}
+
+func (m *QueryTrustedIssuersResponse) Size() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	if len(m.Issuers) > 0 {
+		for _, e := range m.Issuers {
+			l = e.Size()
+			n += 1 + l + sovQuery(uint64(l))
+		}
+	}
+	if m.Pagination != nil {
+		l = m.Pagination.Size()
+		n += 1 + l + sovQuery(uint64(l))
+	}
+	return n
+}
+
+func (m *QueryTrackedJWKSRequest) Size() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	l = len(m.IssuerId)
+	if l > 0 {
+		n += 1 + l + sovQuery(uint64(l))
+	}
+	return n
+}
+
+func (m *QueryTrackedJWKSResponse) Size() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	l = m.Issuer.Size()
+	n += 1 + l + sovQuery(uint64(l))
+	l = m.Tracked.Size()
+	n += 1 + l + sovQuery(uint64(l))
+	return n
+}
+
+func (m *QueryValidatorObservationsRequest) Size() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	l = len(m.IssuerId)
+	if l > 0 {
+		n += 1 + l + sovQuery(uint64(l))
+	}
+	return n
+}
+
+func (m *QueryValidatorObservationsResponse) Size() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	if len(m.Observations) > 0 {
+		for _, e := range m.Observations {
+			l = e.Size()
+			n += 1 + l + sovQuery(uint64(l))
+		}
+	}
+	if m.RecordedHeight != 0 {
+		n += 1 + sovQuery(uint64(m.RecordedHeight))
 	}
 	return n
 }
@@ -4722,6 +5486,595 @@ func (m *QueryDecodeJWTResponse) Unmarshal(dAtA []byte) error {
 				return err
 			}
 			iNdEx = postIndex
+		default:
+			iNdEx = preIndex
+			skippy, err := skipQuery(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return ErrInvalidLengthQuery
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+func (m *QueryTrustedIssuersRequest) Unmarshal(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		for shift := uint(0); ; shift += 7 {
+			if shift >= 64 {
+				return ErrIntOverflowQuery
+			}
+			if iNdEx >= l {
+				return io.ErrUnexpectedEOF
+			}
+			b := dAtA[iNdEx]
+			iNdEx++
+			wire |= uint64(b&0x7F) << shift
+			if b < 0x80 {
+				break
+			}
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: QueryTrustedIssuersRequest: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: QueryTrustedIssuersRequest: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Pagination", wireType)
+			}
+			var msglen int
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowQuery
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				msglen |= int(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			if msglen < 0 {
+				return ErrInvalidLengthQuery
+			}
+			postIndex := iNdEx + msglen
+			if postIndex < 0 {
+				return ErrInvalidLengthQuery
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			if m.Pagination == nil {
+				m.Pagination = &query.PageRequest{}
+			}
+			if err := m.Pagination.Unmarshal(dAtA[iNdEx:postIndex]); err != nil {
+				return err
+			}
+			iNdEx = postIndex
+		default:
+			iNdEx = preIndex
+			skippy, err := skipQuery(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return ErrInvalidLengthQuery
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+func (m *QueryTrustedIssuersResponse) Unmarshal(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		for shift := uint(0); ; shift += 7 {
+			if shift >= 64 {
+				return ErrIntOverflowQuery
+			}
+			if iNdEx >= l {
+				return io.ErrUnexpectedEOF
+			}
+			b := dAtA[iNdEx]
+			iNdEx++
+			wire |= uint64(b&0x7F) << shift
+			if b < 0x80 {
+				break
+			}
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: QueryTrustedIssuersResponse: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: QueryTrustedIssuersResponse: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Issuers", wireType)
+			}
+			var msglen int
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowQuery
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				msglen |= int(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			if msglen < 0 {
+				return ErrInvalidLengthQuery
+			}
+			postIndex := iNdEx + msglen
+			if postIndex < 0 {
+				return ErrInvalidLengthQuery
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.Issuers = append(m.Issuers, TrustedIssuer{})
+			if err := m.Issuers[len(m.Issuers)-1].Unmarshal(dAtA[iNdEx:postIndex]); err != nil {
+				return err
+			}
+			iNdEx = postIndex
+		case 2:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Pagination", wireType)
+			}
+			var msglen int
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowQuery
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				msglen |= int(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			if msglen < 0 {
+				return ErrInvalidLengthQuery
+			}
+			postIndex := iNdEx + msglen
+			if postIndex < 0 {
+				return ErrInvalidLengthQuery
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			if m.Pagination == nil {
+				m.Pagination = &query.PageResponse{}
+			}
+			if err := m.Pagination.Unmarshal(dAtA[iNdEx:postIndex]); err != nil {
+				return err
+			}
+			iNdEx = postIndex
+		default:
+			iNdEx = preIndex
+			skippy, err := skipQuery(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return ErrInvalidLengthQuery
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+func (m *QueryTrackedJWKSRequest) Unmarshal(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		for shift := uint(0); ; shift += 7 {
+			if shift >= 64 {
+				return ErrIntOverflowQuery
+			}
+			if iNdEx >= l {
+				return io.ErrUnexpectedEOF
+			}
+			b := dAtA[iNdEx]
+			iNdEx++
+			wire |= uint64(b&0x7F) << shift
+			if b < 0x80 {
+				break
+			}
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: QueryTrackedJWKSRequest: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: QueryTrackedJWKSRequest: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field IssuerId", wireType)
+			}
+			var stringLen uint64
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowQuery
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				stringLen |= uint64(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			intStringLen := int(stringLen)
+			if intStringLen < 0 {
+				return ErrInvalidLengthQuery
+			}
+			postIndex := iNdEx + intStringLen
+			if postIndex < 0 {
+				return ErrInvalidLengthQuery
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.IssuerId = string(dAtA[iNdEx:postIndex])
+			iNdEx = postIndex
+		default:
+			iNdEx = preIndex
+			skippy, err := skipQuery(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return ErrInvalidLengthQuery
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+func (m *QueryTrackedJWKSResponse) Unmarshal(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		for shift := uint(0); ; shift += 7 {
+			if shift >= 64 {
+				return ErrIntOverflowQuery
+			}
+			if iNdEx >= l {
+				return io.ErrUnexpectedEOF
+			}
+			b := dAtA[iNdEx]
+			iNdEx++
+			wire |= uint64(b&0x7F) << shift
+			if b < 0x80 {
+				break
+			}
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: QueryTrackedJWKSResponse: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: QueryTrackedJWKSResponse: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Issuer", wireType)
+			}
+			var msglen int
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowQuery
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				msglen |= int(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			if msglen < 0 {
+				return ErrInvalidLengthQuery
+			}
+			postIndex := iNdEx + msglen
+			if postIndex < 0 {
+				return ErrInvalidLengthQuery
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			if err := m.Issuer.Unmarshal(dAtA[iNdEx:postIndex]); err != nil {
+				return err
+			}
+			iNdEx = postIndex
+		case 2:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Tracked", wireType)
+			}
+			var msglen int
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowQuery
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				msglen |= int(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			if msglen < 0 {
+				return ErrInvalidLengthQuery
+			}
+			postIndex := iNdEx + msglen
+			if postIndex < 0 {
+				return ErrInvalidLengthQuery
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			if err := m.Tracked.Unmarshal(dAtA[iNdEx:postIndex]); err != nil {
+				return err
+			}
+			iNdEx = postIndex
+		default:
+			iNdEx = preIndex
+			skippy, err := skipQuery(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return ErrInvalidLengthQuery
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+func (m *QueryValidatorObservationsRequest) Unmarshal(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		for shift := uint(0); ; shift += 7 {
+			if shift >= 64 {
+				return ErrIntOverflowQuery
+			}
+			if iNdEx >= l {
+				return io.ErrUnexpectedEOF
+			}
+			b := dAtA[iNdEx]
+			iNdEx++
+			wire |= uint64(b&0x7F) << shift
+			if b < 0x80 {
+				break
+			}
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: QueryValidatorObservationsRequest: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: QueryValidatorObservationsRequest: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field IssuerId", wireType)
+			}
+			var stringLen uint64
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowQuery
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				stringLen |= uint64(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			intStringLen := int(stringLen)
+			if intStringLen < 0 {
+				return ErrInvalidLengthQuery
+			}
+			postIndex := iNdEx + intStringLen
+			if postIndex < 0 {
+				return ErrInvalidLengthQuery
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.IssuerId = string(dAtA[iNdEx:postIndex])
+			iNdEx = postIndex
+		default:
+			iNdEx = preIndex
+			skippy, err := skipQuery(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return ErrInvalidLengthQuery
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+func (m *QueryValidatorObservationsResponse) Unmarshal(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		for shift := uint(0); ; shift += 7 {
+			if shift >= 64 {
+				return ErrIntOverflowQuery
+			}
+			if iNdEx >= l {
+				return io.ErrUnexpectedEOF
+			}
+			b := dAtA[iNdEx]
+			iNdEx++
+			wire |= uint64(b&0x7F) << shift
+			if b < 0x80 {
+				break
+			}
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: QueryValidatorObservationsResponse: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: QueryValidatorObservationsResponse: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Observations", wireType)
+			}
+			var msglen int
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowQuery
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				msglen |= int(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			if msglen < 0 {
+				return ErrInvalidLengthQuery
+			}
+			postIndex := iNdEx + msglen
+			if postIndex < 0 {
+				return ErrInvalidLengthQuery
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.Observations = append(m.Observations, ValidatorObservation{})
+			if err := m.Observations[len(m.Observations)-1].Unmarshal(dAtA[iNdEx:postIndex]); err != nil {
+				return err
+			}
+			iNdEx = postIndex
+		case 2:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field RecordedHeight", wireType)
+			}
+			m.RecordedHeight = 0
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowQuery
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				m.RecordedHeight |= int64(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
 		default:
 			iNdEx = preIndex
 			skippy, err := skipQuery(dAtA[iNdEx:])

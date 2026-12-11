@@ -43,3 +43,9 @@ func (m Migrator) Migrate3To4(ctx sdk.Context) error {
 	}
 	return m.k.SetParams(ctx, params)
 }
+
+// Migrate4to5 sets the trusted-issuer tracking parameters to their defaults.
+// Every other parameter and every audience and claim record is left as is.
+func (m Migrator) Migrate4to5(ctx sdk.Context) error {
+	return m.k.SetParams(ctx, m.k.GetParams(ctx).WithTrackingDefaults())
+}

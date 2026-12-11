@@ -414,7 +414,7 @@ func TestNextUpgradeHandler(t *testing.T) {
 			sdk.NewDecCoinFromDec("ibc/F082B65C88E4B6D5EF1DB243CDA1D331D002759E938A0F5CD3FFDC5D53B3E349", math.LegacyMustNewDecFromStr("0.005")),
 			sdk.NewDecCoinFromDec("uxion", math.LegacyMustNewDecFromStr("0.001")),
 		)
-		jwkParams := jwktypes.Params{TimeOffset: 30000000000, DeploymentGas: 10000}
+		jwkParams := jwktypes.NewParams(30000000000, 10000)
 		legacyParams := ctx.KVStore(gapp.GetKey(legacyParamsStoreKey))
 		for key, value := range map[string]interface{}{
 			"globalfee/MinimumGasPricesParam":           globalFeeParams.MinimumGasPrices,
@@ -431,7 +431,7 @@ func TestNextUpgradeHandler(t *testing.T) {
 		vm, err := gapp.NextUpgradeHandler(ctx, upgradetypes.Plan{Name: UpgradeName, Height: 100}, fromVM)
 		require.NoError(t, err)
 		require.Equal(t, uint64(3), vm[globalfeetypes.ModuleName])
-		require.Equal(t, uint64(4), vm[jwktypes.ModuleName])
+		require.Equal(t, uint64(5), vm[jwktypes.ModuleName])
 		migratedGlobalFeeParams, err := gapp.GlobalFeeKeeper.GetParams(ctx)
 		require.NoError(t, err)
 		require.Equal(t, globalFeeParams, migratedGlobalFeeParams)

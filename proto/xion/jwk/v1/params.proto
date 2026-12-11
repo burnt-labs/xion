@@ -12,4 +12,15 @@ message Params {
   // Gas required to deploy a new project/audience
   uint64 deployment_gas = 2
       [ (gogoproto.moretags) = "yaml:\"deployment_gas\"" ];
+  // Field 3 is reserved for allow_public_claims (xion#735).
+  // Seconds a kid that left an issuer's agreed key set keeps verifying.
+  uint64 jwks_key_grace_period_seconds = 4
+      [ (gogoproto.moretags) = "yaml:\"jwks_key_grace_period_seconds\"" ];
+  // Maximum keys in one issuer's agreed key set (1..10).
+  uint32 max_keys_per_issuer = 5
+      [ (gogoproto.moretags) = "yaml:\"max_keys_per_issuer\"" ];
+  // Proposers record every validator's latest observation every N blocks;
+  // 0 records only in blocks that carry a key-set update.
+  uint64 observation_record_interval = 6
+      [ (gogoproto.moretags) = "yaml:\"observation_record_interval\"" ];
 }

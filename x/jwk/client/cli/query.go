@@ -28,6 +28,9 @@ func GetQueryCmd() *cobra.Command {
 	cmd.AddCommand(CmdValidateJWT())
 	cmd.AddCommand(CmdDecodeJWT())
 	cmd.AddCommand(CmdVerifyJWS())
+	cmd.AddCommand(CmdTrustedIssuers())
+	cmd.AddCommand(CmdTrackedJWKS())
+	cmd.AddCommand(CmdValidatorObservations())
 
 	// utils, not sure where best to put this
 	cmd.AddCommand(CmdConvertPemToJSON())

@@ -5,6 +5,7 @@ package xion.jwk.v1;
 import "gogoproto/gogo.proto";
 import "xion/jwk/v1/params.proto";
 import "xion/jwk/v1/audience.proto";
+import "xion/jwk/v1/tracked.proto";
 
 option go_package = "github.com/burnt-labs/xion/x/jwk/types";
 
@@ -14,4 +15,9 @@ message GenesisState {
   Params params = 1 [ (gogoproto.nullable) = false ];
   // List of all audiences
   repeated Audience audience_list = 2 [ (gogoproto.nullable) = false ];
+  // Fields 3 and 4 are reserved for xion#735.
+  // Trusted JWT issuers whose key sets validators track.
+  repeated TrustedIssuer trusted_issuers = 5 [ (gogoproto.nullable) = false ];
+  // The committed key set of each trusted issuer.
+  repeated TrackedJWKS tracked_jwks = 6 [ (gogoproto.nullable) = false ];
 }

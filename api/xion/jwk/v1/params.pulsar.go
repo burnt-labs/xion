@@ -14,9 +14,12 @@ import (
 )
 
 var (
-	md_Params                protoreflect.MessageDescriptor
-	fd_Params_time_offset    protoreflect.FieldDescriptor
-	fd_Params_deployment_gas protoreflect.FieldDescriptor
+	md_Params                               protoreflect.MessageDescriptor
+	fd_Params_time_offset                   protoreflect.FieldDescriptor
+	fd_Params_deployment_gas                protoreflect.FieldDescriptor
+	fd_Params_jwks_key_grace_period_seconds protoreflect.FieldDescriptor
+	fd_Params_max_keys_per_issuer           protoreflect.FieldDescriptor
+	fd_Params_observation_record_interval   protoreflect.FieldDescriptor
 )
 
 func init() {
@@ -24,6 +27,9 @@ func init() {
 	md_Params = File_xion_jwk_v1_params_proto.Messages().ByName("Params")
 	fd_Params_time_offset = md_Params.Fields().ByName("time_offset")
 	fd_Params_deployment_gas = md_Params.Fields().ByName("deployment_gas")
+	fd_Params_jwks_key_grace_period_seconds = md_Params.Fields().ByName("jwks_key_grace_period_seconds")
+	fd_Params_max_keys_per_issuer = md_Params.Fields().ByName("max_keys_per_issuer")
+	fd_Params_observation_record_interval = md_Params.Fields().ByName("observation_record_interval")
 }
 
 var _ protoreflect.Message = (*fastReflection_Params)(nil)
@@ -103,6 +109,24 @@ func (x *fastReflection_Params) Range(f func(protoreflect.FieldDescriptor, proto
 			return
 		}
 	}
+	if x.JwksKeyGracePeriodSeconds != uint64(0) {
+		value := protoreflect.ValueOfUint64(x.JwksKeyGracePeriodSeconds)
+		if !f(fd_Params_jwks_key_grace_period_seconds, value) {
+			return
+		}
+	}
+	if x.MaxKeysPerIssuer != uint32(0) {
+		value := protoreflect.ValueOfUint32(x.MaxKeysPerIssuer)
+		if !f(fd_Params_max_keys_per_issuer, value) {
+			return
+		}
+	}
+	if x.ObservationRecordInterval != uint64(0) {
+		value := protoreflect.ValueOfUint64(x.ObservationRecordInterval)
+		if !f(fd_Params_observation_record_interval, value) {
+			return
+		}
+	}
 }
 
 // Has reports whether a field is populated.
@@ -122,6 +146,12 @@ func (x *fastReflection_Params) Has(fd protoreflect.FieldDescriptor) bool {
 		return x.TimeOffset != uint64(0)
 	case "xion.jwk.v1.Params.deployment_gas":
 		return x.DeploymentGas != uint64(0)
+	case "xion.jwk.v1.Params.jwks_key_grace_period_seconds":
+		return x.JwksKeyGracePeriodSeconds != uint64(0)
+	case "xion.jwk.v1.Params.max_keys_per_issuer":
+		return x.MaxKeysPerIssuer != uint32(0)
+	case "xion.jwk.v1.Params.observation_record_interval":
+		return x.ObservationRecordInterval != uint64(0)
 	default:
 		if fd.IsExtension() {
 			panic(fmt.Errorf("proto3 declared messages do not support extensions: xion.jwk.v1.Params"))
@@ -142,6 +172,12 @@ func (x *fastReflection_Params) Clear(fd protoreflect.FieldDescriptor) {
 		x.TimeOffset = uint64(0)
 	case "xion.jwk.v1.Params.deployment_gas":
 		x.DeploymentGas = uint64(0)
+	case "xion.jwk.v1.Params.jwks_key_grace_period_seconds":
+		x.JwksKeyGracePeriodSeconds = uint64(0)
+	case "xion.jwk.v1.Params.max_keys_per_issuer":
+		x.MaxKeysPerIssuer = uint32(0)
+	case "xion.jwk.v1.Params.observation_record_interval":
+		x.ObservationRecordInterval = uint64(0)
 	default:
 		if fd.IsExtension() {
 			panic(fmt.Errorf("proto3 declared messages do not support extensions: xion.jwk.v1.Params"))
@@ -163,6 +199,15 @@ func (x *fastReflection_Params) Get(descriptor protoreflect.FieldDescriptor) pro
 		return protoreflect.ValueOfUint64(value)
 	case "xion.jwk.v1.Params.deployment_gas":
 		value := x.DeploymentGas
+		return protoreflect.ValueOfUint64(value)
+	case "xion.jwk.v1.Params.jwks_key_grace_period_seconds":
+		value := x.JwksKeyGracePeriodSeconds
+		return protoreflect.ValueOfUint64(value)
+	case "xion.jwk.v1.Params.max_keys_per_issuer":
+		value := x.MaxKeysPerIssuer
+		return protoreflect.ValueOfUint32(value)
+	case "xion.jwk.v1.Params.observation_record_interval":
+		value := x.ObservationRecordInterval
 		return protoreflect.ValueOfUint64(value)
 	default:
 		if descriptor.IsExtension() {
@@ -188,6 +233,12 @@ func (x *fastReflection_Params) Set(fd protoreflect.FieldDescriptor, value proto
 		x.TimeOffset = value.Uint()
 	case "xion.jwk.v1.Params.deployment_gas":
 		x.DeploymentGas = value.Uint()
+	case "xion.jwk.v1.Params.jwks_key_grace_period_seconds":
+		x.JwksKeyGracePeriodSeconds = value.Uint()
+	case "xion.jwk.v1.Params.max_keys_per_issuer":
+		x.MaxKeysPerIssuer = uint32(value.Uint())
+	case "xion.jwk.v1.Params.observation_record_interval":
+		x.ObservationRecordInterval = value.Uint()
 	default:
 		if fd.IsExtension() {
 			panic(fmt.Errorf("proto3 declared messages do not support extensions: xion.jwk.v1.Params"))
@@ -212,6 +263,12 @@ func (x *fastReflection_Params) Mutable(fd protoreflect.FieldDescriptor) protore
 		panic(fmt.Errorf("field time_offset of message xion.jwk.v1.Params is not mutable"))
 	case "xion.jwk.v1.Params.deployment_gas":
 		panic(fmt.Errorf("field deployment_gas of message xion.jwk.v1.Params is not mutable"))
+	case "xion.jwk.v1.Params.jwks_key_grace_period_seconds":
+		panic(fmt.Errorf("field jwks_key_grace_period_seconds of message xion.jwk.v1.Params is not mutable"))
+	case "xion.jwk.v1.Params.max_keys_per_issuer":
+		panic(fmt.Errorf("field max_keys_per_issuer of message xion.jwk.v1.Params is not mutable"))
+	case "xion.jwk.v1.Params.observation_record_interval":
+		panic(fmt.Errorf("field observation_record_interval of message xion.jwk.v1.Params is not mutable"))
 	default:
 		if fd.IsExtension() {
 			panic(fmt.Errorf("proto3 declared messages do not support extensions: xion.jwk.v1.Params"))
@@ -228,6 +285,12 @@ func (x *fastReflection_Params) NewField(fd protoreflect.FieldDescriptor) protor
 	case "xion.jwk.v1.Params.time_offset":
 		return protoreflect.ValueOfUint64(uint64(0))
 	case "xion.jwk.v1.Params.deployment_gas":
+		return protoreflect.ValueOfUint64(uint64(0))
+	case "xion.jwk.v1.Params.jwks_key_grace_period_seconds":
+		return protoreflect.ValueOfUint64(uint64(0))
+	case "xion.jwk.v1.Params.max_keys_per_issuer":
+		return protoreflect.ValueOfUint32(uint32(0))
+	case "xion.jwk.v1.Params.observation_record_interval":
 		return protoreflect.ValueOfUint64(uint64(0))
 	default:
 		if fd.IsExtension() {
@@ -304,6 +367,15 @@ func (x *fastReflection_Params) ProtoMethods() *protoiface.Methods {
 		if x.DeploymentGas != 0 {
 			n += 1 + runtime.Sov(uint64(x.DeploymentGas))
 		}
+		if x.JwksKeyGracePeriodSeconds != 0 {
+			n += 1 + runtime.Sov(uint64(x.JwksKeyGracePeriodSeconds))
+		}
+		if x.MaxKeysPerIssuer != 0 {
+			n += 1 + runtime.Sov(uint64(x.MaxKeysPerIssuer))
+		}
+		if x.ObservationRecordInterval != 0 {
+			n += 1 + runtime.Sov(uint64(x.ObservationRecordInterval))
+		}
 		if x.unknownFields != nil {
 			n += len(x.unknownFields)
 		}
@@ -332,6 +404,21 @@ func (x *fastReflection_Params) ProtoMethods() *protoiface.Methods {
 		if x.unknownFields != nil {
 			i -= len(x.unknownFields)
 			copy(dAtA[i:], x.unknownFields)
+		}
+		if x.ObservationRecordInterval != 0 {
+			i = runtime.EncodeVarint(dAtA, i, uint64(x.ObservationRecordInterval))
+			i--
+			dAtA[i] = 0x30
+		}
+		if x.MaxKeysPerIssuer != 0 {
+			i = runtime.EncodeVarint(dAtA, i, uint64(x.MaxKeysPerIssuer))
+			i--
+			dAtA[i] = 0x28
+		}
+		if x.JwksKeyGracePeriodSeconds != 0 {
+			i = runtime.EncodeVarint(dAtA, i, uint64(x.JwksKeyGracePeriodSeconds))
+			i--
+			dAtA[i] = 0x20
 		}
 		if x.DeploymentGas != 0 {
 			i = runtime.EncodeVarint(dAtA, i, uint64(x.DeploymentGas))
@@ -430,6 +517,63 @@ func (x *fastReflection_Params) ProtoMethods() *protoiface.Methods {
 						break
 					}
 				}
+			case 4:
+				if wireType != 0 {
+					return protoiface.UnmarshalOutput{NoUnkeyedLiterals: input.NoUnkeyedLiterals, Flags: input.Flags}, fmt.Errorf("proto: wrong wireType = %d for field JwksKeyGracePeriodSeconds", wireType)
+				}
+				x.JwksKeyGracePeriodSeconds = 0
+				for shift := uint(0); ; shift += 7 {
+					if shift >= 64 {
+						return protoiface.UnmarshalOutput{NoUnkeyedLiterals: input.NoUnkeyedLiterals, Flags: input.Flags}, runtime.ErrIntOverflow
+					}
+					if iNdEx >= l {
+						return protoiface.UnmarshalOutput{NoUnkeyedLiterals: input.NoUnkeyedLiterals, Flags: input.Flags}, io.ErrUnexpectedEOF
+					}
+					b := dAtA[iNdEx]
+					iNdEx++
+					x.JwksKeyGracePeriodSeconds |= uint64(b&0x7F) << shift
+					if b < 0x80 {
+						break
+					}
+				}
+			case 5:
+				if wireType != 0 {
+					return protoiface.UnmarshalOutput{NoUnkeyedLiterals: input.NoUnkeyedLiterals, Flags: input.Flags}, fmt.Errorf("proto: wrong wireType = %d for field MaxKeysPerIssuer", wireType)
+				}
+				x.MaxKeysPerIssuer = 0
+				for shift := uint(0); ; shift += 7 {
+					if shift >= 64 {
+						return protoiface.UnmarshalOutput{NoUnkeyedLiterals: input.NoUnkeyedLiterals, Flags: input.Flags}, runtime.ErrIntOverflow
+					}
+					if iNdEx >= l {
+						return protoiface.UnmarshalOutput{NoUnkeyedLiterals: input.NoUnkeyedLiterals, Flags: input.Flags}, io.ErrUnexpectedEOF
+					}
+					b := dAtA[iNdEx]
+					iNdEx++
+					x.MaxKeysPerIssuer |= uint32(b&0x7F) << shift
+					if b < 0x80 {
+						break
+					}
+				}
+			case 6:
+				if wireType != 0 {
+					return protoiface.UnmarshalOutput{NoUnkeyedLiterals: input.NoUnkeyedLiterals, Flags: input.Flags}, fmt.Errorf("proto: wrong wireType = %d for field ObservationRecordInterval", wireType)
+				}
+				x.ObservationRecordInterval = 0
+				for shift := uint(0); ; shift += 7 {
+					if shift >= 64 {
+						return protoiface.UnmarshalOutput{NoUnkeyedLiterals: input.NoUnkeyedLiterals, Flags: input.Flags}, runtime.ErrIntOverflow
+					}
+					if iNdEx >= l {
+						return protoiface.UnmarshalOutput{NoUnkeyedLiterals: input.NoUnkeyedLiterals, Flags: input.Flags}, io.ErrUnexpectedEOF
+					}
+					b := dAtA[iNdEx]
+					iNdEx++
+					x.ObservationRecordInterval |= uint64(b&0x7F) << shift
+					if b < 0x80 {
+						break
+					}
+				}
 			default:
 				iNdEx = preIndex
 				skippy, err := runtime.Skip(dAtA[iNdEx:])
@@ -488,6 +632,14 @@ type Params struct {
 	TimeOffset uint64 `protobuf:"varint,1,opt,name=time_offset,json=timeOffset,proto3" json:"time_offset,omitempty"`
 	// Gas required to deploy a new project/audience
 	DeploymentGas uint64 `protobuf:"varint,2,opt,name=deployment_gas,json=deploymentGas,proto3" json:"deployment_gas,omitempty"`
+	// Field 3 is reserved for allow_public_claims (xion#735).
+	// Seconds a kid that left an issuer's agreed key set keeps verifying.
+	JwksKeyGracePeriodSeconds uint64 `protobuf:"varint,4,opt,name=jwks_key_grace_period_seconds,json=jwksKeyGracePeriodSeconds,proto3" json:"jwks_key_grace_period_seconds,omitempty"`
+	// Maximum keys in one issuer's agreed key set (1..10).
+	MaxKeysPerIssuer uint32 `protobuf:"varint,5,opt,name=max_keys_per_issuer,json=maxKeysPerIssuer,proto3" json:"max_keys_per_issuer,omitempty"`
+	// Proposers record every validator's latest observation every N blocks;
+	// 0 records only in blocks that carry a key-set update.
+	ObservationRecordInterval uint64 `protobuf:"varint,6,opt,name=observation_record_interval,json=observationRecordInterval,proto3" json:"observation_record_interval,omitempty"`
 }
 
 func (x *Params) Reset() {
@@ -524,13 +676,34 @@ func (x *Params) GetDeploymentGas() uint64 {
 	return 0
 }
 
+func (x *Params) GetJwksKeyGracePeriodSeconds() uint64 {
+	if x != nil {
+		return x.JwksKeyGracePeriodSeconds
+	}
+	return 0
+}
+
+func (x *Params) GetMaxKeysPerIssuer() uint32 {
+	if x != nil {
+		return x.MaxKeysPerIssuer
+	}
+	return 0
+}
+
+func (x *Params) GetObservationRecordInterval() uint64 {
+	if x != nil {
+		return x.ObservationRecordInterval
+	}
+	return 0
+}
+
 var File_xion_jwk_v1_params_proto protoreflect.FileDescriptor
 
 var file_xion_jwk_v1_params_proto_rawDesc = []byte{
 	0x0a, 0x18, 0x78, 0x69, 0x6f, 0x6e, 0x2f, 0x6a, 0x77, 0x6b, 0x2f, 0x76, 0x31, 0x2f, 0x70, 0x61,
 	0x72, 0x61, 0x6d, 0x73, 0x2e, 0x70, 0x72, 0x6f, 0x74, 0x6f, 0x12, 0x0b, 0x78, 0x69, 0x6f, 0x6e,
 	0x2e, 0x6a, 0x77, 0x6b, 0x2e, 0x76, 0x31, 0x1a, 0x14, 0x67, 0x6f, 0x67, 0x6f, 0x70, 0x72, 0x6f,
-	0x74, 0x6f, 0x2f, 0x67, 0x6f, 0x67, 0x6f, 0x2e, 0x70, 0x72, 0x6f, 0x74, 0x6f, 0x22, 0x83, 0x01,
+	0x74, 0x6f, 0x2f, 0x67, 0x6f, 0x67, 0x6f, 0x2e, 0x70, 0x72, 0x6f, 0x74, 0x6f, 0x22, 0xa6, 0x03,
 	0x0a, 0x06, 0x50, 0x61, 0x72, 0x61, 0x6d, 0x73, 0x12, 0x37, 0x0a, 0x0b, 0x74, 0x69, 0x6d, 0x65,
 	0x5f, 0x6f, 0x66, 0x66, 0x73, 0x65, 0x74, 0x18, 0x01, 0x20, 0x01, 0x28, 0x04, 0x42, 0x16, 0xf2,
 	0xde, 0x1f, 0x12, 0x79, 0x61, 0x6d, 0x6c, 0x3a, 0x22, 0x74, 0x69, 0x6d, 0x65, 0x5f, 0x6f, 0x66,
@@ -539,17 +712,35 @@ var file_xion_jwk_v1_params_proto_rawDesc = []byte{
 	0x67, 0x61, 0x73, 0x18, 0x02, 0x20, 0x01, 0x28, 0x04, 0x42, 0x19, 0xf2, 0xde, 0x1f, 0x15, 0x79,
 	0x61, 0x6d, 0x6c, 0x3a, 0x22, 0x64, 0x65, 0x70, 0x6c, 0x6f, 0x79, 0x6d, 0x65, 0x6e, 0x74, 0x5f,
 	0x67, 0x61, 0x73, 0x22, 0x52, 0x0d, 0x64, 0x65, 0x70, 0x6c, 0x6f, 0x79, 0x6d, 0x65, 0x6e, 0x74,
-	0x47, 0x61, 0x73, 0x42, 0x9e, 0x01, 0x0a, 0x0f, 0x63, 0x6f, 0x6d, 0x2e, 0x78, 0x69, 0x6f, 0x6e,
-	0x2e, 0x6a, 0x77, 0x6b, 0x2e, 0x76, 0x31, 0x42, 0x0b, 0x50, 0x61, 0x72, 0x61, 0x6d, 0x73, 0x50,
-	0x72, 0x6f, 0x74, 0x6f, 0x50, 0x01, 0x5a, 0x30, 0x67, 0x69, 0x74, 0x68, 0x75, 0x62, 0x2e, 0x63,
-	0x6f, 0x6d, 0x2f, 0x62, 0x75, 0x72, 0x6e, 0x74, 0x2d, 0x6c, 0x61, 0x62, 0x73, 0x2f, 0x78, 0x69,
-	0x6f, 0x6e, 0x2f, 0x61, 0x70, 0x69, 0x2f, 0x78, 0x69, 0x6f, 0x6e, 0x2f, 0x6a, 0x77, 0x6b, 0x2f,
-	0x76, 0x31, 0x3b, 0x6a, 0x77, 0x6b, 0x76, 0x31, 0xa2, 0x02, 0x03, 0x58, 0x4a, 0x58, 0xaa, 0x02,
-	0x0b, 0x58, 0x69, 0x6f, 0x6e, 0x2e, 0x4a, 0x77, 0x6b, 0x2e, 0x56, 0x31, 0xca, 0x02, 0x0b, 0x58,
-	0x69, 0x6f, 0x6e, 0x5c, 0x4a, 0x77, 0x6b, 0x5c, 0x56, 0x31, 0xe2, 0x02, 0x17, 0x58, 0x69, 0x6f,
-	0x6e, 0x5c, 0x4a, 0x77, 0x6b, 0x5c, 0x56, 0x31, 0x5c, 0x47, 0x50, 0x42, 0x4d, 0x65, 0x74, 0x61,
-	0x64, 0x61, 0x74, 0x61, 0xea, 0x02, 0x0d, 0x58, 0x69, 0x6f, 0x6e, 0x3a, 0x3a, 0x4a, 0x77, 0x6b,
-	0x3a, 0x3a, 0x56, 0x31, 0x62, 0x06, 0x70, 0x72, 0x6f, 0x74, 0x6f, 0x33,
+	0x47, 0x61, 0x73, 0x12, 0x6a, 0x0a, 0x1d, 0x6a, 0x77, 0x6b, 0x73, 0x5f, 0x6b, 0x65, 0x79, 0x5f,
+	0x67, 0x72, 0x61, 0x63, 0x65, 0x5f, 0x70, 0x65, 0x72, 0x69, 0x6f, 0x64, 0x5f, 0x73, 0x65, 0x63,
+	0x6f, 0x6e, 0x64, 0x73, 0x18, 0x04, 0x20, 0x01, 0x28, 0x04, 0x42, 0x28, 0xf2, 0xde, 0x1f, 0x24,
+	0x79, 0x61, 0x6d, 0x6c, 0x3a, 0x22, 0x6a, 0x77, 0x6b, 0x73, 0x5f, 0x6b, 0x65, 0x79, 0x5f, 0x67,
+	0x72, 0x61, 0x63, 0x65, 0x5f, 0x70, 0x65, 0x72, 0x69, 0x6f, 0x64, 0x5f, 0x73, 0x65, 0x63, 0x6f,
+	0x6e, 0x64, 0x73, 0x22, 0x52, 0x19, 0x6a, 0x77, 0x6b, 0x73, 0x4b, 0x65, 0x79, 0x47, 0x72, 0x61,
+	0x63, 0x65, 0x50, 0x65, 0x72, 0x69, 0x6f, 0x64, 0x53, 0x65, 0x63, 0x6f, 0x6e, 0x64, 0x73, 0x12,
+	0x4d, 0x0a, 0x13, 0x6d, 0x61, 0x78, 0x5f, 0x6b, 0x65, 0x79, 0x73, 0x5f, 0x70, 0x65, 0x72, 0x5f,
+	0x69, 0x73, 0x73, 0x75, 0x65, 0x72, 0x18, 0x05, 0x20, 0x01, 0x28, 0x0d, 0x42, 0x1e, 0xf2, 0xde,
+	0x1f, 0x1a, 0x79, 0x61, 0x6d, 0x6c, 0x3a, 0x22, 0x6d, 0x61, 0x78, 0x5f, 0x6b, 0x65, 0x79, 0x73,
+	0x5f, 0x70, 0x65, 0x72, 0x5f, 0x69, 0x73, 0x73, 0x75, 0x65, 0x72, 0x22, 0x52, 0x10, 0x6d, 0x61,
+	0x78, 0x4b, 0x65, 0x79, 0x73, 0x50, 0x65, 0x72, 0x49, 0x73, 0x73, 0x75, 0x65, 0x72, 0x12, 0x66,
+	0x0a, 0x1b, 0x6f, 0x62, 0x73, 0x65, 0x72, 0x76, 0x61, 0x74, 0x69, 0x6f, 0x6e, 0x5f, 0x72, 0x65,
+	0x63, 0x6f, 0x72, 0x64, 0x5f, 0x69, 0x6e, 0x74, 0x65, 0x72, 0x76, 0x61, 0x6c, 0x18, 0x06, 0x20,
+	0x01, 0x28, 0x04, 0x42, 0x26, 0xf2, 0xde, 0x1f, 0x22, 0x79, 0x61, 0x6d, 0x6c, 0x3a, 0x22, 0x6f,
+	0x62, 0x73, 0x65, 0x72, 0x76, 0x61, 0x74, 0x69, 0x6f, 0x6e, 0x5f, 0x72, 0x65, 0x63, 0x6f, 0x72,
+	0x64, 0x5f, 0x69, 0x6e, 0x74, 0x65, 0x72, 0x76, 0x61, 0x6c, 0x22, 0x52, 0x19, 0x6f, 0x62, 0x73,
+	0x65, 0x72, 0x76, 0x61, 0x74, 0x69, 0x6f, 0x6e, 0x52, 0x65, 0x63, 0x6f, 0x72, 0x64, 0x49, 0x6e,
+	0x74, 0x65, 0x72, 0x76, 0x61, 0x6c, 0x42, 0x9e, 0x01, 0x0a, 0x0f, 0x63, 0x6f, 0x6d, 0x2e, 0x78,
+	0x69, 0x6f, 0x6e, 0x2e, 0x6a, 0x77, 0x6b, 0x2e, 0x76, 0x31, 0x42, 0x0b, 0x50, 0x61, 0x72, 0x61,
+	0x6d, 0x73, 0x50, 0x72, 0x6f, 0x74, 0x6f, 0x50, 0x01, 0x5a, 0x30, 0x67, 0x69, 0x74, 0x68, 0x75,
+	0x62, 0x2e, 0x63, 0x6f, 0x6d, 0x2f, 0x62, 0x75, 0x72, 0x6e, 0x74, 0x2d, 0x6c, 0x61, 0x62, 0x73,
+	0x2f, 0x78, 0x69, 0x6f, 0x6e, 0x2f, 0x61, 0x70, 0x69, 0x2f, 0x78, 0x69, 0x6f, 0x6e, 0x2f, 0x6a,
+	0x77, 0x6b, 0x2f, 0x76, 0x31, 0x3b, 0x6a, 0x77, 0x6b, 0x76, 0x31, 0xa2, 0x02, 0x03, 0x58, 0x4a,
+	0x58, 0xaa, 0x02, 0x0b, 0x58, 0x69, 0x6f, 0x6e, 0x2e, 0x4a, 0x77, 0x6b, 0x2e, 0x56, 0x31, 0xca,
+	0x02, 0x0b, 0x58, 0x69, 0x6f, 0x6e, 0x5c, 0x4a, 0x77, 0x6b, 0x5c, 0x56, 0x31, 0xe2, 0x02, 0x17,
+	0x58, 0x69, 0x6f, 0x6e, 0x5c, 0x4a, 0x77, 0x6b, 0x5c, 0x56, 0x31, 0x5c, 0x47, 0x50, 0x42, 0x4d,
+	0x65, 0x74, 0x61, 0x64, 0x61, 0x74, 0x61, 0xea, 0x02, 0x0d, 0x58, 0x69, 0x6f, 0x6e, 0x3a, 0x3a,
+	0x4a, 0x77, 0x6b, 0x3a, 0x3a, 0x56, 0x31, 0x62, 0x06, 0x70, 0x72, 0x6f, 0x74, 0x6f, 0x33,
 }
 
 var (
