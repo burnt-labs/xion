@@ -179,7 +179,7 @@ func TestJWTVerificationGas(t *testing.T) {
 	for _, tc := range cases {
 		stored, found := k.GetAudience(ctx, tc.aud)
 		require.True(t, found)
-		want := uint64(50_000 + 10*len(stored.Key))
+		want := uint64(1_000 + len(tc.token) + len(stored.Key))
 
 		t.Run(tc.aud+"/ValidateJWT", func(t *testing.T) {
 			before := ctx.GasMeter().GasConsumed()
@@ -206,7 +206,8 @@ func TestJWTVerificationGas(t *testing.T) {
 		before := ctx.GasMeter().GasConsumed()
 		_, err := k.ValidateJWT(ctx, &types.QueryValidateJWTRequest{Aud: rsaAud, Sub: limitsSub, SigBytes: strings.Repeat("a", types.MaxJWTSize+1)})
 		require.Error(t, err)
-		require.Equal(t, uint64(50_000+10*len(stored.Key)), ctx.GasMeter().GasConsumed()-before)
+		// The token-byte term is counted up to MaxJWTSize.
+		require.Equal(t, uint64(1_000+16_384+len(stored.Key)), ctx.GasMeter().GasConsumed()-before)
 	})
 }
 

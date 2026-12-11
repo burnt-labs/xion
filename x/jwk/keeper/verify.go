@@ -117,10 +117,17 @@ func (v *audienceVerifier) selectKey(compact string) (jwa.KeyAlgorithm, interfac
 }
 
 // chargeVerifyGas charges the cost of one verification under v: a flat base
-// plus a per-byte charge on the stored key. It is charged before the token is
-// looked at, so rejected tokens pay it too.
-func chargeVerifyGas(ctx sdk.Context, v *audienceVerifier, descriptor string) {
-	ctx.GasMeter().ConsumeGas(types.JWSVerifyBaseGas+types.JWSVerifyPerByteGas*uint64(v.keySize), descriptor)
+// plus per-byte charges on the token (counted up to types.MaxJWTSize) and on
+// the stored key. It is charged before the token is checked, so rejected
+// tokens pay it too.
+func chargeVerifyGas(ctx sdk.Context, v *audienceVerifier, tokenLen int, descriptor string) {
+	tokenLen = min(tokenLen, types.MaxJWTSize)
+	ctx.GasMeter().ConsumeGas(
+		types.JWTVerifyBaseGas+
+			types.JWTVerifyPerTokenByteGas*uint64(tokenLen)+
+			types.JWTVerifyPerKeyByteGas*uint64(v.keySize),
+		descriptor,
+	)
 }
 
 // ParseAndVerifyJWT verifies compact against the key(s) of audience aud and
@@ -134,7 +141,7 @@ func (k Keeper) ParseAndVerifyJWT(ctx sdk.Context, aud, sub, compact string) (jw
 		return nil, err
 	}
 
-	chargeVerifyGas(ctx, verifier, "jwk/ParseAndVerifyJWT: JWT verification cost")
+	chargeVerifyGas(ctx, verifier, len(compact), "jwk/ParseAndVerifyJWT: JWT verification cost")
 
 	// basic sanity check
 	if len(compact) == 0 {
@@ -217,7 +224,7 @@ func (k Keeper) VerifyJWSPayload(ctx sdk.Context, aud, compact string) ([]byte, 
 		return nil, err
 	}
 
-	chargeVerifyGas(ctx, verifier, "jwk/VerifyJWS: JWS verification cost")
+	chargeVerifyGas(ctx, verifier, len(compact), "jwk/VerifyJWS: JWS verification cost")
 
 	// basic sanity check
 	if len(compact) == 0 {

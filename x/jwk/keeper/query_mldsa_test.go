@@ -175,7 +175,7 @@ func TestMLDSAJWTVerification(t *testing.T) {
 		_, err := k.VerifyJWS(gasCtx, &types.QueryVerifyJWSRequest{Aud: akpAud, SigBytes: validAKP})
 		require.NoError(t, err)
 		// Store reads add to the meter, so the verification charge is a lower bound.
-		require.GreaterOrEqual(t, gasCtx.GasMeter().GasConsumed(), types.JWSVerifyBaseGas+types.JWSVerifyPerByteGas*uint64(len(akpKey)))
+		require.GreaterOrEqual(t, gasCtx.GasMeter().GasConsumed(), uint64(1_000+len(validAKP)+len(akpKey)))
 	})
 
 	parts := strings.Split(validAKP, ".")

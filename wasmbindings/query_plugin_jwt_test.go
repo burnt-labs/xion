@@ -51,7 +51,9 @@ func (suite *StargateTestSuite) TestJWKValidateJWTNumericClaimAndGas() {
 		Data: bz,
 	})
 	suite.Require().NoError(err)
-	suite.Require().GreaterOrEqual(ctx.GasMeter().GasConsumed(), uint64(50_000))
+	aud, found := suite.app.JwkKeeper.GetAudience(suite.ctx, "test-aud")
+	suite.Require().True(found)
+	suite.Require().GreaterOrEqual(ctx.GasMeter().GasConsumed(), uint64(1_000+len(signed)+len(aud.Key)))
 
 	var resp jwktypes.QueryValidateJWTResponse
 	suite.Require().NoError(suite.app.AppCodec().UnmarshalJSON(respBz, &resp))
