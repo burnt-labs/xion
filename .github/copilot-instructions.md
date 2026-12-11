@@ -279,7 +279,7 @@ jws.WithCompact()
 **Files**: `x/jwk/keeper/query_validate_jwt.go:47-76`, `x/jwk/keeper/query_verify_jws.go:40-60`
 
 ### 3. RSA Key Size Validation (x/dkim)
-**Context**: DKIM keys added by message need minimum 2048-bit RSA, but chain state may still hold 1024-bit keys registered before the minimum was raised.
+**Context**: DKIM keys added by message need minimum 2048-bit RSA. The x/dkim v2 -> v3 migration removes stored keys below that minimum, so live networks hold none after it runs; an exported state from before it may still contain them.
 
 ```go
 const MinRSAKeyBits = 2048
@@ -289,7 +289,7 @@ const MinRSAKeyBits = 2048
 // ValidateDkimPubKeysWithRevocation(enforceMinKeySize=true) is strict (for messages)
 ```
 
-**Why**: Older 1024-bit keys can remain in state until governance removes them, and exported state must stay valid. New keys via governance must meet modern standards.
+**Why**: Exported state from before the migration must stay valid, so genesis loading accepts shorter keys. New keys via governance must meet modern standards.
 
 **Files**: `x/dkim/types/pubkey.go:12-52`, `x/dkim/types/genesis.go:90-92`
 
