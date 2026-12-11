@@ -336,7 +336,7 @@ func TestValidateDkimPubKeys(t *testing.T) {
 	})
 
 	t.Run("1024-bit key accepted for genesis path", func(t *testing.T) {
-		// Genesis validation must accept legacy keys (e.g. Yahoo s1024).
+		// Genesis validation must accept keys registered before the minimum was raised.
 		// ValidateDkimPubKeys must NOT enforce the 2048-bit minimum.
 		smallKey, err := rsa.GenerateKey(rand.Reader, 1024) //nolint:gosec // G403: intentionally testing legacy 1024-bit key
 		require.NoError(t, err)
@@ -432,9 +432,7 @@ func TestValidateDkimPubKeysWithRevocation(t *testing.T) {
 		require.ErrorIs(t, err, types.ErrInvalidVersion)
 	})
 
-	t.Run("1024-bit key accepted for message path (Yahoo s1024 compatibility)", func(t *testing.T) {
-		// DefaultMinRSAKeyBits is set to 1024 to support legacy providers like Yahoo (s1024 selector).
-		// 1024-bit keys are low-assurance and expected to be rotated when providers upgrade.
+	t.Run("1024-bit key rejected on message path", func(t *testing.T) {
 		smallKey, err := rsa.GenerateKey(rand.Reader, 1024) //nolint:gosec // G403: intentionally testing legacy 1024-bit key
 		require.NoError(t, err)
 		pkixBytes, err := x509.MarshalPKIXPublicKey(&smallKey.PublicKey)
@@ -448,6 +446,13 @@ func TestValidateDkimPubKeysWithRevocation(t *testing.T) {
 			KeyType:  types.KeyType_KEY_TYPE_RSA_UNSPECIFIED,
 		}
 		err = types.ValidateDkimPubKeysWithRevocation(context.Background(), []types.DkimPubKey{key}, params, nil, true)
+		require.ErrorIs(t, err, types.ErrInvalidPubKey)
+		require.ErrorContains(t, err, "RSA key size 1024 bits is below minimum 2048 bits")
+	})
+
+	t.Run("2048-bit key accepted on message path", func(t *testing.T) {
+		require.Equal(t, 2048, types.DefaultMinRSAKeyBits)
+		err := types.ValidateDkimPubKeysWithRevocation(context.Background(), []types.DkimPubKey{validKey}, params, nil, true)
 		require.NoError(t, err)
 	})
 
