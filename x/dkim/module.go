@@ -116,6 +116,15 @@ func (am AppModule) InitGenesis(ctx sdk.Context, marshaler codec.JSONCodec, mess
 		panic(err)
 	}
 
+	// Restore the revocation registry before any active record is written,
+	// so an export -> import keeps every key that was revoked on the old chain
+	// out of governance's reach on the new one.
+	for _, revoked := range genesisState.RevokedPubkeys {
+		if err := am.keeper.RevokedKeys.Set(ctx, revoked, true); err != nil {
+			panic(err)
+		}
+	}
+
 	if isSaved, err := keeper.SaveDkimPubKeys(ctx, genesisState.DkimPubkeys, &am.keeper); !isSaved {
 		panic(err)
 	}
