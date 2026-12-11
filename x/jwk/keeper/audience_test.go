@@ -1,6 +1,7 @@
 package keeper_test
 
 import (
+	"crypto/sha256"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -89,4 +90,36 @@ func TestAudienceClaimOperations(t *testing.T) {
 	// Verify claim was removed
 	_, found = k.GetAudienceClaim(ctx, claim)
 	require.False(t, found)
+}
+
+func TestGetAllAudienceClaimsAndRetiredAudiences(t *testing.T) {
+	k, ctx := setupKeeper(t)
+
+	require.Empty(t, k.GetAllAudienceClaims(ctx))
+	require.Empty(t, k.GetAllRetiredAudiences(ctx))
+
+	one := sha256.Sum256([]byte("app-one"))
+	two := sha256.Sum256([]byte("app-two"))
+	signerA := authtypes.NewModuleAddress("signer-a")
+	signerB := authtypes.NewModuleAddress("signer-b")
+
+	k.SetAudienceClaim(ctx, one[:], signerA)
+	k.SetAudienceClaim(ctx, two[:], signerB)
+	k.SetRetiredAudience(ctx, two[:], signerA)
+
+	claims := k.GetAllAudienceClaims(ctx)
+	require.ElementsMatch(t, []types.AudienceClaimEntry{
+		{AudHash: one[:], Signer: signerA.String()},
+		{AudHash: two[:], Signer: signerB.String()},
+	}, claims)
+
+	retired := k.GetAllRetiredAudiences(ctx)
+	require.Equal(t, []types.AudienceClaimEntry{{AudHash: two[:], Signer: signerA.String()}}, retired)
+	require.True(t, k.IsRetiredAudience(ctx, two[:]))
+	require.False(t, k.IsRetiredAudience(ctx, one[:]))
+
+	// Removing a claim leaves the retired list alone.
+	k.RemoveAudienceClaim(ctx, two[:])
+	require.Len(t, k.GetAllAudienceClaims(ctx), 1)
+	require.Len(t, k.GetAllRetiredAudiences(ctx), 1)
 }
