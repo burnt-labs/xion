@@ -22027,6 +22027,10 @@
                                                     "type": "string",
                                                     "format": "uint64",
                                                     "title": "Gas required to deploy a new project/audience"
+                                                },
+                                                "allowPublicClaims": {
+                                                    "type": "boolean",
+                                                    "description": "When false (the default), only the module authority can create audience\nclaims."
                                                 }
                                             }
                                         }
@@ -44246,6 +44250,10 @@
                         "type": "string",
                         "format": "uint64",
                         "title": "Gas required to deploy a new project/audience"
+                    },
+                    "allowPublicClaims": {
+                        "type": "boolean",
+                        "description": "When false (the default), only the module authority can create audience\nclaims."
                     }
                 },
                 "description": "Params defines the parameters for the module."
@@ -44389,6 +44397,10 @@
                                 "type": "string",
                                 "format": "uint64",
                                 "title": "Gas required to deploy a new project/audience"
+                            },
+                            "allowPublicClaims": {
+                                "type": "boolean",
+                                "description": "When false (the default), only the module authority can create audience\nclaims."
                             }
                         }
                     }
