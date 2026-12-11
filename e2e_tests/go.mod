@@ -27,9 +27,6 @@ replace (
 
 	github.com/gogo/protobuf => github.com/regen-network/protobuf v1.3.3-alpha.regen.1
 
-	// wasmvm3 tokenfactory fork
-	github.com/strangelove-ventures/tokenfactory => github.com/burnt-labs/tokenfactory v0.55.0-xion.1
-
 	// pin version! 126854af5e6d has issues with the store so that queries fail
 	github.com/syndtr/goleveldb => github.com/syndtr/goleveldb v1.0.1-0.20210819022825-2ae1ddf74ef7
 )
@@ -43,7 +40,7 @@ require (
 	github.com/cloudflare/circl v1.6.3
 	github.com/cosmos/cosmos-sdk v0.55.0
 	github.com/cosmos/gogoproto v1.7.2
-	github.com/cosmos/ibc-go/v11 v11.0.0
+	github.com/cosmos/ibc-go/v11 v11.2.0
 	github.com/cosmos/interchaintest/v11 v11.0.0-20260928150120-43a1d4b4a126
 	github.com/dvsekhvalnov/jose2go v1.8.0
 	github.com/go-webauthn/webauthn v0.14.0
@@ -51,7 +48,6 @@ require (
 	github.com/icza/dyno v0.0.0-20230330125955-09f820a8d9c0
 	github.com/lestrrat-go/jwx/v2 v2.1.6
 	github.com/moby/moby v28.5.2+incompatible
-	github.com/strangelove-ventures/tokenfactory v0.53.4
 	github.com/stretchr/testify v1.12.1
 	go.uber.org/zap v1.27.1
 	google.golang.org/protobuf v1.36.12
@@ -144,6 +140,7 @@ require (
 	github.com/cosmos/iavl v1.2.9 // indirect
 	github.com/cosmos/ics23/go v0.11.0 // indirect
 	github.com/cosmos/ledger-cosmos-go v1.0.1 // indirect
+	github.com/cosmos/tokenfactory v0.54.0
 	github.com/crate-crypto/go-eth-kzg v1.5.0 // indirect
 	github.com/danieljoos/wincred v1.2.3 // indirect
 	github.com/davecgh/go-spew v1.1.2-0.20180830191138-d8f796af33cc // indirect
