@@ -12,7 +12,7 @@ replace (
 	github.com/burnt-labs/xion => ../
 
 	// Cosmos SDK v0.55.2 with the go directive at 1.26.10 (barretenberg-go does not link under go1.26.11 yet)
-	github.com/cosmos/cosmos-sdk => github.com/burnt-labs/cosmos-sdk v0.55.2-xion.1
+	github.com/cosmos/cosmos-sdk => github.com/burnt-labs/cosmos-sdk v0.55.2-xion.2
 
 	// interchaintest requires v11.0.0, which sorts after the SDK 0.55 migration pin.
 	github.com/cosmos/ibc-go/v11 => github.com/cosmos/ibc-go/v11 v11.0.0-20261019144822-2757a8778d05

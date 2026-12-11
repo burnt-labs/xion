@@ -9,7 +9,7 @@ replace (
 	github.com/CosmWasm/wasmd => github.com/burnt-labs/wasmd v0.70.6-xion.1
 
 	// Cosmos SDK v0.55.2 with the go directive at 1.26.10 (barretenberg-go does not link under go1.26.11 yet)
-	github.com/cosmos/cosmos-sdk => github.com/burnt-labs/cosmos-sdk v0.55.2-xion.1
+	github.com/cosmos/cosmos-sdk => github.com/burnt-labs/cosmos-sdk v0.55.2-xion.2
 
 	// dgrijalva/jwt-go is deprecated and doesn't receive security updates.
 	// See: https://github.com/cosmos/cosmos-sdk/issues/13134
