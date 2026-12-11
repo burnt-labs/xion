@@ -45,9 +45,11 @@ func DefaultDkimPubKeys() []DkimPubKey {
 			KeyType:  KeyType_KEY_TYPE_RSA_UNSPECIFIED,
 		},
 		{
+			// Yahoo's 2048-bit key, published at s2048._domainkey.yahoo.com.
+			// Existing networks get it from the x/dkim v2 -> v3 migration.
 			Domain:   "yahoo.com",
-			Selector: "s1024",
-			PubKey:   "MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQDrEee0Ri4Juz+QfiWYui/E9UGSXau/2P8LjnTD8V4Unn+2FAZVGE3kL23bzeoULYv4PeleB3gfmJiDJOKU3Ns5L4KJAUUHjFwDebt0NP+sBK0VKeTATL2Yr/S3bT/xhy+1xtj4RkdV7fVxTn56Lb4udUnwuxK4V5b5PdOKj/+XcwIDAQAB",
+			Selector: "s2048",
+			PubKey:   "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAuoWufgbWw58MczUGbMv176RaxdZGOMkQmn8OOJ/HGoQ6dalSMWiLaj8IMcHC1cubJx2gziAPQHVPtFYayyLA4ayJUSNk10/uqfByiU8qiPCE4JSFrpxflhMIKV4bt+g1uHw7wLzguCf4YAoR6XxUKRsAoHuoF7M+v6bMZ/X1G+viWHkBl4UfgJQ6O8F1ckKKoZ5KqUkJH5pDaqbgs+F3PpyiAUQfB6EEzOA1KMPRWJGpzgPtKoukDcQuKUw9GAul7kSIyEcizqrbaUKNLGAmz0elkqRnzIsVpz6jdT1/YV5Ri6YUOQ5sN5bqNzZ8TxoQlkbVRy6eKOjUnoSSTmSAhwIDAQAB",
 			Version:  Version_VERSION_DKIM1_UNSPECIFIED,
 			KeyType:  KeyType_KEY_TYPE_RSA_UNSPECIFIED,
 		},

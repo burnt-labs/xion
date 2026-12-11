@@ -1,6 +1,7 @@
 package types
 
 import (
+	"crypto/sha256"
 	"fmt"
 
 	"github.com/lestrrat-go/jwx/v2/jwa"
@@ -18,9 +19,11 @@ const DefaultIndex uint64 = 1
 // DefaultGenesis returns the default genesis state
 func DefaultGenesis() *GenesisState {
 	return &GenesisState{
-		AudienceList:   []Audience{},
-		TrustedIssuers: []TrustedIssuer{},
-		TrackedJwks:    []TrackedJWKS{},
+		AudienceList:        []Audience{},
+		AudienceClaimList:   []AudienceClaimEntry{},
+		RetiredAudienceList: []AudienceClaimEntry{},
+		TrustedIssuers:      []TrustedIssuer{},
+		TrackedJwks:         []TrackedJWKS{},
 		// this line is used by starport scaffolding # genesis/types/default
 		Params: DefaultParams(),
 	}
@@ -62,6 +65,14 @@ func (gs GenesisState) Validate() error {
 				return errorsmod.Wrapf(ErrInvalidJWK, "key size %d exceeds maximum %d bytes for audience %s", len(elem.Key), MaxJWKKeySize, elem.Aud)
 			}
 
+			// AKP (ML-DSA) keys and key sets; single RSA/EC/OKP keys keep the checks below.
+			if !IsLegacyAudienceKey(elem.Key) {
+				if _, err := ParseAudienceKeys(elem.Key); err != nil {
+					return errorsmod.Wrapf(err, "invalid JWK in genesis for audience %s", elem.Aud)
+				}
+				continue
+			}
+
 			parsedKey, err := jwk.ParseKey([]byte(elem.Key))
 			if err != nil {
 				return errorsmod.Wrapf(ErrInvalidJWK, "invalid JWK in genesis for audience %s: %s", elem.Aud, err)
@@ -87,6 +98,12 @@ func (gs GenesisState) Validate() error {
 				return errorsmod.Wrapf(ErrInvalidJWK, "key type/algorithm mismatch in genesis JWK for audience %s: %s", elem.Aud, err)
 			}
 		}
+	}
+	if err := validateAudienceClaimEntries("audience claim", gs.AudienceClaimList); err != nil {
+		return err
+	}
+	if err := validateAudienceClaimEntries("retired audience", gs.RetiredAudienceList); err != nil {
+		return err
 	}
 	// this line is used by starport scaffolding # genesis/types/validate
 
@@ -120,4 +137,24 @@ func (gs GenesisState) validateTrustedIssuers() (map[string]struct{}, error) {
 		tracked[t.IssuerId] = struct{}{}
 	}
 	return issuers, nil
+}
+
+// validateAudienceClaimEntries checks that every entry has a SHA-256 hash and a
+// valid signer address, and that no hash appears twice.
+func validateAudienceClaimEntries(kind string, entries []AudienceClaimEntry) error {
+	seen := make(map[string]struct{}, len(entries))
+	for _, elem := range entries {
+		if len(elem.AudHash) != sha256.Size {
+			return fmt.Errorf("%s hash is %d bytes; expected %d", kind, len(elem.AudHash), sha256.Size)
+		}
+		if _, err := sdk.AccAddressFromBech32(elem.Signer); err != nil {
+			return errorsmod.Wrapf(sdkerrors.ErrInvalidAddress, "invalid %s signer address (%s)", kind, err)
+		}
+		key := string(elem.AudHash)
+		if _, ok := seen[key]; ok {
+			return fmt.Errorf("duplicated %s hash %x", kind, elem.AudHash)
+		}
+		seen[key] = struct{}{}
+	}
+	return nil
 }

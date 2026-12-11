@@ -1127,8 +1127,10 @@ func CosmosChainUpgradeTest(t *testing.T, xion *cosmos.CosmosChain, upgradeConta
 }
 
 // requireJWKParamsUpgraded checks that every x/jwk param present before the
-// upgrade is unchanged and that the trusted-issuer tracking params the
-// jwk 4 -> 5 migration adds are at their defaults.
+// upgrade is unchanged, that the trusted-issuer tracking params the
+// jwk 4 -> 5 migration adds are at their defaults, and that
+// allow_public_claims (new in v35) is false when the old binary did not
+// report it.
 func requireJWKParamsUpgraded(t *testing.T, before, after map[string]interface{}) {
 	t.Helper()
 	b, ok := before["params"].(map[string]interface{})
@@ -1138,11 +1140,22 @@ func requireJWKParamsUpgraded(t *testing.T, before, after map[string]interface{}
 	for key, value := range b {
 		require.Equal(t, value, a[key], "jwk param %s must survive the upgrade", key)
 	}
-	for key, want := range map[string]string{
+	trackingDefaults := map[string]string{
 		"jwks_key_grace_period_seconds": "3600",
 		"max_keys_per_issuer":           "4",
 		"observation_record_interval":   "100",
-	} {
+	}
+	for key, want := range trackingDefaults {
 		require.Equal(t, want, fmt.Sprint(a[key]), "jwk param %s after the upgrade", key)
+	}
+	for key, value := range a {
+		if _, existed := b[key]; existed {
+			continue
+		}
+		if _, tracking := trackingDefaults[key]; tracking {
+			continue
+		}
+		require.Equal(t, "allow_public_claims", key, "unexpected new jwk param %s", key)
+		require.Equal(t, false, value, "allow_public_claims must default to false")
 	}
 }
