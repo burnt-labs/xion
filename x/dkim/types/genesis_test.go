@@ -1,6 +1,7 @@
 package types_test
 
 import (
+	"context"
 	"testing"
 
 	"github.com/google/uuid"
@@ -107,7 +108,6 @@ func TestDefaultDkimPubKeys(t *testing.T) {
 		"icloud.com":   "1a1hai",
 		"outlook.com":  "selector1",
 		"proton.me":    "ck677gxvmnehzmitcrhii5zb3q.protonmail",
-		"yahoo.com":    "s1024",
 		"fastmail.com": "fm2",
 	}
 
@@ -132,6 +132,10 @@ func TestDefaultDkimPubKeysValidation(t *testing.T) {
 
 	err := types.ValidateDkimPubKeys(dkimPubKeys, params)
 	require.NoError(t, err, "default DKIM public keys should pass validation")
+
+	// Every default key must also meet the message-path minimum key size.
+	err = types.ValidateDkimPubKeysWithRevocation(context.Background(), dkimPubKeys, params, nil, true)
+	require.NoError(t, err, "default DKIM public keys should meet the minimum RSA key size")
 
 	// Verify each public key can be decoded and parsed, and poseidon hash matches
 	for _, record := range dkimPubKeys {
