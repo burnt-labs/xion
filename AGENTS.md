@@ -101,3 +101,9 @@ On every rc release:
 - **Forks follow upstream.** Private forks of upstream repositories (wasmd, wasmvm and similar) mirror the public fork and upstream branch for branch and tag for tag. Embargoed upstream security branches and `-rc` tags are mirrored exactly as they are from the `sec-cosmos` repositories (`security/<line>`). Our own changes on top of them live under the `xion/` prefix, the same way our public fork lines do: `xion/security/<line>` (for example `xion/security/v0.70.x` in wasmd_private). Only `security/*` and `xion/security/*` branches reference private repositories.
 - **Private releases carry `-sec` in the tag.** A tag cut from a `security/vXX` or `xion/security/<line>` branch has a `sec` marker, named after upstream's security repositories. Testnet release candidates are `-sec-rcN`, for example `v34.0.0-sec-rc1`; the final private build is `-sec`, for example `v34.0.0-sec`. A tag without the marker is a public release.
 - **All commits are always signed,** in xion, xion_private and every fork. No exceptions for private branches, sync commits or merge commits.
+
+## Learned rules
+
+<!-- tribunal:learned-rules:start -->
+- When changing module state or genesis handling, add an export/import round-trip test through `AppModule.ExportGenesis` and `AppModule.InitGenesis` (or the application's `ExportAppStateAndValidators` and fresh `InitChain`), not only keeper helpers; assert that security state such as revoked keys and claims survives, and that custom account types unpack correctly.
+<!-- tribunal:learned-rules:end -->
