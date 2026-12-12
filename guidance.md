@@ -1,11 +1,11 @@
 # Reviewer guidance
 
-Machine-maintained from weighted maintainer feedback. Preferences are provisional: each category has only one decision. Evidence standards are unchanged.
+This file is machine-maintained from weighted maintainer feedback. Current evidence is limited to two decisions; the preferences below are provisional.
 
 ## Do not flag
 
-- **Supply-chain findings** (`supply-chain`): rejected example, “S2 on PR #599” (0 accepts, 1 rejection; weighted score −0.5). Feedback provides no narrower description; do not infer other excluded categories.
+- **Supply-chain findings** (weighted score: −0.5; one rejection). Rejected example: “S2 on PR #599.” The feedback provides no more specific title or subtype; do not extend this preference to unrelated security categories.
 
 ## Prioritize
 
-- **Destructive-cleanup findings** (`destructive-cleanup`): keep prioritizing this category (1 acceptance, 0 rejections; weighted score +0.5), subject to unchanged evidence standards.
+- **Destructive-cleanup findings** (weighted score: +0.5; one acceptance). Keep prioritizing this category without relaxing evidence requirements.

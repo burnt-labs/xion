@@ -1,5 +1,8 @@
 {
-  "files": {},
-  "sealed": "9562911aca75a71189a64dfb546cc133cf30e177",
+  "files": {
+    "guidance.md": "79cdc94f5ee54faf379c3f38de79c8cd1d31e86c0312684a9115cd10a5c9eaaf",
+    "stats.json": "f07605ab555f9cef986be6a083d143f75f4a0a2127241fa5e5c501364e8ac37b"
+  },
+  "sealed": "e68e462b21e32f77eb2952baa1f13ea78bc3180a",
   "version": 1
 }
