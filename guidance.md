@@ -1,10 +1,10 @@
 # Reviewer guidance
 
-This file is machine-maintained from weighted maintainer feedback. Current evidence is limited to two decisions; the preferences below are provisional.
+This file is machine-maintained from weighted maintainer feedback. Evidence remains limited to two decisions; these preferences are provisional.
 
 ## Do not flag
 
-- **Supply-chain findings** (weighted score: −0.5; one rejection). Rejected example: “S2 on PR #599.” The feedback provides no more specific title or subtype; do not extend this preference to unrelated security categories.
+- **Supply-chain findings** (weighted score: −0.5; one rejection). Rejected example: “S2 on PR #599.” No more specific title or subtype is available; do not extend this preference to unrelated security categories.
 
 ## Prioritize
 
