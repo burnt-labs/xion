@@ -180,8 +180,6 @@ github.com/burnt-labs/barretenberg-go v0.6.1 h1:iwoubycqlvq/H3nnJmeXATDakWF+eOWE
 github.com/burnt-labs/barretenberg-go v0.6.1/go.mod h1:2SJlaxo5WVRzoaT+Di/VlSmIzrvPriLklpXqZXvSusI=
 github.com/burnt-labs/cosmos-sdk v0.55.2-xion.2 h1:q4hNhKjMZ8FAzwwIIkFS9WV9HgfXQ6NUhlJGpG+qFWs=
 github.com/burnt-labs/cosmos-sdk v0.55.2-xion.2/go.mod h1:K5/U/86PPEzvvLIriUkxVeDuvIKpX9sUdAMMFwG9K5s=
-github.com/burnt-labs/tokenfactory v0.55.0-xion.1 h1:4UisIRfHZSMf8BcT5KYHdjKr9ComUZjOOUJPRcL0CA4=
-github.com/burnt-labs/tokenfactory v0.55.0-xion.1/go.mod h1:PwujgS+49yYvynXTsK5WJuYLtRrGlTR/gQAHF3fRyTw=
 github.com/burnt-labs/wasmd v0.70.6-xion.1 h1:V4+34i+22WOEglhEJjC/uKnJM1doa4Wt5S8QQ1OkbDY=
 github.com/burnt-labs/wasmd v0.70.6-xion.1/go.mod h1:JaMbojWZ+39DxSSetBpA/8zS8/5tt/v2ZzzWxSa10fQ=
 github.com/bytedance/gopkg v0.1.4 h1:oZnQwnX82KAIWb7033bEwtxvTqXcYMxDBaQxo5JJHWM=
@@ -280,14 +278,16 @@ github.com/cosmos/gogoproto v1.7.2 h1:5G25McIraOC0mRFv9TVO139Uh3OklV2hczr13KKVHC
 github.com/cosmos/gogoproto v1.7.2/go.mod h1:8S7w53P1Y1cHwND64o0BnArT6RmdgIvsBuco6uTllsk=
 github.com/cosmos/iavl v1.2.9 h1:M9rWxqnvnCHb2LmsVLdZ9KGx24ak3q1+xsa/zVWertQ=
 github.com/cosmos/iavl v1.2.9/go.mod h1:AkRxCF6RnCYY6RCBIcHuDcNX+CrITqxY8ORxr2xqpEk=
-github.com/cosmos/ibc-go/v11 v11.0.0-20261019144822-2757a8778d05 h1:4jmpgb/Y4+TyIxkqSdgdJ6DrNRRquAm2ZoCuEiU+Tyg=
-github.com/cosmos/ibc-go/v11 v11.0.0-20261019144822-2757a8778d05/go.mod h1:tTIcnpIMe8iEFze6VkndS8vVRzJ08ICqzK/jfD7IAg8=
+github.com/cosmos/ibc-go/v11 v11.2.0 h1:CgCJYCwf3FlA9U3IovQq/q7lfTJ0pll3GgqWAwWO0wY=
+github.com/cosmos/ibc-go/v11 v11.2.0/go.mod h1:iWlzLuCu+ctVbQwoVf5z51HE5e/NE8/pwnLVVDmP++4=
 github.com/cosmos/ics23/go v0.11.0 h1:jk5skjT0TqX5e5QJbEnwXIS2yI2vnmLOgpQPeM5RtnU=
 github.com/cosmos/ics23/go v0.11.0/go.mod h1:A8OjxPE67hHST4Icw94hOxxFEJMBG031xIGF/JHNIY0=
 github.com/cosmos/keyring v1.2.0 h1:8C1lBP9xhImmIabyXW4c3vFjjLiBdGCmfLUfeZlV1Yo=
 github.com/cosmos/keyring v1.2.0/go.mod h1:fc+wB5KTk9wQ9sDx0kFXB3A0MaeGHM9AwRStKOQ5vOA=
 github.com/cosmos/ledger-cosmos-go v1.0.1 h1:g8hwg3F0zJc04jKyG9j52In+PoFlrtqeFV2WsIqLtZU=
 github.com/cosmos/ledger-cosmos-go v1.0.1/go.mod h1:HVkpyeoRASBfqEcUWcBvQaQR3dPH0G47aUY4eavWebM=
+github.com/cosmos/tokenfactory v0.54.0 h1:x5lUMK4j8WF2nRJp+lBbdepxhXiy8x3FrBSvwAvNwLU=
+github.com/cosmos/tokenfactory v0.54.0/go.mod h1:viJPza14Seg7wFE1LOGHbSM7BO/X0P15M+lOwGGhkC8=
 github.com/cpuguy83/go-md2man/v2 v2.0.0-20190314233015-f79a8a8ca69d/go.mod h1:maD7wRr/U5Z6m/iR4s+kqSMx2CaBsrgA7czyZG/E6dU=
 github.com/cpuguy83/go-md2man/v2 v2.0.6/go.mod h1:oOW0eioCTA6cOiMLiUPZOpcVxMig6NIQQ7OS05n1F4g=
 github.com/creachadair/atomicfile v0.4.0 h1:umZ+njabCI7eeMLWXFRuUy83iQSiA8qnUj8MH04pfbM=
