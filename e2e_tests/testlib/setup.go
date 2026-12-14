@@ -71,6 +71,8 @@ var (
 		// proof fixtures. setup_test.go verifies this value against the artifact.
 		cosmos.NewGenesisKV("app_state.abstractaccount.params.address_derivation_hash", localAddressDerivationHash),
 		cosmos.NewGenesisKV("app_state.abstractaccount.params.registration_enabled", true),
+		// e2e tests create audience claims from ordinary test accounts.
+		cosmos.NewGenesisKV("app_state.jwk.params.allow_public_claims", true),
 	)
 
 	// DefaultGenesisKVMods is the genesis baseline for tests that run only the

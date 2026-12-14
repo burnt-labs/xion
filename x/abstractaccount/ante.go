@@ -186,7 +186,8 @@ const DefaultUnorderedTxGasCost = uint64(2240)
 //
 //  1. Unordered transactions must be enabled on the chain.
 //  2. The sig.Sequence field must be zero (not applicable for unordered mode).
-//  3. timeout_timestamp must be present, non-expired, and within the max TTL.
+//  3. timeout_timestamp must be present, strictly after the block time, and
+//     within the max TTL.
 //  4. The nonce (sender + timeout_timestamp) is marked as used so the same tx
 //     cannot be replayed within the timeout window.
 func (d BeforeTxDecorator) handleUnorderedTx(ctx sdk.Context, tx sdk.Tx, signerAcc sdk.AccountI, sig *txsigning.SignatureV2, simulate bool) error {
@@ -211,8 +212,11 @@ func (d BeforeTxDecorator) handleUnorderedTx(ctx sdk.Context, tx sdk.Tx, signerA
 		)
 	}
 
-	// Validate timeout has not already passed
-	if timeoutTimestamp.Before(blockTime) {
+	// The timeout must be strictly after the block time, as in the SDK's
+	// SigVerificationDecorator. The auth PreBlock removes every nonce whose
+	// timeout is at or before the block time, so a tx accepted with a timeout
+	// equal to the block time could run again in that same block.
+	if !timeoutTimestamp.After(blockTime) {
 		return errors.Wrap(
 			sdkerrors.ErrInvalidRequest,
 			"unordered transaction has a timeout_timestamp that has already passed",

@@ -15,9 +15,24 @@ message GenesisState {
   Params params = 1 [ (gogoproto.nullable) = false ];
   // List of all audiences
   repeated Audience audience_list = 2 [ (gogoproto.nullable) = false ];
-  // Fields 3 and 4 are reserved for xion#735.
+  // List of all audience claims
+  repeated AudienceClaimEntry audience_claim_list = 3
+      [ (gogoproto.nullable) = false ];
+  // List of audience names that were deleted or renamed. Only the module
+  // authority can claim them again.
+  repeated AudienceClaimEntry retired_audience_list = 4
+      [ (gogoproto.nullable) = false ];
   // Trusted JWT issuers whose key sets validators track.
   repeated TrustedIssuer trusted_issuers = 5 [ (gogoproto.nullable) = false ];
   // The committed key set of each trusted issuer.
   repeated TrackedJWKS tracked_jwks = 6 [ (gogoproto.nullable) = false ];
+}
+
+// AudienceClaimEntry is an audience name hash and the account recorded for it:
+// the claim holder for a claim, the last admin for a retired name.
+message AudienceClaimEntry {
+  // SHA-256 hash of the audience name
+  bytes aud_hash = 1;
+  // Bech32 account address
+  string signer = 2;
 }

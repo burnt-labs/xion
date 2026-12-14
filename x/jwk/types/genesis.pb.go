@@ -29,7 +29,11 @@ type GenesisState struct {
 	Params Params `protobuf:"bytes,1,opt,name=params,proto3" json:"params"`
 	// List of all audiences
 	AudienceList []Audience `protobuf:"bytes,2,rep,name=audience_list,json=audienceList,proto3" json:"audience_list"`
-	// Fields 3 and 4 are reserved for xion#735.
+	// List of all audience claims
+	AudienceClaimList []AudienceClaimEntry `protobuf:"bytes,3,rep,name=audience_claim_list,json=audienceClaimList,proto3" json:"audience_claim_list"`
+	// List of audience names that were deleted or renamed. Only the module
+	// authority can claim them again.
+	RetiredAudienceList []AudienceClaimEntry `protobuf:"bytes,4,rep,name=retired_audience_list,json=retiredAudienceList,proto3" json:"retired_audience_list"`
 	// Trusted JWT issuers whose key sets validators track.
 	TrustedIssuers []TrustedIssuer `protobuf:"bytes,5,rep,name=trusted_issuers,json=trustedIssuers,proto3" json:"trusted_issuers"`
 	// The committed key set of each trusted issuer.
@@ -83,6 +87,20 @@ func (m *GenesisState) GetAudienceList() []Audience {
 	return nil
 }
 
+func (m *GenesisState) GetAudienceClaimList() []AudienceClaimEntry {
+	if m != nil {
+		return m.AudienceClaimList
+	}
+	return nil
+}
+
+func (m *GenesisState) GetRetiredAudienceList() []AudienceClaimEntry {
+	if m != nil {
+		return m.RetiredAudienceList
+	}
+	return nil
+}
+
 func (m *GenesisState) GetTrustedIssuers() []TrustedIssuer {
 	if m != nil {
 		return m.TrustedIssuers
@@ -97,35 +115,98 @@ func (m *GenesisState) GetTrackedJwks() []TrackedJWKS {
 	return nil
 }
 
+// AudienceClaimEntry is an audience name hash and the account recorded for it:
+// the claim holder for a claim, the last admin for a retired name.
+type AudienceClaimEntry struct {
+	// SHA-256 hash of the audience name
+	AudHash []byte `protobuf:"bytes,1,opt,name=aud_hash,json=audHash,proto3" json:"aud_hash,omitempty"`
+	// Bech32 account address
+	Signer string `protobuf:"bytes,2,opt,name=signer,proto3" json:"signer,omitempty"`
+}
+
+func (m *AudienceClaimEntry) Reset()         { *m = AudienceClaimEntry{} }
+func (m *AudienceClaimEntry) String() string { return proto.CompactTextString(m) }
+func (*AudienceClaimEntry) ProtoMessage()    {}
+func (*AudienceClaimEntry) Descriptor() ([]byte, []int) {
+	return fileDescriptor_312c1a9c7511b5ef, []int{1}
+}
+func (m *AudienceClaimEntry) XXX_Unmarshal(b []byte) error {
+	return m.Unmarshal(b)
+}
+func (m *AudienceClaimEntry) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	if deterministic {
+		return xxx_messageInfo_AudienceClaimEntry.Marshal(b, m, deterministic)
+	} else {
+		b = b[:cap(b)]
+		n, err := m.MarshalToSizedBuffer(b)
+		if err != nil {
+			return nil, err
+		}
+		return b[:n], nil
+	}
+}
+func (m *AudienceClaimEntry) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_AudienceClaimEntry.Merge(m, src)
+}
+func (m *AudienceClaimEntry) XXX_Size() int {
+	return m.Size()
+}
+func (m *AudienceClaimEntry) XXX_DiscardUnknown() {
+	xxx_messageInfo_AudienceClaimEntry.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_AudienceClaimEntry proto.InternalMessageInfo
+
+func (m *AudienceClaimEntry) GetAudHash() []byte {
+	if m != nil {
+		return m.AudHash
+	}
+	return nil
+}
+
+func (m *AudienceClaimEntry) GetSigner() string {
+	if m != nil {
+		return m.Signer
+	}
+	return ""
+}
+
 func init() {
 	proto.RegisterType((*GenesisState)(nil), "xion.jwk.v1.GenesisState")
+	proto.RegisterType((*AudienceClaimEntry)(nil), "xion.jwk.v1.AudienceClaimEntry")
 }
 
 func init() { proto.RegisterFile("xion/jwk/v1/genesis.proto", fileDescriptor_312c1a9c7511b5ef) }
 
 var fileDescriptor_312c1a9c7511b5ef = []byte{
-	// 324 bytes of a gzipped FileDescriptorProto
-	0x1f, 0x8b, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0xff, 0x5c, 0x90, 0xc1, 0x4e, 0xc2, 0x40,
-	0x10, 0x86, 0x5b, 0x54, 0x0e, 0x2d, 0x6a, 0x52, 0x35, 0xa9, 0x3d, 0x54, 0xe2, 0xc1, 0x70, 0xb1,
-	0x1b, 0xf0, 0x05, 0x80, 0x8b, 0x01, 0x3d, 0x18, 0x31, 0x31, 0xf1, 0x42, 0xb6, 0xb0, 0xa9, 0x4b,
-	0xa1, 0x4b, 0x76, 0xa6, 0x14, 0xdf, 0x42, 0xdf, 0x8a, 0x23, 0x47, 0x4f, 0xc6, 0xc0, 0x8b, 0x18,
-	0xb6, 0x4b, 0xd2, 0x7a, 0xdb, 0xcc, 0xff, 0xff, 0xdf, 0xcc, 0xfe, 0xd6, 0xe5, 0x92, 0x8b, 0x84,
-	0x4c, 0xb2, 0x98, 0x2c, 0x9a, 0x24, 0x62, 0x09, 0x03, 0x0e, 0xc1, 0x5c, 0x0a, 0x14, 0x8e, 0xbd,
-	0x93, 0x82, 0x49, 0x16, 0x07, 0x8b, 0xa6, 0x77, 0x1e, 0x89, 0x48, 0xa8, 0x39, 0xd9, 0xbd, 0x72,
-	0x8b, 0xe7, 0x16, 0xd3, 0x73, 0x2a, 0xe9, 0x4c, 0x87, 0x3d, 0xaf, 0xa8, 0xd0, 0x74, 0xcc, 0x59,
-	0x32, 0x62, 0x5a, 0x2b, 0xed, 0x44, 0x49, 0x47, 0x31, 0x1b, 0xe7, 0xd2, 0xf5, 0x57, 0xc5, 0xaa,
-	0xdd, 0xe7, 0x57, 0x0c, 0x90, 0x22, 0x73, 0x9a, 0x56, 0x35, 0xe7, 0xba, 0x66, 0xdd, 0x6c, 0xd8,
-	0xad, 0xb3, 0xa0, 0x70, 0x55, 0xf0, 0xa4, 0xa4, 0xee, 0xe1, 0xea, 0xe7, 0xca, 0x78, 0xd6, 0x46,
-	0xa7, 0x6d, 0x1d, 0xef, 0x17, 0x0e, 0xa7, 0x1c, 0xd0, 0xad, 0xd4, 0x0f, 0x1a, 0x76, 0xeb, 0xa2,
-	0x94, 0xec, 0x68, 0x87, 0xce, 0xd6, 0xf6, 0x89, 0x47, 0x0e, 0xe8, 0xf4, 0xac, 0x53, 0x94, 0x29,
-	0x20, 0x1b, 0x0f, 0x39, 0x40, 0xca, 0x24, 0xb8, 0x47, 0x8a, 0xe1, 0x95, 0x18, 0x2f, 0xb9, 0xa7,
-	0xa7, 0x2c, 0x1a, 0x74, 0x82, 0xc5, 0x21, 0x38, 0x1d, 0xab, 0xa6, 0x7f, 0x38, 0x9c, 0x64, 0x31,
-	0xb8, 0x55, 0xc5, 0x71, 0xff, 0x71, 0x94, 0xa1, 0xff, 0xfa, 0x30, 0xd0, 0x14, 0x5b, 0x67, 0xfa,
-	0x59, 0x0c, 0xdd, 0xf6, 0x6a, 0xe3, 0x9b, 0xeb, 0x8d, 0x6f, 0xfe, 0x6e, 0x7c, 0xf3, 0x73, 0xeb,
-	0x1b, 0xeb, 0xad, 0x6f, 0x7c, 0x6f, 0x7d, 0xe3, 0xed, 0x26, 0xe2, 0xf8, 0x9e, 0x86, 0xc1, 0x48,
-	0xcc, 0x48, 0x98, 0xca, 0x04, 0x6f, 0xa7, 0x34, 0x04, 0xa2, 0xea, 0x5d, 0xaa, 0x82, 0xf1, 0x63,
-	0xce, 0x20, 0xac, 0xaa, 0x72, 0xef, 0xfe, 0x02, 0x00, 0x00, 0xff, 0xff, 0x6b, 0xb3, 0x92, 0x48,
-	0xed, 0x01, 0x00, 0x00,
+	// 422 bytes of a gzipped FileDescriptorProto
+	0x1f, 0x8b, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0xff, 0x94, 0x92, 0x41, 0x8f, 0x93, 0x40,
+	0x18, 0x86, 0x61, 0xbb, 0xa2, 0x0e, 0xa8, 0x71, 0xea, 0x1a, 0x96, 0x03, 0xdb, 0xec, 0xc1, 0xf4,
+	0x22, 0xa4, 0xeb, 0x1f, 0xd8, 0xae, 0x31, 0xeb, 0xae, 0x1e, 0x4c, 0xab, 0x31, 0x7a, 0x21, 0x03,
+	0x4c, 0x60, 0x4a, 0x0b, 0xcd, 0x7c, 0x43, 0x69, 0xff, 0x85, 0xff, 0xc9, 0x4b, 0x8f, 0x3d, 0x7a,
+	0x32, 0xa6, 0xfd, 0x23, 0xa6, 0xc3, 0xd4, 0x80, 0x7a, 0xd9, 0x1b, 0xcc, 0xfb, 0xbe, 0xcf, 0xf7,
+	0x26, 0xdf, 0x87, 0x4e, 0x97, 0xac, 0xc8, 0xfd, 0x49, 0x95, 0xf9, 0x8b, 0x81, 0x9f, 0xd0, 0x9c,
+	0x02, 0x03, 0x6f, 0xce, 0x0b, 0x51, 0x60, 0x73, 0x2f, 0x79, 0x93, 0x2a, 0xf3, 0x16, 0x03, 0xe7,
+	0x59, 0x52, 0x24, 0x85, 0x7c, 0xf7, 0xf7, 0x5f, 0xb5, 0xc5, 0xb1, 0x9b, 0xe9, 0x39, 0xe1, 0x64,
+	0xa6, 0xc2, 0x8e, 0xd3, 0x54, 0x48, 0x19, 0x33, 0x9a, 0x47, 0x54, 0x69, 0xad, 0x99, 0x82, 0x93,
+	0x28, 0xa3, 0x71, 0x2d, 0x9d, 0x7f, 0xef, 0x20, 0xeb, 0xba, 0x6e, 0x31, 0x16, 0x44, 0x50, 0x3c,
+	0x40, 0x46, 0xcd, 0xb5, 0xf5, 0x9e, 0xde, 0x37, 0x2f, 0xba, 0x5e, 0xa3, 0x95, 0xf7, 0x41, 0x4a,
+	0x57, 0xc7, 0xeb, 0x9f, 0x67, 0xda, 0x48, 0x19, 0xf1, 0x25, 0x7a, 0x74, 0x18, 0x18, 0x4c, 0x19,
+	0x08, 0xfb, 0xa8, 0xd7, 0xe9, 0x9b, 0x17, 0x27, 0xad, 0xe4, 0x50, 0x39, 0x54, 0xd6, 0x3a, 0x24,
+	0xde, 0x33, 0x10, 0xf8, 0x13, 0xea, 0xfe, 0x21, 0x44, 0x53, 0xc2, 0x66, 0x35, 0xa7, 0x23, 0x39,
+	0x67, 0xff, 0xe5, 0xbc, 0xde, 0xdb, 0xde, 0xe4, 0x82, 0xaf, 0x14, 0xf1, 0x29, 0x69, 0x2a, 0x12,
+	0xfb, 0x05, 0x9d, 0x70, 0x2a, 0x18, 0xa7, 0x71, 0xd0, 0x2e, 0x78, 0x7c, 0x17, 0x70, 0x57, 0x31,
+	0x86, 0xcd, 0xc6, 0x37, 0xe8, 0x89, 0xe0, 0x25, 0x08, 0x1a, 0x07, 0x0c, 0xa0, 0xa4, 0x1c, 0xec,
+	0x7b, 0x12, 0xea, 0xb4, 0xa0, 0x1f, 0x6b, 0xcf, 0x8d, 0xb4, 0x28, 0xde, 0x63, 0xd1, 0x7c, 0x04,
+	0x3c, 0x44, 0x96, 0xda, 0x49, 0x30, 0xa9, 0x32, 0xb0, 0x0d, 0xc9, 0xb1, 0xff, 0xe2, 0x48, 0xc3,
+	0xed, 0xe7, 0x77, 0x63, 0x45, 0x31, 0x55, 0xe6, 0xb6, 0xca, 0xe0, 0xfc, 0x1a, 0xe1, 0x7f, 0xeb,
+	0xe3, 0x53, 0xf4, 0x80, 0x94, 0x71, 0x90, 0x12, 0x48, 0xe5, 0x32, 0xad, 0xd1, 0x7d, 0x52, 0xc6,
+	0x6f, 0x09, 0xa4, 0xf8, 0x39, 0x32, 0x80, 0x25, 0x39, 0xe5, 0xf6, 0x51, 0x4f, 0xef, 0x3f, 0x1c,
+	0xa9, 0xbf, 0xab, 0xcb, 0xf5, 0xd6, 0xd5, 0x37, 0x5b, 0x57, 0xff, 0xb5, 0x75, 0xf5, 0x6f, 0x3b,
+	0x57, 0xdb, 0xec, 0x5c, 0xed, 0xc7, 0xce, 0xd5, 0xbe, 0xbe, 0x48, 0x98, 0x48, 0xcb, 0xd0, 0x8b,
+	0x8a, 0x99, 0x1f, 0x96, 0x3c, 0x17, 0x2f, 0xa7, 0x24, 0x04, 0x5f, 0x5e, 0xd6, 0x52, 0xde, 0x96,
+	0x58, 0xcd, 0x29, 0x84, 0x86, 0xbc, 0xab, 0x57, 0xbf, 0x03, 0x00, 0x00, 0xff, 0xff, 0xae, 0x06,
+	0x03, 0x0a, 0xe8, 0x02, 0x00, 0x00,
 }
 
 func (m *GenesisState) Marshal() (dAtA []byte, err error) {
@@ -176,6 +257,34 @@ func (m *GenesisState) MarshalToSizedBuffer(dAtA []byte) (int, error) {
 			dAtA[i] = 0x2a
 		}
 	}
+	if len(m.RetiredAudienceList) > 0 {
+		for iNdEx := len(m.RetiredAudienceList) - 1; iNdEx >= 0; iNdEx-- {
+			{
+				size, err := m.RetiredAudienceList[iNdEx].MarshalToSizedBuffer(dAtA[:i])
+				if err != nil {
+					return 0, err
+				}
+				i -= size
+				i = encodeVarintGenesis(dAtA, i, uint64(size))
+			}
+			i--
+			dAtA[i] = 0x22
+		}
+	}
+	if len(m.AudienceClaimList) > 0 {
+		for iNdEx := len(m.AudienceClaimList) - 1; iNdEx >= 0; iNdEx-- {
+			{
+				size, err := m.AudienceClaimList[iNdEx].MarshalToSizedBuffer(dAtA[:i])
+				if err != nil {
+					return 0, err
+				}
+				i -= size
+				i = encodeVarintGenesis(dAtA, i, uint64(size))
+			}
+			i--
+			dAtA[i] = 0x1a
+		}
+	}
 	if len(m.AudienceList) > 0 {
 		for iNdEx := len(m.AudienceList) - 1; iNdEx >= 0; iNdEx-- {
 			{
@@ -200,6 +309,43 @@ func (m *GenesisState) MarshalToSizedBuffer(dAtA []byte) (int, error) {
 	}
 	i--
 	dAtA[i] = 0xa
+	return len(dAtA) - i, nil
+}
+
+func (m *AudienceClaimEntry) Marshal() (dAtA []byte, err error) {
+	size := m.Size()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBuffer(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *AudienceClaimEntry) MarshalTo(dAtA []byte) (int, error) {
+	size := m.Size()
+	return m.MarshalToSizedBuffer(dAtA[:size])
+}
+
+func (m *AudienceClaimEntry) MarshalToSizedBuffer(dAtA []byte) (int, error) {
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	if len(m.Signer) > 0 {
+		i -= len(m.Signer)
+		copy(dAtA[i:], m.Signer)
+		i = encodeVarintGenesis(dAtA, i, uint64(len(m.Signer)))
+		i--
+		dAtA[i] = 0x12
+	}
+	if len(m.AudHash) > 0 {
+		i -= len(m.AudHash)
+		copy(dAtA[i:], m.AudHash)
+		i = encodeVarintGenesis(dAtA, i, uint64(len(m.AudHash)))
+		i--
+		dAtA[i] = 0xa
+	}
 	return len(dAtA) - i, nil
 }
 
@@ -228,6 +374,18 @@ func (m *GenesisState) Size() (n int) {
 			n += 1 + l + sovGenesis(uint64(l))
 		}
 	}
+	if len(m.AudienceClaimList) > 0 {
+		for _, e := range m.AudienceClaimList {
+			l = e.Size()
+			n += 1 + l + sovGenesis(uint64(l))
+		}
+	}
+	if len(m.RetiredAudienceList) > 0 {
+		for _, e := range m.RetiredAudienceList {
+			l = e.Size()
+			n += 1 + l + sovGenesis(uint64(l))
+		}
+	}
 	if len(m.TrustedIssuers) > 0 {
 		for _, e := range m.TrustedIssuers {
 			l = e.Size()
@@ -239,6 +397,23 @@ func (m *GenesisState) Size() (n int) {
 			l = e.Size()
 			n += 1 + l + sovGenesis(uint64(l))
 		}
+	}
+	return n
+}
+
+func (m *AudienceClaimEntry) Size() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	l = len(m.AudHash)
+	if l > 0 {
+		n += 1 + l + sovGenesis(uint64(l))
+	}
+	l = len(m.Signer)
+	if l > 0 {
+		n += 1 + l + sovGenesis(uint64(l))
 	}
 	return n
 }
@@ -345,6 +520,74 @@ func (m *GenesisState) Unmarshal(dAtA []byte) error {
 				return err
 			}
 			iNdEx = postIndex
+		case 3:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field AudienceClaimList", wireType)
+			}
+			var msglen int
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowGenesis
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				msglen |= int(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			if msglen < 0 {
+				return ErrInvalidLengthGenesis
+			}
+			postIndex := iNdEx + msglen
+			if postIndex < 0 {
+				return ErrInvalidLengthGenesis
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.AudienceClaimList = append(m.AudienceClaimList, AudienceClaimEntry{})
+			if err := m.AudienceClaimList[len(m.AudienceClaimList)-1].Unmarshal(dAtA[iNdEx:postIndex]); err != nil {
+				return err
+			}
+			iNdEx = postIndex
+		case 4:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field RetiredAudienceList", wireType)
+			}
+			var msglen int
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowGenesis
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				msglen |= int(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			if msglen < 0 {
+				return ErrInvalidLengthGenesis
+			}
+			postIndex := iNdEx + msglen
+			if postIndex < 0 {
+				return ErrInvalidLengthGenesis
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.RetiredAudienceList = append(m.RetiredAudienceList, AudienceClaimEntry{})
+			if err := m.RetiredAudienceList[len(m.RetiredAudienceList)-1].Unmarshal(dAtA[iNdEx:postIndex]); err != nil {
+				return err
+			}
+			iNdEx = postIndex
 		case 5:
 			if wireType != 2 {
 				return fmt.Errorf("proto: wrong wireType = %d for field TrustedIssuers", wireType)
@@ -412,6 +655,122 @@ func (m *GenesisState) Unmarshal(dAtA []byte) error {
 			if err := m.TrackedJwks[len(m.TrackedJwks)-1].Unmarshal(dAtA[iNdEx:postIndex]); err != nil {
 				return err
 			}
+			iNdEx = postIndex
+		default:
+			iNdEx = preIndex
+			skippy, err := skipGenesis(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return ErrInvalidLengthGenesis
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+func (m *AudienceClaimEntry) Unmarshal(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		for shift := uint(0); ; shift += 7 {
+			if shift >= 64 {
+				return ErrIntOverflowGenesis
+			}
+			if iNdEx >= l {
+				return io.ErrUnexpectedEOF
+			}
+			b := dAtA[iNdEx]
+			iNdEx++
+			wire |= uint64(b&0x7F) << shift
+			if b < 0x80 {
+				break
+			}
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: AudienceClaimEntry: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: AudienceClaimEntry: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field AudHash", wireType)
+			}
+			var byteLen int
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowGenesis
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				byteLen |= int(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			if byteLen < 0 {
+				return ErrInvalidLengthGenesis
+			}
+			postIndex := iNdEx + byteLen
+			if postIndex < 0 {
+				return ErrInvalidLengthGenesis
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.AudHash = append(m.AudHash[:0], dAtA[iNdEx:postIndex]...)
+			if m.AudHash == nil {
+				m.AudHash = []byte{}
+			}
+			iNdEx = postIndex
+		case 2:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Signer", wireType)
+			}
+			var stringLen uint64
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowGenesis
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				stringLen |= uint64(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			intStringLen := int(stringLen)
+			if intStringLen < 0 {
+				return ErrInvalidLengthGenesis
+			}
+			postIndex := iNdEx + intStringLen
+			if postIndex < 0 {
+				return ErrInvalidLengthGenesis
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.Signer = string(dAtA[iNdEx:postIndex])
 			iNdEx = postIndex
 		default:
 			iNdEx = preIndex

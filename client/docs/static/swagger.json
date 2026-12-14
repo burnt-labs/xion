@@ -20004,10 +20004,14 @@
                       "format": "uint64",
                       "title": "Gas required to deploy a new project/audience"
                     },
+                    "allowPublicClaims": {
+                      "type": "boolean",
+                      "description": "When false (the default), only the module authority can create audience\nclaims."
+                    },
                     "jwksKeyGracePeriodSeconds": {
                       "type": "string",
                       "format": "uint64",
-                      "description": "Field 3 is reserved for allow_public_claims (xion#735).\nSeconds a kid that left an issuer's agreed key set keeps verifying."
+                      "description": "Seconds a kid that left an issuer's agreed key set keeps verifying."
                     },
                     "maxKeysPerIssuer": {
                       "type": "integer",
@@ -42271,10 +42275,14 @@
           "format": "uint64",
           "title": "Gas required to deploy a new project/audience"
         },
+        "allowPublicClaims": {
+          "type": "boolean",
+          "description": "When false (the default), only the module authority can create audience\nclaims."
+        },
         "jwksKeyGracePeriodSeconds": {
           "type": "string",
           "format": "uint64",
-          "description": "Field 3 is reserved for allow_public_claims (xion#735).\nSeconds a kid that left an issuer's agreed key set keeps verifying."
+          "description": "Seconds a kid that left an issuer's agreed key set keeps verifying."
         },
         "maxKeysPerIssuer": {
           "type": "integer",
@@ -42437,10 +42445,14 @@
               "format": "uint64",
               "title": "Gas required to deploy a new project/audience"
             },
+            "allowPublicClaims": {
+              "type": "boolean",
+              "description": "When false (the default), only the module authority can create audience\nclaims."
+            },
             "jwksKeyGracePeriodSeconds": {
               "type": "string",
               "format": "uint64",
-              "description": "Field 3 is reserved for allow_public_claims (xion#735).\nSeconds a kid that left an issuer's agreed key set keeps verifying."
+              "description": "Seconds a kid that left an issuer's agreed key set keeps verifying."
             },
             "maxKeysPerIssuer": {
               "type": "integer",

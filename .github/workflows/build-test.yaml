@@ -32,9 +32,21 @@ jobs:
     uses: ./.github/workflows/tests.yaml
     secrets: inherit
 
+  # One call per architecture: the e2e tests load only the amd64 image, so they
+  # start when that build finishes instead of waiting for the slower arm64 one.
+  # Both keep the "Build Docker Images / Build linux/<arch>" check names.
   build-docker:
     name: Build Docker Images
     uses: ./.github/workflows/docker-build.yaml
+    with:
+      arch: '["amd64"]'
+    secrets: inherit
+
+  build-docker-arm64:
+    name: Build Docker Images
+    uses: ./.github/workflows/docker-build.yaml
+    with:
+      arch: '["arm64"]'
     secrets: inherit
 
   e2e-tests:
