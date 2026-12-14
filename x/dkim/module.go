@@ -25,7 +25,7 @@ import (
 
 const (
 	// ConsensusVersion defines the current x/dkim module consensus version.
-	ConsensusVersion = 2
+	ConsensusVersion = 3
 
 // this line is used by starport scaffolding # simapp/module/const
 )
@@ -116,6 +116,15 @@ func (am AppModule) InitGenesis(ctx sdk.Context, marshaler codec.JSONCodec, mess
 		panic(err)
 	}
 
+	// Restore the revocation registry before any active record is written,
+	// so an export -> import keeps every key that was revoked on the old chain
+	// out of governance's reach on the new one.
+	for _, revoked := range genesisState.RevokedPubkeys {
+		if err := am.keeper.RevokedKeys.Set(ctx, revoked, true); err != nil {
+			panic(err)
+		}
+	}
+
 	if isSaved, err := keeper.SaveDkimPubKeys(ctx, genesisState.DkimPubkeys, &am.keeper); !isSaved {
 		panic(err)
 	}
@@ -138,6 +147,9 @@ func (am AppModule) RegisterServices(cfg module.Configurator) {
 
 	m := keeper.NewMigrator(am.keeper)
 	if err := cfg.RegisterMigration(types.ModuleName, 1, m.Migrate1to2); err != nil {
+		panic(err)
+	}
+	if err := cfg.RegisterMigration(types.ModuleName, 2, m.Migrate2to3); err != nil {
 		panic(err)
 	}
 }

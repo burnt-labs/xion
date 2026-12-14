@@ -10,6 +10,11 @@ const (
 
 	// AudienceClaimKeyPrefix is the prefix for audience claims
 	AudienceClaimKeyPrefix = "AudienceClaim/value/"
+
+	// RetiredAudienceKeyPrefix is the prefix for the hashes of audience names
+	// that were deleted or renamed. Entries use AudienceClaimKey and store an
+	// AudienceClaim holding the last admin.
+	RetiredAudienceKeyPrefix = "RetiredAudience/value/"
 )
 
 // AudienceKey returns the store key to retrieve an Audience from the index fields

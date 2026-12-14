@@ -16,7 +16,9 @@ import (
 )
 
 const (
-	MaxJWKKeySize = 2048 // 2 KB — max legitimate RSA-4096 JWK is ~900 bytes
+	// MaxJWKKeySize bounds Audience.Key. An RSA-4096 JWK is ~900 bytes and an
+	// ML-DSA-65 (AKP) JWK ~2.7 KB, so a two-key set fits with room to spare.
+	MaxJWKKeySize = 6144
 	MaxAudSize    = 512
 
 	// MaxRSAKeyBits is the maximum allowed RSA key size in bits.
@@ -127,6 +129,10 @@ func validateJWKKeyTypeAlgConsistency(key jwk.Key, sigAlg jwa.SignatureAlgorithm
 		if kty != jwa.OKP {
 			return fmt.Errorf("algorithm %s requires kty=OKP, got kty=%s", sigAlg, kty)
 		}
+	// ML-DSA keys are AKP JWKs, which ParseAudienceKeys handles; no key that
+	// reaches this check may claim the algorithm.
+	case AlgMLDSA65:
+		return fmt.Errorf("algorithm %s requires kty=%s, got kty=%s", sigAlg, KeyTypeAKP, kty)
 	}
 
 	return nil
@@ -143,6 +149,11 @@ func (msg *MsgCreateAudience) ValidateBasic() error {
 	}
 	if len(msg.Aud) > MaxAudSize {
 		return errorsmod.Wrapf(sdkerrors.ErrInvalidRequest, "aud length %d exceeds maximum %d", len(msg.Aud), MaxAudSize)
+	}
+
+	if !IsLegacyAudienceKey(msg.Key) {
+		_, err := ParseAudienceKeys(msg.Key)
+		return err
 	}
 
 	key, err := jwk.ParseKey([]byte(msg.Key))
@@ -229,6 +240,11 @@ func (msg *MsgUpdateAudience) ValidateBasic() error {
 	}
 	if len(msg.NewAud) > MaxAudSize {
 		return errorsmod.Wrapf(sdkerrors.ErrInvalidRequest, "new_aud length %d exceeds maximum %d", len(msg.NewAud), MaxAudSize)
+	}
+
+	if !IsLegacyAudienceKey(msg.Key) {
+		_, err := ParseAudienceKeys(msg.Key)
+		return err
 	}
 
 	key, err := jwk.ParseKey([]byte(msg.Key))

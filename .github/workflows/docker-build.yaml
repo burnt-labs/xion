@@ -3,6 +3,15 @@ name: Build Docker Images
 # reusable workflow, do not add triggers
 on:
   workflow_call:
+    inputs:
+      arch:
+        description: >-
+          Architectures to build, as a JSON list. Defaults to every release
+          architecture; build-test.yaml builds them in separate calls so the
+          e2e tests wait only for the amd64 image they load.
+        type: string
+        required: false
+        default: '["amd64","arm64"]'
   workflow_dispatch:
 
 jobs:
@@ -15,9 +24,8 @@ jobs:
       matrix:
         os:
           - linux
-        arch:
-          - amd64
-          - arm64
+        # inputs.arch is empty under workflow_dispatch.
+        arch: ${{ fromJSON(inputs.arch || '["amd64","arm64"]') }}
 
     permissions:
       contents: read

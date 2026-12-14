@@ -11,6 +11,8 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"cosmossdk.io/collections"
+
 	sdk "github.com/cosmos/cosmos-sdk/types"
 
 	"github.com/burnt-labs/xion/x/dkim/keeper"
@@ -205,6 +207,37 @@ func TestUpdateParams(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestAddDkimPubKeyRSAMinimum(t *testing.T) {
+	f := SetupTest(t)
+
+	pkcs1Key := func(bits int) string {
+		t.Helper()
+		key, err := rsa.GenerateKey(rand.Reader, bits)
+		require.NoError(t, err)
+		return base64.StdEncoding.EncodeToString(x509.MarshalPKCS1PublicKey(&key.PublicKey))
+	}
+	add := func(selector, pubKey string) error {
+		msg := types.NewMsgAddDkimPubKeys(sdk.MustAccAddressFromBech32(f.govModAddr), []types.DkimPubKey{
+			{Domain: "example.com", Selector: selector, PubKey: pubKey},
+		})
+		require.NoError(t, msg.ValidateBasic())
+		_, err := f.msgServer.AddDkimPubKeys(f.ctx, msg)
+		return err
+	}
+
+	err := add("rsa1024", pkcs1Key(1024))
+	require.ErrorIs(t, err, types.ErrInvalidPubKey)
+	require.ErrorContains(t, err, "RSA key size 1024 bits is below minimum 2048 bits")
+	has, err := f.k.DkimPubKeys.Has(f.ctx, collections.Join("example.com", "rsa1024"))
+	require.NoError(t, err)
+	require.False(t, has, "rejected key must not be stored")
+
+	require.NoError(t, add("rsa2048", pkcs1Key(2048)))
+	has, err = f.k.DkimPubKeys.Has(f.ctx, collections.Join("example.com", "rsa2048"))
+	require.NoError(t, err)
+	require.True(t, has, "2048-bit key must be stored")
 }
 
 func TestRevokeDkimPubKey(t *testing.T) {

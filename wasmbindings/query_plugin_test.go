@@ -56,6 +56,10 @@ func SetUpAudience(suite *StargateTestSuite) {
 	suite.NoError(err)
 	pubKeyJSON, err := json.Marshal(pubKey)
 	suite.NoError(err)
+	// admin is an ordinary account, so let it create the audience claim.
+	jwkParams := suite.app.JwkKeeper.GetParams(suite.ctx)
+	jwkParams.AllowPublicClaims = true
+	suite.Require().NoError(suite.app.JwkKeeper.SetParams(suite.ctx, jwkParams))
 	msgServer := jwkMsgServer.NewMsgServerImpl(suite.app.JwkKeeper)
 	sum := sha256.Sum256([]byte("test-aud"))
 	_, err = msgServer.CreateAudienceClaim(suite.ctx, &jwktypes.MsgCreateAudienceClaim{
