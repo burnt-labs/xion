@@ -170,7 +170,7 @@ go test -v ./e2e_tests/mint/... -coverprofile=mint_e2e.out
 - **Memory**: 4-8GB available RAM
 - **CPU**: 2+ cores recommended
 - **Disk**: 5-10GB temporary storage
-- **Go**: 1.26.10+
+- **Go**: 1.26.12+
 
 ### Time Requirements
 - **Individual test**: 2-5 minutes

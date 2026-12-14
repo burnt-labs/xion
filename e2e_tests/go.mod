@@ -1,6 +1,6 @@
 module github.com/burnt-labs/xion/e2e_tests
 
-go 1.26.10
+go 1.26.12
 
 exclude github.com/CosmWasm/wasmvm/v2 v2.2.1
 
@@ -11,7 +11,7 @@ replace (
 	github.com/CosmWasm/wasmd => github.com/burnt-labs/wasmd v0.70.6-xion.1
 	github.com/burnt-labs/xion => ../
 
-	// Cosmos SDK v0.55.2 with the go directive at 1.26.10 (barretenberg-go does not link under go1.26.11 yet)
+	// Cosmos SDK v0.55.2 fork: rejects an unordered tx whose timeout equals the block time
 	github.com/cosmos/cosmos-sdk => github.com/burnt-labs/cosmos-sdk v0.55.2-xion.2
 
 	// interchaintest requires v11.0.0, which sorts after the SDK 0.55 migration pin.
@@ -108,7 +108,7 @@ require (
 	github.com/bgentry/speakeasy v0.2.0 // indirect
 	github.com/bits-and-blooms/bitset v1.24.5 // indirect
 	github.com/blang/semver/v4 v4.0.0 // indirect
-	github.com/burnt-labs/barretenberg-go v0.6.1 // indirect
+	github.com/burnt-labs/barretenberg-go v0.6.2 // indirect
 	github.com/bytedance/gopkg v0.1.4 // indirect
 	github.com/bytedance/sonic v1.15.1 // indirect
 	github.com/bytedance/sonic/loader v0.5.1 // indirect
