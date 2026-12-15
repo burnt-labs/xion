@@ -7,7 +7,7 @@ Xion is a Cosmos SDK-based blockchain optimized for consumer applications with a
 ## Project Architecture
 
 ### Core Technology Stack
-- **Language**: Go 1.26.10
+- **Language**: Go 1.26.12
 - **Framework**: Cosmos SDK v0.55 (no x/params, x/group, x/nft, x/circuit, x/crisis; module params are keeper-owned with `MsgUpdateParams`)
 - **Smart Contracts**: CosmWasm v3.0+ (wasmvm/v3)
 - **Consensus**: CometBFT v0.40
@@ -522,7 +522,7 @@ make test-jwk-all
 
 Before asking for help, verify:
 
-1. **Go version**: `go version` should show `1.26.10` or newer
+1. **Go version**: `go version` should show `1.26.12` or newer
 2. **Docker running**: `docker ps` succeeds
 3. **Dependencies updated**: `go mod download`
 4. **Clean build**: `make clean && make install`
