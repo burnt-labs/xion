@@ -54,3 +54,13 @@ func (qs queryServer) Params(goCtx context.Context, _ *types.QueryParamsRequest)
 
 	return &types.QueryParamsResponse{Params: params}, nil
 }
+
+func (qs queryServer) ClassicalPolicy(goCtx context.Context, _ *types.QueryClassicalPolicyRequest) (*types.QueryClassicalPolicyResponse, error) {
+	ctx := sdk.UnwrapSDKContext(goCtx)
+
+	return &types.QueryClassicalPolicyResponse{
+		Policy:      qs.k.GetClassicalPolicy(ctx),
+		GuardianSet: qs.k.GetGuardianSet(ctx),
+		Approvals:   qs.k.GetGuardianApprovals(ctx),
+	}, nil
+}
