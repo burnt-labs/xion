@@ -3,7 +3,6 @@ package keeper
 import (
 	"context"
 	"fmt"
-	"math"
 	"math/big"
 
 	"github.com/hashicorp/go-metrics"
@@ -231,27 +230,21 @@ func getPlatformCoins(coins sdk.Coins, percentage sdkmath.Int) sdk.Coins {
 		return platformCoins
 	}
 
+	// fee = ceil(amount * percentage / 10000). Rounding up means any non-zero
+	// output with a non-zero platform percentage pays at least 1 unit, so
+	// splitting a transfer into many small outputs does not lower the fee.
+	//
+	// The product is computed with math/big in one path for every amount:
+	// sdkmath.Int caps every value at 256 bits, so amount.Mul(percentage) would
+	// panic for amounts near that cap even though the fee itself (at most the
+	// amount, since percentage <= 10000) always fits.
+	divisor := big.NewInt(10000)
+	roundUp := big.NewInt(9999)
 	for _, coin := range coins {
-		maxSafeAmount := sdkmath.NewIntFromUint64(math.MaxUint64).Quo(percentage)
-		if coin.Amount.GT(maxSafeAmount) {
-			// Use big integer arithmetic to prevent overflow
-			bigAmount := coin.Amount.BigInt()
-			bigPercentage := percentage.BigInt()
-			bigDivisor := sdkmath.NewInt(10000).BigInt()
-
-			// Ceiling division: add (divisor - 1) before dividing to round up.
-			bigResult := new(big.Int).Mul(bigAmount, bigPercentage)
-			bigResult.Add(bigResult, new(big.Int).Sub(bigDivisor, big.NewInt(1)))
-			bigResult = bigResult.Quo(bigResult, bigDivisor)
-
-			platformCoins = platformCoins.Add(sdk.NewCoin(coin.Denom, sdkmath.NewIntFromBigInt(bigResult)))
-		} else {
-			// Ceiling division: ensures any non-zero output with a non-zero platform
-			// percentage always contributes at least 1 unit of fee, removing the
-			// incentive to split outputs into many small amounts to exploit rounding.
-			feeAmount := coin.Amount.Mul(percentage).Add(sdkmath.NewInt(9999)).Quo(sdkmath.NewInt(10000))
-			platformCoins = platformCoins.Add(sdk.NewCoin(coin.Denom, feeAmount))
-		}
+		fee := new(big.Int).Mul(coin.Amount.BigInt(), percentage.BigInt())
+		fee.Add(fee, roundUp)
+		fee.Quo(fee, divisor)
+		platformCoins = platformCoins.Add(sdk.NewCoin(coin.Denom, sdkmath.NewIntFromBigInt(fee)))
 	}
 	return platformCoins
 }

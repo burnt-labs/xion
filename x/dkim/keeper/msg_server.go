@@ -174,5 +174,9 @@ func (ms msgServer) UpdateParams(ctx context.Context, msg *types.MsgUpdateParams
 		return nil, errors.Wrap(types.ErrInvalidParams, err.Error())
 	}
 
-	return nil, ms.k.SetParams(ctx, msg.Params)
+	if err := ms.k.SetParams(ctx, msg.Params); err != nil {
+		return nil, err
+	}
+
+	return &types.MsgUpdateParamsResponse{}, nil
 }

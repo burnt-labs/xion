@@ -194,11 +194,13 @@ func TestUpdateParams(t *testing.T) {
 
 	for _, tc := range testCases {
 		t.Run(tc.name, func(_ *testing.T) {
-			_, err := f.msgServer.UpdateParams(f.ctx, tc.request)
+			res, err := f.msgServer.UpdateParams(f.ctx, tc.request)
 			if tc.err {
 				require.Error(err)
+				require.Nil(res)
 			} else {
 				require.NoError(err)
+				require.NotNil(res)
 
 				// Verify params were updated
 				params, err := f.k.Params.Get(f.ctx)
