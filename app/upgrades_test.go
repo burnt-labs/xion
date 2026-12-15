@@ -1,6 +1,7 @@
 package app
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -10,15 +11,21 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	cmtproto "github.com/cometbft/cometbft/proto/tendermint/types"
+
 	dbm "github.com/cosmos/cosmos-db"
 
 	"cosmossdk.io/log/v2"
-	upgradetypes "github.com/cosmos/cosmos-sdk/x/upgrade/types"
 
 	"github.com/cosmos/cosmos-sdk/client/flags"
 	"github.com/cosmos/cosmos-sdk/server"
+	storetypes "github.com/cosmos/cosmos-sdk/store/v2/types"
 	simtestutil "github.com/cosmos/cosmos-sdk/testutil/sims"
+	sdk "github.com/cosmos/cosmos-sdk/types"
 	banktypes "github.com/cosmos/cosmos-sdk/x/bank/types"
+	upgradetypes "github.com/cosmos/cosmos-sdk/x/upgrade/types"
+
+	jwktypes "github.com/burnt-labs/xion/x/jwk/types"
 )
 
 // panicMessage runs fn and returns the message of the panic it raised, failing
@@ -105,4 +112,88 @@ func (unavailableParams) Has(context.Context) (bool, error) {
 
 func TestIsModuleInitializedTreatsLookupFailureAsUninitialized(t *testing.T) {
 	require.False(t, new(WasmApp).isModuleInitialized(context.Background(), unavailableParams{}))
+}
+
+// setVoteExtensionsEnableHeight stores consensus params whose ABCI section is
+// abci (nil leaves it unset, as on mainnet before v37).
+func setVoteExtensionsEnableHeight(t *testing.T, gapp *WasmApp, ctx sdk.Context, abci *cmtproto.ABCIParams) {
+	t.Helper()
+	params, err := gapp.ConsensusParamsKeeper.ParamsStore.Get(ctx)
+	require.NoError(t, err)
+	params.Abci = abci
+	require.NoError(t, gapp.ConsensusParamsKeeper.ParamsStore.Set(ctx, params))
+}
+
+func voteExtensionsEnableHeight(t *testing.T, gapp *WasmApp, ctx sdk.Context) int64 {
+	t.Helper()
+	params, err := gapp.ConsensusParamsKeeper.ParamsStore.Get(ctx)
+	require.NoError(t, err)
+	require.NotNil(t, params.Abci, "consensus params carry no ABCI section")
+	return params.Abci.VoteExtensionsEnableHeight
+}
+
+// rawStorePrefix returns every key/value under pfx, in store order.
+func rawStorePrefix(store storetypes.KVStore, pfx []byte) [][2][]byte {
+	it := storetypes.KVStorePrefixIterator(store, pfx)
+	defer it.Close()
+	var out [][2][]byte
+	for ; it.Valid(); it.Next() {
+		out = append(out, [2][]byte{append([]byte{}, it.Key()...), append([]byte{}, it.Value()...)})
+	}
+	return out
+}
+
+func TestEnableVoteExtensions(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		abci *cmtproto.ABCIParams
+		want int64
+	}{
+		{name: "unset enables from the next block", abci: nil, want: 101},
+		{name: "zero enables from the next block", abci: &cmtproto.ABCIParams{VoteExtensionsEnableHeight: 0}, want: 101},
+		{name: "an existing height is kept", abci: &cmtproto.ABCIParams{VoteExtensionsEnableHeight: 50}, want: 50},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			gapp := Setup(t)
+			ctx := gapp.NewContext(false).WithBlockHeight(100)
+			setVoteExtensionsEnableHeight(t, gapp, ctx, tc.abci)
+
+			require.NoError(t, gapp.enableVoteExtensions(ctx))
+			require.Equal(t, tc.want, voteExtensionsEnableHeight(t, gapp, ctx))
+		})
+	}
+}
+
+// The v37 handler migrates x/jwk 5 -> 6 without rewriting any audience and
+// turns vote extensions on from the block after the upgrade.
+func TestNextUpgradeHandlerJWKAndVoteExtensions(t *testing.T) {
+	gapp := Setup(t)
+	ctx := gapp.NewContext(false).WithBlockHeight(100)
+	setVoteExtensionsEnableHeight(t, gapp, ctx, nil)
+
+	admin := sdk.AccAddress(bytes.Repeat([]byte{7}, 20)).String()
+	gapp.JwkKeeper.SetAudience(ctx, jwktypes.Audience{Aud: "upgrade-aud-a", Key: `{"kty":"RSA","n":"AQAB","e":"AQAB"}`, Admin: admin})
+	gapp.JwkKeeper.SetAudience(ctx, jwktypes.Audience{Aud: "upgrade-aud-b", Key: `{"kty":"OKP","crv":"Ed25519","x":"AA"}`, Admin: admin})
+	store := ctx.KVStore(gapp.GetKey(jwktypes.StoreKey))
+	// Params as a v36 chain stores them: no tracking fields yet.
+	store.Set(jwktypes.ParamsKey, gapp.AppCodec().MustMarshal(&jwktypes.Params{TimeOffset: 7, DeploymentGas: 9}))
+	before := rawStorePrefix(store, []byte(jwktypes.AudienceKeyPrefix))
+	require.Len(t, before, 2)
+
+	fromVM := gapp.ModuleManager.GetVersionMap()
+	fromVM[jwktypes.ModuleName] = 5
+
+	vm, err := gapp.NextUpgradeHandler(ctx, upgradetypes.Plan{Name: UpgradeName, Height: 100}, fromVM)
+	require.NoError(t, err)
+	require.Equal(t, uint64(6), vm[jwktypes.ModuleName])
+	require.Equal(t, before, rawStorePrefix(store, []byte(jwktypes.AudienceKeyPrefix)), "audiences must be byte-identical after the upgrade")
+	require.Equal(t, int64(101), voteExtensionsEnableHeight(t, gapp, ctx))
+
+	params := gapp.JwkKeeper.GetParams(ctx)
+	require.Equal(t, uint64(7), params.TimeOffset)
+	require.Equal(t, uint64(9), params.DeploymentGas)
+	require.Equal(t, jwktypes.DefaultParams().JwksKeyGracePeriodSeconds, params.JwksKeyGracePeriodSeconds)
+	require.Equal(t, jwktypes.DefaultParams().MaxKeysPerIssuer, params.MaxKeysPerIssuer)
+	require.Equal(t, jwktypes.DefaultParams().ObservationRecordInterval, params.ObservationRecordInterval)
+	require.Empty(t, gapp.JwkKeeper.GetAllTrustedIssuers(ctx), "the upgrade adds no trusted issuer")
 }

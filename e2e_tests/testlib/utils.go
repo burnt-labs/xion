@@ -1092,6 +1092,11 @@ func CosmosChainUpgradeTest(t *testing.T, xion *cosmos.CosmosChain, upgradeConta
 	require.NoError(t, err)
 	jwkBefore, err := ExecQuery(t, ctx, chain.GetNode(), "jwk", "params")
 	require.NoError(t, err)
+	audiencesBefore, err := ExecQuery(t, ctx, chain.GetNode(), "jwk", "list-audience")
+	require.NoError(t, err)
+	consensusBefore, err := ExecQuery(t, ctx, chain.GetNode(), "consensus", "params")
+	require.NoError(t, err)
+	t.Logf("consensus params before the upgrade: %v", consensusBefore)
 
 	// bring down nodes to prepare for upgrade
 	err = chain.StopAllNodes(ctx)
@@ -1120,10 +1125,73 @@ func CosmosChainUpgradeTest(t *testing.T, xion *cosmos.CosmosChain, upgradeConta
 	t.Logf("jwk params response: %v", jwkParams)
 	requireJWKParamsUpgraded(t, jwkBefore, jwkParams)
 
+	audiencesAfter, err := ExecQuery(t, ctx, chain.GetNode(), "jwk", "list-audience")
+	require.NoError(t, err)
+	requireAudiencesUnchanged(t, audiencesBefore, audiencesAfter)
+
+	consensusAfter, err := ExecQuery(t, ctx, chain.GetNode(), "consensus", "params")
+	require.NoError(t, err)
+	t.Logf("consensus params after the upgrade: %v", consensusAfter)
+	// The handler enables vote extensions from the block after the upgrade
+	// unless the chain already had an enable height; BlocksAfterUpgrade
+	// blocks have been produced with them on.
+	wantEnableHeight := VoteExtensionsEnableHeight(t, consensusBefore)
+	if wantEnableHeight == 0 {
+		wantEnableHeight = haltHeight + 1
+	}
+	require.Equal(t, wantEnableHeight, VoteExtensionsEnableHeight(t, consensusAfter),
+		"vote extensions enable height after the upgrade")
+
 	tokenFactoryParams, err := ExecQuery(t, ctx, chain.GetNode(),
 		"tokenfactory", "params")
 	require.NoError(t, err)
 	t.Logf("tokenfactory params response: %v", tokenFactoryParams)
+}
+
+// VoteExtensionsEnableHeight reads abci.vote_extensions_enable_height from a
+// `q consensus params` response; an absent ABCI section reads as 0.
+func VoteExtensionsEnableHeight(t *testing.T, res map[string]interface{}) int64 {
+	t.Helper()
+	params, ok := res["params"].(map[string]interface{})
+	require.True(t, ok, "consensus params response: %v", res)
+	abci, ok := params["abci"].(map[string]interface{})
+	if !ok {
+		return 0
+	}
+	raw, ok := abci["vote_extensions_enable_height"]
+	if !ok || raw == nil {
+		return 0
+	}
+	height, err := strconv.ParseInt(fmt.Sprint(raw), 10, 64)
+	require.NoError(t, err, "vote_extensions_enable_height %v", raw)
+	return height
+}
+
+// requireAudiencesUnchanged checks that every audience keeps its name, key and
+// admin across the upgrade, and that none is bound to a trusted issuer.
+func requireAudiencesUnchanged(t *testing.T, before, after map[string]interface{}) {
+	t.Helper()
+	list := func(res map[string]interface{}) []map[string]interface{} {
+		raw, _ := res["audience"].([]interface{})
+		out := make([]map[string]interface{}, 0, len(raw))
+		for _, item := range raw {
+			aud, ok := item.(map[string]interface{})
+			require.True(t, ok, "audience entry: %v", item)
+			out = append(out, aud)
+		}
+		return out
+	}
+	b, a := list(before), list(after)
+	t.Logf("audiences before the upgrade: %d, after: %d", len(b), len(a))
+	require.Len(t, a, len(b), "audience count must survive the upgrade")
+	for i := range b {
+		for _, field := range []string{"aud", "key", "admin"} {
+			require.Equal(t, b[i][field], a[i][field], "audience %v field %s must survive the upgrade", b[i]["aud"], field)
+		}
+		if issuer, ok := a[i]["issuer_id"]; ok {
+			require.Empty(t, issuer, "audience %v must not be bound to an issuer by the upgrade", a[i]["aud"])
+		}
+	}
 }
 
 // requireJWKParamsUpgraded checks that every x/jwk param present before the
