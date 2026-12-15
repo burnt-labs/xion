@@ -174,6 +174,10 @@ func (ms msgServer) UpdateParams(ctx context.Context, msg *types.MsgUpdateParams
 		return nil, errors.Wrap(types.ErrInvalidParams, err.Error())
 	}
 
+	if err := ms.k.ValidateVKeyAuthority(ctx, msg.Params.VkeyIdentifier); err != nil {
+		return nil, errors.Wrap(err, "invalid vkey_identifier")
+	}
+
 	if err := ms.k.SetParams(ctx, msg.Params); err != nil {
 		return nil, err
 	}

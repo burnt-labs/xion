@@ -1,6 +1,7 @@
 package keeper_test
 
 import (
+	"fmt"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -92,6 +93,18 @@ func SetupTest(t *testing.T) *TestFixture {
 	// Setup Keeper.
 
 	return f
+}
+
+// setVKey stores a copy of the default verification key under id, controlled
+// by authority.
+func (f *TestFixture) setVKey(t *testing.T, id uint64, authority string) {
+	t.Helper()
+	vk, err := f.zkeeper.GetVKeyByID(f.ctx, 1)
+	require.NoError(t, err)
+	vk.Name = fmt.Sprintf("vkey-%d", id)
+	vk.Authority = authority
+	require.NoError(t, f.zkeeper.VKeys.Set(f.ctx, id, vk))
+	require.NoError(t, f.zkeeper.VKeyNameIndex.Set(f.ctx, vk.Name, id))
 }
 
 func registerModuleInterfaces(encCfg moduletestutil.TestEncodingConfig) {
