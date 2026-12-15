@@ -13,8 +13,9 @@
 # inherited. Regenerate with `make vulncheck-report` after any dependency or
 # toolchain change, and delete what no longer appears.
 #
-# Baseline retaken on release/v32 under the go1.26.10 toolchain that go.mod
-# pins. Standard library findings move whenever that directive does, so this
+# Baseline retaken on release/v32; standard-library findings rechecked on
+# release/v35 under the go1.26.12 toolchain that go.mod pins. Standard
+# library findings move whenever that directive does, so this
 # file has to be regenerated alongside any toolchain bump.
 
 # --- No fix available ------------------------------------------------------
@@ -25,22 +26,3 @@ GO-2026-4513  # shamaton/msgpack v2.4.1 denial of service. Transitive, reached
               # only through decoding paths that do not take untrusted input.
 GO-2026-4740  # shamaton/msgpack v2.4.1 denial of service. As above.
 GO-2026-5932  # golang.org/x/crypto/openpgp is unmaintained by design.
-
-# --- Fix needs a toolchain bump that does not build yet -------------------
-# Debt, not a decision: delete when the fixed toolchain builds the tree.
-GO-2026-6859  # net/http MaxBytesReader header race (HTTP/1 server crash). Fixed in
-              # go1.26.11, but that cmd/go rejects libbarretenberg.a ("disallowed ELF
-              # embedded linker options section", a .deplibs section in the archive),
-              # so go.mod stays on go1.26.10. Tracked in ENG-2182: rebuild the
-              # barretenberg-go archives without it, then bump the toolchain.
-GO-2026-7037  # net/http, mime/multipart media type parsing allocations. Fixed in
-              # go1.26.12; blocked as above, tracked in ENG-2182.
-GO-2026-7039  # mime/multipart Content-Disposition field names pin memory. Fixed in
-              # go1.26.12; blocked as above, tracked in ENG-2182.
-GO-2026-7049  # net/http HTTPS proxy HTTP/2 connection pooled under the target
-              # authority. Fixed in go1.26.12; blocked as above, tracked in ENG-2182.
-GO-2026-7051  # net/http IDNA processing CPU. The golang.org/x/net/idna path is fixed
-              # by x/net v0.64.0; the standard library path needs go1.26.12,
-              # blocked as above, tracked in ENG-2182.
-GO-2026-7052  # net/http/httputil ReverseProxy trailer forwarding CPU. Fixed in
-              # go1.26.12; blocked as above, tracked in ENG-2182.
