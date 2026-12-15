@@ -290,13 +290,14 @@ func rotateToMlDsa(t *testing.T, chain *cosmos.CosmosChain, i int) rotation {
 }
 
 // requireSigning waits until a block's last commit carries the validator's
-// new-key signature, and checks the old key signs nothing.
+// new-key signature. Heights and blocks come from one node, which may trail
+// the others by a block.
 func requireSigning(t *testing.T, chain *cosmos.CosmosChain, r rotation) {
 	t.Helper()
 	ctx := t.Context()
 	node := chain.Validators[(r.index+1)%len(chain.Validators)]
 	require.Eventually(t, func() bool {
-		h, err := chain.Height(ctx)
+		h, err := node.Height(ctx)
 		if err != nil {
 			return false
 		}
@@ -320,7 +321,7 @@ func requireRotated(t *testing.T, chain *cosmos.CosmosChain, r rotation, wantMlD
 	ctx := t.Context()
 	node := chain.Validators[(r.index+1)%len(chain.Validators)]
 
-	height, err := chain.Height(ctx)
+	height, err := node.Height(ctx)
 	require.NoError(t, err)
 
 	// (a) The set lists the new key and not the old one.
@@ -374,7 +375,7 @@ func requireRotated(t *testing.T, chain *cosmos.CosmosChain, r rotation, wantMlD
 
 	// (d) The chain keeps going.
 	require.NoError(t, testutil.WaitForBlocks(ctx, 2, chain))
-	after, err := chain.Height(ctx)
+	after, err := node.Height(ctx)
 	require.NoError(t, err)
 	require.Greater(t, after, height)
 }
