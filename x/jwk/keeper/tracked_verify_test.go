@@ -194,9 +194,10 @@ func TestPruneRetiring(t *testing.T) {
 
 func TestBoundAudienceVerify(t *testing.T) {
 	env := newTrackedEnv(t, "A", "B", "C", "Z")
-	env.apply(t, trackedT.Add(-time.Hour), "A", "B")
+	env.apply(t, trackedT.Add(-2*time.Hour), "A")
 	env.createAudience(t, "A")
 	env.bind(t)
+	env.apply(t, trackedT.Add(-time.Hour), "A", "B")
 	env.apply(t, trackedT, "B", "C")
 
 	require.NoError(t, env.verifyAt(trackedT, env.token(t, "B", "B", nil)))
@@ -264,6 +265,7 @@ func TestUpdateAudienceBoundKeyRejected(t *testing.T) {
 func TestSetAudienceIssuer(t *testing.T) {
 	env := newTrackedEnv(t, "A", "B")
 	random := authtypes.NewModuleAddress("random").String()
+	grace := time.Duration(types.DefaultParams().JwksKeyGracePeriodSeconds) * time.Second
 	a := env.createAudience(t, "A")
 
 	_, err := env.srv.SetAudienceIssuer(env.ctx, &types.MsgSetAudienceIssuer{Authority: random, Aud: "aud", IssuerId: "test"})
@@ -277,12 +279,13 @@ func TestSetAudienceIssuer(t *testing.T) {
 	require.ErrorContains(t, err, "has no committed keys")
 
 	// The current audience key (A) is not in the tracked set {B}.
-	env.apply(t, trackedT, "B")
+	env.apply(t, trackedT.Add(-2*grace), "B")
 	_, err = env.srv.SetAudienceIssuer(env.ctx, &types.MsgSetAudienceIssuer{Authority: env.auth, Aud: "aud", IssuerId: "test"})
 	require.ErrorContains(t, err, "current audience key is not in the issuer's tracked set")
 
-	// A key in the bind request is refused.
-	env.apply(t, trackedT, "A", "B")
+	// A key in the bind request is refused. The set is now {A}; B's grace
+	// period ends at trackedT, so A is the only RS256 candidate.
+	env.apply(t, trackedT.Add(-grace), "A")
 	_, err = env.srv.SetAudienceIssuer(env.ctx, &types.MsgSetAudienceIssuer{Authority: env.auth, Aud: "aud", IssuerId: "test", Key: a.Key})
 	require.ErrorContains(t, err, "key must be empty when binding")
 
@@ -361,6 +364,87 @@ func TestSetAudienceIssuerKeySelection(t *testing.T) {
 	require.ErrorContains(t, bindErr(env, env.ctx), "the issuer has 2 RS256 keys")
 	require.NoError(t, bindErr(env, env.ctx.WithBlockTime(trackedT.Add(grace))))
 	require.NoError(t, env.verifyAt(trackedT.Add(grace), env.token(t, "A", "", nil)))
+}
+
+// TestSetAudienceIssuerKidlessTokens checks that a stored key that verifies
+// tokens without a kid today is not bound to an issuer with several keys of
+// its algorithm, even when the stored key has a kid: a legacy single JWK
+// ignores the token kid, and the only stored key with its algorithm is
+// selected without one.
+func TestSetAudienceIssuerKidlessTokens(t *testing.T) {
+	bindErr := func(env *trackedEnv) error {
+		_, err := env.srv.SetAudienceIssuer(env.ctx, &types.MsgSetAudienceIssuer{Authority: env.auth, Aud: "aud", IssuerId: "test"})
+		return err
+	}
+	env := newTrackedEnv(t, "A", "B", "C")
+	env.apply(t, trackedT, "A", "B")
+	kidless := env.token(t, "A", "", nil)
+
+	// Legacy key A with kid "A", published by the issuer as "A".
+	env.createAudience(t, "A")
+	require.NoError(t, env.verifyAt(trackedT, kidless))
+	require.ErrorContains(t, bindErr(env), "tokens without a kid would be ambiguous")
+	stored, _ := env.k.GetAudience(env.ctx, "aud")
+	require.Empty(t, stored.IssuerId)
+	require.NoError(t, env.verifyAt(trackedT, kidless))
+
+	// A key set whose only RS256 key is A, with kid "A".
+	env.setAudienceKey(t, `{"keys":[`+mustJSON(t, rsaPublicJWK(t, &env.keys["A"].PublicKey, "A"))+`]}`)
+	require.NoError(t, env.verifyAt(trackedT, kidless))
+	require.ErrorContains(t, bindErr(env), "tokens without a kid would be ambiguous")
+
+	// With one RS256 key in the issuer's set, both bind and kid-less tokens
+	// keep verifying.
+	env = newTrackedEnv(t, "A")
+	env.apply(t, trackedT, "A")
+	env.createAudience(t, "A")
+	require.NoError(t, bindErr(env))
+	require.NoError(t, env.verifyAt(trackedT, env.token(t, "A", "", nil)))
+}
+
+// TestSetAudienceIssuerKeyAliases checks binding when the issuer publishes
+// the stored key under more than one kid: any alias with the stored key's
+// algorithm and kid is enough.
+func TestSetAudienceIssuerKeyAliases(t *testing.T) {
+	env := newTrackedEnv(t, "A", "C")
+	aliasSet := func(alg2 string) *types.CanonicalJWKS {
+		a := rsaPublicJWK(t, &env.keys["A"].PublicKey, "A")
+		a2 := rsaPublicJWK(t, &env.keys["A"].PublicKey, "A2")
+		a2["alg"] = alg2
+		set, err := types.ParseTrackedJWKS([]byte(`{"keys":[`+mustJSON(t, a)+`,`+mustJSON(t, a2)+`]}`), types.MaxTrackedKeysHardCap)
+		require.NoError(t, err)
+		return set
+	}
+	bindErr := func() error {
+		_, err := env.srv.SetAudienceIssuer(env.ctx, &types.MsgSetAudienceIssuer{Authority: env.auth, Aud: "aud", IssuerId: "test"})
+		return err
+	}
+
+	// A is published as RS256/"A" and RS512/"A2"; the legacy RS256 key "A"
+	// binds and its tokens keep verifying.
+	require.NoError(t, env.k.ApplyTrackedSetUpdate(env.ctx, "test", aliasSet("RS512")))
+	env.createAudience(t, "A")
+	require.NoError(t, bindErr())
+	require.NoError(t, env.verifyAt(trackedT, env.token(t, "A", "A", nil)))
+	require.NoError(t, env.verifyAt(trackedT, env.token(t, "A", "", nil)))
+
+	// No alias has the stored algorithm.
+	rs384 := rsaPublicJWK(t, &env.keys["A"].PublicKey, "A")
+	rs384["alg"] = "RS384"
+	env.setAudienceKey(t, mustJSON(t, rs384))
+	require.ErrorContains(t, bindErr(), "the issuer publishes it as RS256, RS512")
+
+	// A is published as RS256 under "A" and "A2". A key set {A, C} selects
+	// A by kid, so it binds; a stored kid the issuer does not use is refused.
+	require.NoError(t, env.k.ApplyTrackedSetUpdate(env.ctx, "test", aliasSet("RS256")))
+	set := `{"keys":[` + mustJSON(t, rsaPublicJWK(t, &env.keys["A"].PublicKey, "A")) + `,` +
+		mustJSON(t, rsaPublicJWK(t, &env.keys["C"].PublicKey, "C")) + `]}`
+	env.setAudienceKey(t, set)
+	require.NoError(t, bindErr())
+	require.NoError(t, env.verifyAt(trackedT, env.token(t, "A", "A", nil)))
+
+	env.createAudience(t, "old")
+	require.ErrorContains(t, bindErr(), `the issuer publishes it as "A", "A2"`)
 }
 
 func TestBoundVerifyGas(t *testing.T) {

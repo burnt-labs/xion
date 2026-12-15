@@ -2,6 +2,8 @@ package keeper
 
 import (
 	"context"
+	"strconv"
+	"strings"
 	"time"
 
 	errorsmod "cosmossdk.io/errors"
@@ -138,21 +140,23 @@ func (k msgServer) SetAudienceIssuer(goCtx context.Context, msg *types.MsgSetAud
 //
 // A stored key and a tracked key are the same key when their RFC 7638
 // thumbprints match; kids are not compared for that, because the issuer may
-// publish its own kid for the key. At least one stored key must be in the
-// active set. A bound audience then selects its key by header alg and kid
-// (see audienceVerifier.selectKey), so each stored key that is in the set
-// must also be selected for the tokens it verifies today:
-//   - the tracked key must have the stored key's algorithm;
-//   - a stored key with a kid is selected by tokens carrying that kid, so
-//     the issuer must publish the key under the same kid;
-//   - a stored key without a kid is selected by tokens without one, so it
-//     must be the only bound candidate (active, or retiring within its grace
-//     period at now) with its algorithm.
+// publish its own kid for the key, and may publish one key under several
+// kids or algorithms. At least one stored key must be in the active set. A
+// bound audience then selects its key by header alg and kid (see
+// audienceVerifier.selectKey), so each stored key that is in the set must
+// also be selected for the tokens it verifies today:
+//   - the issuer must publish the key with the stored key's algorithm;
+//   - a stored key with a kid verifies tokens carrying that kid, so the
+//     issuer must publish the key with that algorithm under the same kid;
+//   - a stored key that verifies tokens without a kid must be the only bound
+//     candidate (active, or retiring within its grace period at now) with its
+//     algorithm. Such a key is a legacy single JWK, which verifies every token
+//     whatever its kid, or the only stored key with its algorithm.
 //
 // Stored keys that are not in the active set are not checked: their tokens
 // stop verifying at binding, as they would once the issuer dropped the key.
 func checkBindingCompatible(stored *types.AudienceKeys, tracked types.TrackedJWKS, now time.Time) error {
-	active := make(map[string]types.AudienceVerifyKey, len(tracked.Keys))
+	active := make(map[string][]types.AudienceVerifyKey, len(tracked.Keys))
 	algCount := make(map[string]int, len(tracked.Keys)+len(tracked.Retiring))
 	for _, tk := range tracked.Keys {
 		key, err := types.ParseTrackedKey(tk)
@@ -161,7 +165,7 @@ func checkBindingCompatible(stored *types.AudienceKeys, tracked types.TrackedJWK
 		}
 		algCount[key.Alg.String()]++
 		if tp, err := types.KeyThumbprint(key); err == nil {
-			active[tp] = key
+			active[tp] = append(active[tp], key)
 		}
 	}
 	for _, r := range tracked.Retiring {
@@ -172,6 +176,10 @@ func checkBindingCompatible(stored *types.AudienceKeys, tracked types.TrackedJWK
 			algCount[key.Alg.String()]++
 		}
 	}
+	storedAlgCount := make(map[string]int, len(stored.Keys))
+	for _, key := range stored.Keys {
+		storedAlgCount[key.Alg.String()]++
+	}
 
 	matched := 0
 	for _, key := range stored.Keys {
@@ -179,25 +187,62 @@ func checkBindingCompatible(stored *types.AudienceKeys, tracked types.TrackedJWK
 		if err != nil {
 			continue
 		}
-		tk, ok := active[tp]
+		aliases, ok := active[tp]
 		if !ok {
 			continue
 		}
 		matched++
-		switch {
-		case tk.Alg != key.Alg:
+		if err := checkStoredKeySelected(key, aliases); err != nil {
+			return err
+		}
+		alg := key.Alg.String()
+		if (stored.Legacy || storedAlgCount[alg] == 1) && algCount[alg] > 1 {
 			return errorsmod.Wrapf(sdkerrors.ErrInvalidRequest,
-				"current audience key has algorithm %s but the issuer publishes it as %s", key.Alg, tk.Alg)
-		case key.Kid != "" && tk.Kid != key.Kid:
-			return errorsmod.Wrapf(sdkerrors.ErrInvalidRequest,
-				"current audience key has kid %q but the issuer publishes it as %q; tokens carrying %q would stop verifying", key.Kid, tk.Kid, key.Kid)
-		case key.Kid == "" && algCount[key.Alg.String()] > 1:
-			return errorsmod.Wrapf(sdkerrors.ErrInvalidRequest,
-				"current audience key has no kid and the issuer has %d %s keys; tokens without a kid would be ambiguous", algCount[key.Alg.String()], key.Alg)
+				"current audience key accepts tokens without a kid and the issuer has %d %s keys; tokens without a kid would be ambiguous", algCount[alg], key.Alg)
 		}
 	}
 	if matched == 0 {
 		return errorsmod.Wrap(sdkerrors.ErrInvalidRequest, "current audience key is not in the issuer's tracked set")
 	}
 	return nil
+}
+
+// checkStoredKeySelected checks that the issuer publishes stored key key,
+// found in its active set as aliases (one entry per kid it is published
+// under), with the key's algorithm and, when the key has a kid, under that
+// kid.
+func checkStoredKeySelected(key types.AudienceVerifyKey, aliases []types.AudienceVerifyKey) error {
+	sameAlg := false
+	for _, alias := range aliases {
+		if alias.Alg != key.Alg {
+			continue
+		}
+		if key.Kid == "" || alias.Kid == key.Kid {
+			return nil
+		}
+		sameAlg = true
+	}
+	if !sameAlg {
+		return errorsmod.Wrapf(sdkerrors.ErrInvalidRequest,
+			"current audience key has algorithm %s but the issuer publishes it as %s", key.Alg, publishedAs(aliases, func(k types.AudienceVerifyKey) string { return k.Alg.String() }))
+	}
+	return errorsmod.Wrapf(sdkerrors.ErrInvalidRequest,
+		"current audience key has kid %q but the issuer publishes it as %s; tokens carrying %q would stop verifying",
+		key.Kid, publishedAs(aliases, func(k types.AudienceVerifyKey) string {
+			if k.Alg != key.Alg {
+				return ""
+			}
+			return strconv.Quote(k.Kid)
+		}), key.Kid)
+}
+
+// publishedAs joins the non-empty values of field over aliases.
+func publishedAs(aliases []types.AudienceVerifyKey, field func(types.AudienceVerifyKey) string) string {
+	out := make([]string, 0, len(aliases))
+	for _, alias := range aliases {
+		if v := field(alias); v != "" {
+			out = append(out, v)
+		}
+	}
+	return strings.Join(out, ", ")
 }
