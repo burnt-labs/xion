@@ -29,8 +29,16 @@ type audienceVerifier struct {
 	legacy jwk.Key
 	// keys is set for an AKP (ML-DSA-65) key or a JWK Set.
 	keys *types.AudienceKeys
-	// keySize is len(Audience.Key), used for gas accounting.
+	// keySize is len(Audience.Key), used for gas accounting. It is 0 for an
+	// issuer-bound audience, which is charged for the selected key instead.
 	keySize int
+	// bound is set for an audience bound to a trusted issuer. keys then holds
+	// the issuer's active keys and its retiring keys still within their grace
+	// period, and keySizes the canonical JSON size of each.
+	bound    bool
+	keySizes []int
+	// iss, when set, is the issuer every token of a bound audience must carry.
+	iss string
 }
 
 // loadAudienceVerifier looks up aud and parses its stored key.
@@ -38,6 +46,10 @@ func (k Keeper) loadAudienceVerifier(ctx sdk.Context, aud string) (*audienceVeri
 	audience, exists := k.GetAudience(ctx, aud)
 	if !exists {
 		return nil, status.Error(codes.NotFound, "not found")
+	}
+
+	if audience.IssuerId != "" {
+		return k.loadBoundVerifier(ctx, audience.IssuerId)
 	}
 
 	if types.IsLegacyAudienceKey(audience.Key) {
@@ -61,12 +73,56 @@ func (k Keeper) loadAudienceVerifier(ctx sdk.Context, aud string) (*audienceVeri
 	return &audienceVerifier{keys: keys, keySize: len(audience.Key)}, nil
 }
 
+// loadBoundVerifier builds the verifier of an audience bound to a trusted
+// issuer: the issuer's active keys plus its retiring keys whose grace period
+// has not ended at block time. A removed issuer or an empty set fails closed.
+func (k Keeper) loadBoundVerifier(ctx sdk.Context, issuerID string) (*audienceVerifier, error) {
+	issuer, found := k.GetTrustedIssuer(ctx, issuerID)
+	if !found {
+		return nil, status.Error(codes.FailedPrecondition, "audience issuer is not trusted")
+	}
+	tracked, found := k.GetTrackedJWKS(ctx, issuerID)
+	if !found || len(tracked.Keys) == 0 {
+		return nil, status.Error(codes.FailedPrecondition, "issuer has no committed keys")
+	}
+
+	candidates := make([]types.TrackedKey, 0, len(tracked.Keys)+len(tracked.Retiring))
+	candidates = append(candidates, tracked.Keys...)
+	now := ctx.BlockTime()
+	for _, r := range tracked.Retiring {
+		if r.Until.After(now) {
+			candidates = append(candidates, types.TrackedKey{Kid: r.Kid, Jwk: r.Jwk})
+		}
+	}
+
+	v := &audienceVerifier{
+		keys:     &types.AudienceKeys{Keys: make([]types.AudienceVerifyKey, 0, len(candidates))},
+		bound:    true,
+		keySizes: make([]int, 0, len(candidates)),
+		iss:      issuer.Iss,
+	}
+	for _, c := range candidates {
+		key, err := types.ParseTrackedKey(c)
+		if err != nil {
+			return nil, status.Error(codes.FailedPrecondition, fmt.Sprintf("tracked key validation failed: %s", err))
+		}
+		v.keys.Keys = append(v.keys.Keys, key)
+		v.keySizes = append(v.keySizes, len(c.Jwk))
+	}
+	return v, nil
+}
+
 // selectKey returns the algorithm and key that compact must verify under.
 //
 // A legacy key is used as is, whatever the token header says. For an AKP key
 // or a key set, the header's alg (and kid, when present) pick exactly one
 // stored key; the signature is then checked under that key's own algorithm.
-func (v *audienceVerifier) selectKey(compact string) (jwa.KeyAlgorithm, interface{}, error) {
+// The same rule applies to an issuer-bound audience's candidate keys: a
+// header kid must match exactly one candidate with the header alg, and
+// without a kid exactly one candidate may have that alg.
+//
+// For a bound audience it also charges the per-byte gas of the selected key.
+func (v *audienceVerifier) selectKey(ctx sdk.Context, compact, descriptor string) (jwa.KeyAlgorithm, interface{}, error) {
 	if v.legacy != nil {
 		return v.legacy.Algorithm(), v.legacy, nil
 	}
@@ -99,21 +155,24 @@ func (v *audienceVerifier) selectKey(compact string) (jwa.KeyAlgorithm, interfac
 		}
 	}
 
-	var match *types.AudienceVerifyKey
+	match := -1
 	for i := range v.keys.Keys {
 		candidate := &v.keys.Keys[i]
 		if candidate.Alg.String() != alg || (kid != "" && candidate.Kid != kid) {
 			continue
 		}
-		if match != nil {
+		if match >= 0 {
 			return nil, nil, status.Error(codes.InvalidArgument, "ambiguous audience key")
 		}
-		match = candidate
+		match = i
 	}
-	if match == nil {
+	if match < 0 {
 		return nil, nil, status.Error(codes.InvalidArgument, "no matching audience key")
 	}
-	return match.Alg, match.Key, nil
+	if v.bound {
+		ctx.GasMeter().ConsumeGas(types.JWTVerifyPerKeyByteGas*uint64(v.keySizes[match]), descriptor)
+	}
+	return v.keys.Keys[match].Alg, v.keys.Keys[match].Key, nil
 }
 
 // chargeVerifyGas charges the cost of one verification under v: a flat base
@@ -141,7 +200,8 @@ func (k Keeper) ParseAndVerifyJWT(ctx sdk.Context, aud, sub, compact string) (jw
 		return nil, err
 	}
 
-	chargeVerifyGas(ctx, verifier, len(compact), "jwk/ParseAndVerifyJWT: JWT verification cost")
+	const descriptor = "jwk/ParseAndVerifyJWT: JWT verification cost"
+	chargeVerifyGas(ctx, verifier, len(compact), descriptor)
 
 	// basic sanity check
 	if len(compact) == 0 {
@@ -180,6 +240,13 @@ func (k Keeper) ParseAndVerifyJWT(ctx sdk.Context, aud, sub, compact string) (jw
 		return nil, status.Error(codes.InvalidArgument, "JWS JSON serialization is not supported; use compact JWT format")
 	}
 
+	// Select the key outside the panic guard below, so that an out-of-gas
+	// panic from the bound-audience key charge reaches the caller unchanged.
+	alg, key, err := verifier.selectKey(ctx, compact, descriptor)
+	if err != nil {
+		return nil, err
+	}
+
 	// parse + validate with panic safety (defensive: lib should not panic, but guard anyway)
 	var token jwt.Token
 	func() {
@@ -189,25 +256,22 @@ func (k Keeper) ParseAndVerifyJWT(ctx sdk.Context, aud, sub, compact string) (jw
 			}
 		}()
 
-		alg, key, selErr := verifier.selectKey(compact)
-		if selErr != nil {
-			err = selErr
-			return
-		}
-
 		clock := jwt.ClockFunc(func() time.Time {
 			timeOffset := sdkmath.NewUint(k.GetTimeOffset(ctx)).BigInt().Int64()
 			return ctx.BlockTime().Add(time.Duration(timeOffset))
 		})
 
-		token, err = jwt.Parse(
-			[]byte(compact),
+		opts := []jwt.ParseOption{
 			jwt.WithKey(alg, key),
 			jwt.WithAudience(aud),
 			jwt.WithSubject(sub),
 			jwt.WithClock(clock),
 			jwt.WithValidate(true),
-		)
+		}
+		if verifier.iss != "" {
+			opts = append(opts, jwt.WithIssuer(verifier.iss))
+		}
+		token, err = jwt.Parse([]byte(compact), opts...)
 	}()
 
 	if err != nil {
@@ -224,7 +288,8 @@ func (k Keeper) VerifyJWSPayload(ctx sdk.Context, aud, compact string) ([]byte, 
 		return nil, err
 	}
 
-	chargeVerifyGas(ctx, verifier, len(compact), "jwk/VerifyJWS: JWS verification cost")
+	const descriptor = "jwk/VerifyJWS: JWS verification cost"
+	chargeVerifyGas(ctx, verifier, len(compact), descriptor)
 
 	// basic sanity check
 	if len(compact) == 0 {
@@ -256,6 +321,11 @@ func (k Keeper) VerifyJWSPayload(ctx sdk.Context, aud, compact string) ([]byte, 
 		return nil, status.Error(codes.InvalidArgument, "JWS JSON serialization is not supported; use compact JWS format")
 	}
 
+	alg, key, err := verifier.selectKey(ctx, compact, descriptor)
+	if err != nil {
+		return nil, err
+	}
+
 	// verify with panic safety (defensive: lib should not panic, but guard anyway)
 	var payload []byte
 	func() {
@@ -264,12 +334,6 @@ func (k Keeper) VerifyJWSPayload(ctx sdk.Context, aud, compact string) ([]byte, 
 				err = status.Error(codes.Internal, "panic during jws verify")
 			}
 		}()
-
-		alg, key, selErr := verifier.selectKey(compact)
-		if selErr != nil {
-			err = selErr
-			return
-		}
 
 		payload, err = jws.Verify([]byte(compact), jws.WithKey(alg, key), jws.WithCompact())
 	}()
