@@ -17,6 +17,7 @@ import (
 
 	"github.com/burnt-labs/xion/x/dkim/keeper"
 	"github.com/burnt-labs/xion/x/dkim/types"
+	zktypes "github.com/burnt-labs/xion/x/zk/types"
 )
 
 const validPubKey2048 = "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAv3bzh5rabT+IWegVAoGnS/kRO2kbgr+jls+Gm5S/bsYYCS/MFsWBuegRE8yHwfiyT5Q90KzwZGkeGL609yrgZKJDHv4TM2kmybi4Kr/CsnhjVojMM7iZVu2Ncx/i/PaCEJzo94dcd4nIS+GXrFnRxU/vIilLojJ01W+jwuxrrkNg8zx6a9wWRwdQUYGUIbGkYazPdYUd/8M8rviLwT9qsnJcM4b3Ie/gtcYzsL5LhuvhfbhRVNGXEMADasx++xxfbIpPr5AgpnZo+6rA1UCUfwZT83Q2pAybaOcpjGUEWpP8h30Gi5xiUBR8rLjweG3MtYlnqTHSyiHGUt9JSCXGPQIDAQAB"
@@ -132,6 +133,8 @@ func TestAddDkimPubKey(t *testing.T) {
 func TestUpdateParams(t *testing.T) {
 	f := SetupTest(t)
 	require := require.New(t)
+	f.setVKey(t, 2, f.govModAddr)
+	f.setVKey(t, 42, f.govModAddr)
 
 	testCases := []struct {
 		name    string
@@ -209,6 +212,48 @@ func TestUpdateParams(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestUpdateParamsVKeyAuthority(t *testing.T) {
+	f := SetupTest(t)
+
+	f.setVKey(t, 2, f.govModAddr)
+	f.setVKey(t, 3, "")
+	f.setVKey(t, 4, f.addrs[0].String())
+
+	update := func(id uint64) error {
+		p := types.DefaultParams()
+		p.VkeyIdentifier = id
+		_, err := f.msgServer.UpdateParams(f.ctx, &types.MsgUpdateParams{Authority: f.govModAddr, Params: p})
+		return err
+	}
+	current := func() uint64 {
+		p, err := f.k.GetParams(f.ctx)
+		require.NoError(t, err)
+		return p.VkeyIdentifier
+	}
+
+	t.Run("key controlled by the module authority is accepted", func(t *testing.T) {
+		require.NoError(t, update(2))
+		require.Equal(t, uint64(2), current())
+	})
+
+	t.Run("key with empty authority is accepted", func(t *testing.T) {
+		require.NoError(t, update(3))
+		require.Equal(t, uint64(3), current())
+	})
+
+	t.Run("key controlled by another account is rejected", func(t *testing.T) {
+		err := update(4)
+		require.ErrorIs(t, err, types.ErrVKeyAuthority)
+		require.Equal(t, uint64(3), current())
+	})
+
+	t.Run("missing key is rejected", func(t *testing.T) {
+		err := update(999)
+		require.ErrorIs(t, err, zktypes.ErrVKeyNotFound)
+		require.Equal(t, uint64(3), current())
+	})
 }
 
 func TestAddDkimPubKeyRSAMinimum(t *testing.T) {
