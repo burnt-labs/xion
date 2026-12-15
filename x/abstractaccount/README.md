@@ -105,7 +105,10 @@ signature policy` (code 30).
   policy that is at least as strict in both classes and stricter in one. The
   target applies once `threshold` guardians of the current set have unexpired
   approvals for the same target. A guardian must be a base account holding an
-  ML-DSA-65 public key. No guardian action can loosen the policy.
+  ML-DSA-65 public key, and that key must sign the transaction carrying the
+  approval: an approval executed for the guardian by an authz grantee, a
+  contract or interchain accounts is rejected (code 37). No guardian action
+  can loosen the policy.
 - The guardian set is empty after the upgrade, so until governance installs
   one only governance can change the policy. Loosening after a freeze takes
   governance or a chain upgrade.

@@ -75,6 +75,18 @@ func (ms msgServer) GuardianApprove(goCtx context.Context, req *types.MsgGuardia
 		return nil, err
 	}
 
+	// The guardian's ML-DSA-65 key only protects the approval if that key
+	// signed this transaction. When authz, a contract or interchain accounts
+	// dispatch the message, it runs as the guardian on someone else's
+	// signature, which may be classical.
+	guardian, err := sdk.AccAddressFromBech32(req.Guardian)
+	if err != nil {
+		return nil, sdkerrors.ErrInvalidAddress.Wrap(err.Error())
+	}
+	if !types.IsTxSigner(ctx, guardian) {
+		return nil, types.ErrGuardianNotTxSigner.Wrap(req.Guardian)
+	}
+
 	if !req.Target.StrictlyTightens(ms.k.GetClassicalPolicy(ctx)) {
 		return nil, types.ErrPolicyNotTighter
 	}

@@ -11,6 +11,24 @@ import (
 	"github.com/burnt-labs/xion/x/abstractaccount/types"
 )
 
+// recordTxSigners records the transaction's signers in ctx (types.WithTxSigners)
+// so that MsgGuardianApprove can require the guardian to sign the transaction
+// itself rather than act through authz, a contract or interchain accounts.
+// The signers are cached on the decoded tx, so this reads no state and charges
+// no gas. If they cannot be read nothing is recorded, signature verification
+// rejects the tx, and a guardian approval would fail closed anyway.
+func recordTxSigners(ctx sdk.Context, tx sdk.Tx) sdk.Context {
+	sigTx, ok := tx.(authsigning.SigVerifiableTx)
+	if !ok {
+		return ctx
+	}
+	signers, err := sigTx.GetSigners()
+	if err != nil {
+		return ctx
+	}
+	return types.WithTxSigners(ctx, signers)
+}
+
 // checkClassicalPolicy rejects a transaction when any of its signers signs
 // classically and the chain's classical policy for that signer's account class
 // is not ALLOWED.

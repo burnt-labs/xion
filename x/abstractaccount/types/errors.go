@@ -27,4 +27,5 @@ var (
 	ErrNotGuardian                = errors.Register(ModuleName, 34, "signer is not a guardian")
 	ErrGuardianKeyNotPostQuantum  = errors.Register(ModuleName, 35, "guardian account must hold an ML-DSA-65 public key")
 	ErrPolicyNotTighter           = errors.Register(ModuleName, 36, "guardians can only tighten the classical policy")
+	ErrGuardianNotTxSigner        = errors.Register(ModuleName, 37, "guardian approval must be signed by the guardian's own key in the transaction")
 )

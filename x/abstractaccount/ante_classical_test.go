@@ -222,6 +222,41 @@ func TestClassicalPolicyBaseFrozen(t *testing.T) {
 	})
 }
 
+// TestBeforeTxRecordsTxSigners checks that the decorator hands the tx's own
+// signers to the rest of the chain, under the default ALLOWED policy too, and
+// that an authz granter is not among them.
+func TestBeforeTxRecordsTxSigners(t *testing.T) {
+	app, ctx := classicalCtx(t)
+	require.True(t, app.AbstractAccountKeeper.GetClassicalPolicy(ctx).AllAllowed())
+
+	guardian := newMLDSASigner(t, app, ctx)
+	grantee := newSecpSigner(t, app, ctx)
+	approve := &types.MsgGuardianApprove{
+		Guardian: guardian.acc.GetAddress().String(),
+		Target:   types.ClassicalPolicy{SmartAccounts: modeFrozen, BaseAccounts: modeFrozen},
+	}
+
+	signersSeenByNext := func(tx sdk.Tx) sdk.Context {
+		t.Helper()
+		var seen sdk.Context
+		next := func(ctx sdk.Context, _ sdk.Tx, _ bool) (sdk.Context, error) {
+			seen = ctx
+			return ctx, nil
+		}
+		_, err := makeBeforeTxDecorator(app).AnteHandle(ctx, tx, false, next)
+		require.NoError(t, err)
+		return seen
+	}
+
+	direct := signersSeenByNext(buildClassicalTx(t, app, ctx, []sdk.Msg{approve}, []classicalSigner{guardian}, true))
+	require.True(t, types.IsTxSigner(direct, guardian.acc.GetAddress()))
+
+	exec := authz.NewMsgExec(grantee.acc.GetAddress(), []sdk.Msg{approve})
+	viaAuthz := signersSeenByNext(buildClassicalTx(t, app, ctx, []sdk.Msg{&exec}, []classicalSigner{grantee}, true))
+	require.True(t, types.IsTxSigner(viaAuthz, grantee.acc.GetAddress()))
+	require.False(t, types.IsTxSigner(viaAuthz, guardian.acc.GetAddress()))
+}
+
 func TestClassicalPolicyAuthzGrantee(t *testing.T) {
 	app, ctx := classicalCtx(t)
 	setPolicy(t, app, ctx, modeAllowed, modeFrozen)

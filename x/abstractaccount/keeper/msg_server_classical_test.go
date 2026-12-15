@@ -15,6 +15,7 @@ import (
 	storetypes "github.com/cosmos/cosmos-sdk/store/v2/types"
 	sdk "github.com/cosmos/cosmos-sdk/types"
 	sdkerrors "github.com/cosmos/cosmos-sdk/types/errors"
+	"github.com/cosmos/cosmos-sdk/x/authz"
 
 	xionapp "github.com/burnt-labs/xion/app"
 	"github.com/burnt-labs/xion/x/abstractaccount"
@@ -67,8 +68,55 @@ func guardianFixture(t *testing.T) (*xionapp.WasmApp, sdk.Context, types.MsgServ
 	return app, ctx, ms, guardians
 }
 
+// approve sends guardian's approval as if guardian signed the transaction
+// itself, as the ante handler records it.
 func approve(ctx sdk.Context, ms types.MsgServer, guardian string, target types.ClassicalPolicy) (*types.MsgGuardianApproveResponse, error) {
+	ctx = types.WithTxSigners(ctx, [][]byte{sdk.MustAccAddressFromBech32(guardian)})
 	return ms.GuardianApprove(ctx, &types.MsgGuardianApprove{Guardian: guardian, Target: target})
+}
+
+// TestGuardianApproveRequiresTheGuardianToSignTheTx covers approvals that run
+// as the guardian without the guardian's key signing the transaction: no
+// recorded signers (a contract, interchain accounts or governance dispatching
+// the message), someone else's signature, and an authz grantee executing the
+// guardian's grant.
+func TestGuardianApproveRequiresTheGuardianToSignTheTx(t *testing.T) {
+	app, ctx, ms, g := guardianFixture(t)
+	k := app.AbstractAccountKeeper
+	frozenBoth := classicalPolicy(cFrozen, cFrozen)
+	msg := func(guardian string) *types.MsgGuardianApprove {
+		return &types.MsgGuardianApprove{Guardian: guardian, Target: frozenBoth}
+	}
+
+	_, err := ms.GuardianApprove(ctx, msg(g[0]))
+	require.ErrorIs(t, err, types.ErrGuardianNotTxSigner, "no recorded signers")
+
+	grantee := sdk.MustAccAddressFromBech32(accountWithPubKey(t, app, ctx, secp256k1.GenPrivKey().PubKey()))
+	_, err = ms.GuardianApprove(types.WithTxSigners(ctx, [][]byte{grantee}), msg(g[0]))
+	require.ErrorIs(t, err, types.ErrGuardianNotTxSigner, "signed by someone else")
+
+	// A classical grantee holding a GenericAuthorization for MsgGuardianApprove
+	// from each guardian cannot reach the threshold through authz.
+	exp := ctx.BlockTime().Add(time.Hour)
+	execCtx := types.WithTxSigners(ctx, [][]byte{grantee})
+	for _, guardian := range g[:2] {
+		granter := sdk.MustAccAddressFromBech32(guardian)
+		require.NoError(t, app.AuthzKeeper.SaveGrant(ctx, grantee, granter,
+			authz.NewGenericAuthorization(sdk.MsgTypeURL(&types.MsgGuardianApprove{})), &exp))
+		_, err = app.AuthzKeeper.DispatchActions(execCtx, grantee, []sdk.Msg{msg(guardian)})
+		require.ErrorIs(t, err, types.ErrGuardianNotTxSigner, "authz exec for %s", guardian)
+	}
+
+	require.Empty(t, k.GetGuardianApprovals(ctx))
+	require.Equal(t, types.DefaultClassicalPolicy(), k.GetClassicalPolicy(ctx))
+
+	// The same approvals pass when each guardian co-signs the transaction.
+	res, err := approve(ctx, ms, g[0], frozenBoth)
+	require.NoError(t, err)
+	require.False(t, res.Applied)
+	res, err = approve(ctx, ms, g[1], frozenBoth)
+	require.NoError(t, err)
+	require.True(t, res.Applied)
 }
 
 func TestGuardianApproveThreshold(t *testing.T) {
