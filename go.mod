@@ -11,6 +11,12 @@ replace (
 	// Cosmos SDK v0.55.2 with the go directive at 1.26.10 (barretenberg-go does not link under go1.26.11 yet)
 	github.com/cosmos/cosmos-sdk => github.com/burnt-labs/cosmos-sdk v0.55.2-xion.2
 
+	// Keep the ibc-go source v34 runs. It stores a channel's next send sequence
+	// under the IBC v2 key, where live chains hold it; v11.2.0 (required by
+	// cosmos/tokenfactory) reads the v1 key and finds none. See
+	// app/ibc_send_sequence_test.go before changing this.
+	github.com/cosmos/ibc-go/v11 => github.com/cosmos/ibc-go/v11 v11.0.0-20261019144822-2757a8778d05
+
 	// dgrijalva/jwt-go is deprecated and doesn't receive security updates.
 	// See: https://github.com/cosmos/cosmos-sdk/issues/13134
 	github.com/dgrijalva/jwt-go => github.com/golang-jwt/jwt/v4 v4.4.2
