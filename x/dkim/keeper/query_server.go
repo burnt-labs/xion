@@ -15,6 +15,7 @@ import (
 	sdk "github.com/cosmos/cosmos-sdk/types"
 	"github.com/cosmos/cosmos-sdk/types/query"
 
+	"github.com/burnt-labs/xion/internal/gaspanic"
 	"github.com/burnt-labs/xion/x/dkim/types"
 )
 
@@ -315,6 +316,7 @@ func (k Querier) Authenticate(c context.Context, req *types.QueryAuthenticateReq
 	func() {
 		defer func() {
 			if r := recover(); r != nil {
+				gaspanic.Rethrow(r)
 				sdkCtx.Logger().Error("panic during dkim proof verification", "panic", r)
 				err = status.Error(codes.Internal, "internal error during dkim proof verification")
 			}

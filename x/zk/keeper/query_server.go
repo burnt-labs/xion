@@ -19,6 +19,7 @@ import (
 
 	"github.com/cosmos/cosmos-sdk/types/query"
 
+	"github.com/burnt-labs/xion/internal/gaspanic"
 	"github.com/burnt-labs/xion/x/zk/types"
 )
 
@@ -285,6 +286,7 @@ func (q Querier) ProofVerifyUltraHonk(c context.Context, req *types.QueryVerifyU
 	func() {
 		defer func() {
 			if r := recover(); r != nil {
+				gaspanic.Rethrow(r)
 				q.logger.Error("panic during ultrahonk verification", "panic", r)
 				callErr = status.Error(codes.Internal, "internal error during proof verification")
 			}
