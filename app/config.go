@@ -6,19 +6,21 @@ import (
 	serverconfig "github.com/cosmos/cosmos-sdk/server/config"
 
 	"github.com/burnt-labs/xion/indexer"
+	jwkfetcher "github.com/burnt-labs/xion/x/jwk/fetcher"
 )
 
 // CustomConfig defines a custom app.toml configuration file
-// that contains default wasm configuration and
-// indexer configuration
+// that contains default wasm configuration, indexer configuration
+// and the x/jwk JWKS fetcher configuration
 type CustomConfig struct {
 	serverconfig.Config
-	Wasm    wasmtypes.NodeConfig `mapstructure:"wasm" json:"wasm"`
-	Indexer indexer.Config       `mapstructure:"config" json:"config"`
+	Wasm       wasmtypes.NodeConfig `mapstructure:"wasm" json:"wasm"`
+	Indexer    indexer.Config       `mapstructure:"config" json:"config"`
+	JWKFetcher jwkfetcher.Config    `mapstructure:"jwk-fetcher" json:"jwk-fetcher"`
 }
 
 func CustomconfigTemplate(config wasmtypes.NodeConfig) string {
-	return serverconfig.DefaultConfigTemplate + wasmtypes.ConfigTemplate(config) + indexer.DefaultConfigTemplate()
+	return serverconfig.DefaultConfigTemplate + wasmtypes.ConfigTemplate(config) + indexer.DefaultConfigTemplate() + jwkfetcher.DefaultConfigTemplate()
 }
 
 func DefaultConfig() (string, any) {
@@ -36,9 +38,10 @@ func DefaultConfig() (string, any) {
 	// Default Indexer Params
 	indexerConfig := indexer.DefaultConfig()
 	customConfig := CustomConfig{
-		Config:  *serverConfig,
-		Wasm:    wasmConfig,
-		Indexer: indexerConfig,
+		Config:     *serverConfig,
+		Wasm:       wasmConfig,
+		Indexer:    indexerConfig,
+		JWKFetcher: jwkfetcher.DefaultConfig(),
 	}
 
 	return CustomconfigTemplate(wasmConfig), customConfig
