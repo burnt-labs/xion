@@ -209,9 +209,13 @@ func TestInitGenesisExtended(t *testing.T) {
 		err := f.k.InitGenesis(f.ctx, genesis)
 		require.NoError(t, err)
 
-		has, err := f.k.RevokedKeys.Has(f.ctx, testPubKey)
+		// The DER entry is stored as the hash the message path looks up.
+		has, err := f.k.RevokedKeys.Has(f.ctx, canonicalRevokedEntry(t, testPubKey))
 		require.NoError(t, err)
 		require.True(t, has)
+		has, err = f.k.RevokedKeys.Has(f.ctx, testPubKey)
+		require.NoError(t, err)
+		require.False(t, has)
 	})
 
 	t.Run("init with nil genesis state panics", func(t *testing.T) {
@@ -333,7 +337,7 @@ func TestExportGenesisExtended(t *testing.T) {
 		record := findDkimRecord(exported.DkimPubkeys, "export-test.com", "selector")
 		require.NotNil(t, record)
 		require.Equal(t, testPubKey, record.PubKey)
-		require.Contains(t, exported.RevokedPubkeys, testPubKey)
+		require.Equal(t, []string{canonicalRevokedEntry(t, testPubKey)}, exported.RevokedPubkeys)
 	})
 
 	t.Run("export genesis with multiple records", func(t *testing.T) {

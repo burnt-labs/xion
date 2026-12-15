@@ -118,9 +118,14 @@ func (am AppModule) InitGenesis(ctx sdk.Context, marshaler codec.JSONCodec, mess
 
 	// Restore the revocation registry before any active record is written,
 	// so an export -> import keeps every key that was revoked on the old chain
-	// out of governance's reach on the new one.
+	// out of governance's reach on the new one. Entries are stored in the
+	// canonical form the message path looks up (see CanonicalRevokedPubKey).
 	for _, revoked := range genesisState.RevokedPubkeys {
-		if err := am.keeper.RevokedKeys.Set(ctx, revoked, true); err != nil {
+		canonical, err := types.CanonicalRevokedPubKey(revoked, genesisState.Params.MaxPubkeySizeBytes)
+		if err != nil {
+			panic(err)
+		}
+		if err := am.keeper.RevokedKeys.Set(ctx, canonical, true); err != nil {
 			panic(err)
 		}
 	}

@@ -99,7 +99,11 @@ func (k *Keeper) InitGenesis(ctx context.Context, data *types.GenesisState) erro
 		return err
 	}
 	for _, revoked := range data.RevokedPubkeys {
-		if err := k.RevokedKeys.Set(ctx, revoked, true); err != nil {
+		canonical, err := types.CanonicalRevokedPubKey(revoked, params.MaxPubkeySizeBytes)
+		if err != nil {
+			return err
+		}
+		if err := k.RevokedKeys.Set(ctx, canonical, true); err != nil {
 			return err
 		}
 	}

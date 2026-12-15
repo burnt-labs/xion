@@ -96,26 +96,43 @@ func (gs GenesisState) Validate() error {
 		return err
 	}
 	for _, revoked := range gs.RevokedPubkeys {
-		pubKeyBytes, err := DecodePubKeyWithLimit(revoked, params.MaxPubkeySizeBytes)
-		if err != nil {
+		if _, err := CanonicalRevokedPubKey(revoked, params.MaxPubkeySizeBytes); err != nil {
 			return err
-		}
-		// RevokedPubkeys entries may be either:
-		//   - a 32-byte SHA-256 hash (produced by CanonicalizeRSAPublicKey), or
-		//   - a full DER-encoded RSA public key (legacy direct-storage entries).
-		// Attempting to ParseRSAPublicKey on a 32-byte hash always fails because
-		// 32 bytes is not valid ASN.1, causing ValidateGenesis to reject any chain
-		// export that contains revoked keys (SEC-653). Accept 32-byte entries as
-		// valid SHA-256 hashes and only attempt RSA parsing for longer byte slices.
-		if len(pubKeyBytes) == 32 {
-			// Valid SHA-256 hash from CanonicalizeRSAPublicKey; no further parsing needed.
-			continue
-		}
-		if _, err := ParseRSAPublicKey(pubKeyBytes); err != nil {
-			return fmt.Errorf("invalid revoked pubkey: not a 32-byte sha256 hash and not a valid RSA public key: %w", err)
 		}
 	}
 	return nil
+}
+
+// CanonicalRevokedPubKey returns the form in which a RevokedPubkeys genesis
+// entry is stored in the revocation registry.
+//
+// An entry is either:
+//   - a base64 32-byte SHA-256 hash, as produced by CanonicalizeRSAPublicKey
+//     and written by RevokeDkimPubKey and ExportGenesis. It is returned
+//     unchanged.
+//   - a base64 DER-encoded RSA public key (PKIX or PKCS#1), the legacy form.
+//     It is returned as CanonicalizeRSAPublicKey of that key, because the
+//     message path looks revocations up by that hash only. Stored as given,
+//     such an entry would never match and the key could be registered again.
+//
+// Anything else is an error.
+func CanonicalRevokedPubKey(entry string, maxPubKeySizeBytes uint64) (string, error) {
+	if maxPubKeySizeBytes == 0 {
+		maxPubKeySizeBytes = DefaultMaxPubKeySizeBytes
+	}
+	pubKeyBytes, err := DecodePubKeyWithLimit(entry, maxPubKeySizeBytes)
+	if err != nil {
+		return "", err
+	}
+	// 32 bytes is not valid ASN.1, so a 32-byte entry can only be a hash.
+	if len(pubKeyBytes) == 32 {
+		return entry, nil
+	}
+	rsaPubKey, err := ParseRSAPublicKey(pubKeyBytes)
+	if err != nil {
+		return "", fmt.Errorf("invalid revoked pubkey: not a 32-byte sha256 hash and not a valid RSA public key: %w", err)
+	}
+	return CanonicalizeRSAPublicKey(rsaPubKey)
 }
 
 //nolint:staticcheck // ST1016

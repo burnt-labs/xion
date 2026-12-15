@@ -2,6 +2,10 @@ package types_test
 
 import (
 	"context"
+	"crypto/rand"
+	"crypto/rsa"
+	"crypto/x509"
+	"encoding/base64"
 	"testing"
 
 	"github.com/google/uuid"
@@ -238,6 +242,51 @@ func TestGenesisStateValidateRevokedPubkeys(t *testing.T) {
 		}
 		err := gs.Validate()
 		require.NoError(t, err, "32-byte sha256 hash entries in RevokedPubkeys must be accepted by Validate")
+	})
+}
+
+func TestCanonicalRevokedPubKey(t *testing.T) {
+	key, err := rsa.GenerateKey(rand.Reader, 2048)
+	require.NoError(t, err)
+	want, err := types.CanonicalizeRSAPublicKey(&key.PublicKey)
+	require.NoError(t, err)
+	pkix, err := x509.MarshalPKIXPublicKey(&key.PublicKey)
+	require.NoError(t, err)
+	pkcs1 := x509.MarshalPKCS1PublicKey(&key.PublicKey)
+
+	t.Run("a sha256 entry is returned unchanged", func(t *testing.T) {
+		got, err := types.CanonicalRevokedPubKey(want, types.DefaultMaxPubKeySizeBytes)
+		require.NoError(t, err)
+		require.Equal(t, want, got)
+	})
+
+	t.Run("a legacy DER entry becomes the hash the message path looks up", func(t *testing.T) {
+		for name, der := range map[string][]byte{"pkix": pkix, "pkcs1": pkcs1} {
+			got, err := types.CanonicalRevokedPubKey(base64.StdEncoding.EncodeToString(der), types.DefaultMaxPubKeySizeBytes)
+			require.NoError(t, err, name)
+			require.Equal(t, want, got, name)
+		}
+	})
+
+	t.Run("a zero size limit uses the default", func(t *testing.T) {
+		got, err := types.CanonicalRevokedPubKey(base64.StdEncoding.EncodeToString(pkix), 0)
+		require.NoError(t, err)
+		require.Equal(t, want, got)
+	})
+
+	t.Run("rejects entries that are neither", func(t *testing.T) {
+		for name, entry := range map[string]string{
+			"bad base64":     "not-valid-base64!!!",
+			"not a key":      base64.StdEncoding.EncodeToString([]byte("test")),
+			"over the limit": base64.StdEncoding.EncodeToString(pkix),
+		} {
+			limit := types.DefaultMaxPubKeySizeBytes
+			if name == "over the limit" {
+				limit = 10
+			}
+			_, err := types.CanonicalRevokedPubKey(entry, limit)
+			require.Error(t, err, name)
+		}
 	})
 }
 
