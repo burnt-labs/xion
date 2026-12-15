@@ -126,8 +126,8 @@ func baseGas(alg Algorithm) (uint64, bool) {
 // Gas returns the charge for verifying inputs of the given lengths with alg:
 // the algorithm's base plus PerByteGas for every input byte. It returns
 // ErrUnsupportedAlgorithm for an unknown algorithm, then ErrInputTooLarge if
-// any length exceeds its limit. Lengths are bounded by the limits, so the sum
-// cannot overflow.
+// any length exceeds its limit, and an error for a negative length. Lengths
+// are bounded by the limits, so the sum cannot overflow.
 func Gas(alg Algorithm, publicKeyLen, signatureLen, messageLen, contextLen int) (uint64, error) {
 	base, ok := baseGas(alg)
 	if !ok {
@@ -137,7 +137,7 @@ func Gas(alg Algorithm, publicKeyLen, signatureLen, messageLen, contextLen int) 
 		return 0, err
 	}
 	if publicKeyLen < 0 || signatureLen < 0 || messageLen < 0 || contextLen < 0 {
-		return 0, fmt.Errorf("%w: negative length", ErrInputTooLarge)
+		return 0, errors.New("pqverify: negative input length")
 	}
 	n := uint64(publicKeyLen) + uint64(signatureLen) + uint64(messageLen) + uint64(contextLen)
 	return base + PerByteGas*n, nil

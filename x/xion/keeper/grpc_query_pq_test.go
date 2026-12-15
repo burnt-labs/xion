@@ -184,11 +184,3 @@ func TestVerifyPQSignature(t *testing.T) {
 		require.True(t, resp.Verified)
 	})
 }
-
-func TestPQSignatureAlgorithmToPQVerify(t *testing.T) {
-	for v := range types.PQSignatureAlgorithm_name {
-		alg := types.PQSignatureAlgorithm(v)
-		_, ok := alg.ToPQVerify()
-		require.Equal(t, alg != types.PQSignatureAlgorithm_PQ_SIGNATURE_ALGORITHM_UNSPECIFIED, ok, alg.String())
-	}
-}

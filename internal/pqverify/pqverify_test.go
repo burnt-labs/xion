@@ -275,6 +275,8 @@ func TestGas(t *testing.T) {
 	require.ErrorIs(t, err, pqverify.ErrInputTooLarge)
 	_, err = pqverify.Gas(pqverify.SLHDSASHA2128s, 32, 7856, 0, 256)
 	require.ErrorIs(t, err, pqverify.ErrInputTooLarge)
+	_, err = pqverify.Gas(pqverify.MLDSA65, -1, 0, 0, 0)
+	require.Error(t, err, "a negative length is rejected, not wrapped into a huge uint64")
 }
 
 func FuzzVerify(f *testing.F) {
