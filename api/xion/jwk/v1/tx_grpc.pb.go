@@ -25,6 +25,10 @@ const (
 	Msg_UpdateAudience_FullMethodName      = "/xion.jwk.v1.Msg/UpdateAudience"
 	Msg_DeleteAudience_FullMethodName      = "/xion.jwk.v1.Msg/DeleteAudience"
 	Msg_UpdateParams_FullMethodName        = "/xion.jwk.v1.Msg/UpdateParams"
+	Msg_SetTrustedIssuer_FullMethodName    = "/xion.jwk.v1.Msg/SetTrustedIssuer"
+	Msg_RemoveTrustedIssuer_FullMethodName = "/xion.jwk.v1.Msg/RemoveTrustedIssuer"
+	Msg_SetIssuerPinned_FullMethodName     = "/xion.jwk.v1.Msg/SetIssuerPinned"
+	Msg_SetAudienceIssuer_FullMethodName   = "/xion.jwk.v1.Msg/SetAudienceIssuer"
 )
 
 // MsgClient is the client API for Msg service.
@@ -46,6 +50,18 @@ type MsgClient interface {
 	// UpdateParams updates the module parameters. Only the governance account
 	// may call it.
 	UpdateParams(ctx context.Context, in *MsgUpdateParams, opts ...grpc.CallOption) (*MsgUpdateParamsResponse, error)
+	// SetTrustedIssuer adds or updates a trusted issuer. Only the governance
+	// account may call it.
+	SetTrustedIssuer(ctx context.Context, in *MsgSetTrustedIssuer, opts ...grpc.CallOption) (*MsgSetTrustedIssuerResponse, error)
+	// RemoveTrustedIssuer removes a trusted issuer, its tracked key set and its
+	// observations. Only the governance account may call it.
+	RemoveTrustedIssuer(ctx context.Context, in *MsgRemoveTrustedIssuer, opts ...grpc.CallOption) (*MsgRemoveTrustedIssuerResponse, error)
+	// SetIssuerPinned freezes or unfreezes a trusted issuer's committed key set.
+	// Only the governance account may call it.
+	SetIssuerPinned(ctx context.Context, in *MsgSetIssuerPinned, opts ...grpc.CallOption) (*MsgSetIssuerPinnedResponse, error)
+	// SetAudienceIssuer binds an audience to a trusted issuer or unbinds it.
+	// Only the governance account may call it.
+	SetAudienceIssuer(ctx context.Context, in *MsgSetAudienceIssuer, opts ...grpc.CallOption) (*MsgSetAudienceIssuerResponse, error)
 }
 
 type msgClient struct {
@@ -116,6 +132,46 @@ func (c *msgClient) UpdateParams(ctx context.Context, in *MsgUpdateParams, opts 
 	return out, nil
 }
 
+func (c *msgClient) SetTrustedIssuer(ctx context.Context, in *MsgSetTrustedIssuer, opts ...grpc.CallOption) (*MsgSetTrustedIssuerResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(MsgSetTrustedIssuerResponse)
+	err := c.cc.Invoke(ctx, Msg_SetTrustedIssuer_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *msgClient) RemoveTrustedIssuer(ctx context.Context, in *MsgRemoveTrustedIssuer, opts ...grpc.CallOption) (*MsgRemoveTrustedIssuerResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(MsgRemoveTrustedIssuerResponse)
+	err := c.cc.Invoke(ctx, Msg_RemoveTrustedIssuer_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *msgClient) SetIssuerPinned(ctx context.Context, in *MsgSetIssuerPinned, opts ...grpc.CallOption) (*MsgSetIssuerPinnedResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(MsgSetIssuerPinnedResponse)
+	err := c.cc.Invoke(ctx, Msg_SetIssuerPinned_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *msgClient) SetAudienceIssuer(ctx context.Context, in *MsgSetAudienceIssuer, opts ...grpc.CallOption) (*MsgSetAudienceIssuerResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(MsgSetAudienceIssuerResponse)
+	err := c.cc.Invoke(ctx, Msg_SetAudienceIssuer_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // MsgServer is the server API for Msg service.
 // All implementations must embed UnimplementedMsgServer
 // for forward compatibility.
@@ -135,6 +191,18 @@ type MsgServer interface {
 	// UpdateParams updates the module parameters. Only the governance account
 	// may call it.
 	UpdateParams(context.Context, *MsgUpdateParams) (*MsgUpdateParamsResponse, error)
+	// SetTrustedIssuer adds or updates a trusted issuer. Only the governance
+	// account may call it.
+	SetTrustedIssuer(context.Context, *MsgSetTrustedIssuer) (*MsgSetTrustedIssuerResponse, error)
+	// RemoveTrustedIssuer removes a trusted issuer, its tracked key set and its
+	// observations. Only the governance account may call it.
+	RemoveTrustedIssuer(context.Context, *MsgRemoveTrustedIssuer) (*MsgRemoveTrustedIssuerResponse, error)
+	// SetIssuerPinned freezes or unfreezes a trusted issuer's committed key set.
+	// Only the governance account may call it.
+	SetIssuerPinned(context.Context, *MsgSetIssuerPinned) (*MsgSetIssuerPinnedResponse, error)
+	// SetAudienceIssuer binds an audience to a trusted issuer or unbinds it.
+	// Only the governance account may call it.
+	SetAudienceIssuer(context.Context, *MsgSetAudienceIssuer) (*MsgSetAudienceIssuerResponse, error)
 	mustEmbedUnimplementedMsgServer()
 }
 
@@ -162,6 +230,18 @@ func (UnimplementedMsgServer) DeleteAudience(context.Context, *MsgDeleteAudience
 }
 func (UnimplementedMsgServer) UpdateParams(context.Context, *MsgUpdateParams) (*MsgUpdateParamsResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method UpdateParams not implemented")
+}
+func (UnimplementedMsgServer) SetTrustedIssuer(context.Context, *MsgSetTrustedIssuer) (*MsgSetTrustedIssuerResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method SetTrustedIssuer not implemented")
+}
+func (UnimplementedMsgServer) RemoveTrustedIssuer(context.Context, *MsgRemoveTrustedIssuer) (*MsgRemoveTrustedIssuerResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method RemoveTrustedIssuer not implemented")
+}
+func (UnimplementedMsgServer) SetIssuerPinned(context.Context, *MsgSetIssuerPinned) (*MsgSetIssuerPinnedResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method SetIssuerPinned not implemented")
+}
+func (UnimplementedMsgServer) SetAudienceIssuer(context.Context, *MsgSetAudienceIssuer) (*MsgSetAudienceIssuerResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method SetAudienceIssuer not implemented")
 }
 func (UnimplementedMsgServer) mustEmbedUnimplementedMsgServer() {}
 func (UnimplementedMsgServer) testEmbeddedByValue()             {}
@@ -292,6 +372,78 @@ func _Msg_UpdateParams_Handler(srv interface{}, ctx context.Context, dec func(in
 	return interceptor(ctx, in, info, handler)
 }
 
+func _Msg_SetTrustedIssuer_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(MsgSetTrustedIssuer)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(MsgServer).SetTrustedIssuer(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Msg_SetTrustedIssuer_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(MsgServer).SetTrustedIssuer(ctx, req.(*MsgSetTrustedIssuer))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Msg_RemoveTrustedIssuer_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(MsgRemoveTrustedIssuer)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(MsgServer).RemoveTrustedIssuer(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Msg_RemoveTrustedIssuer_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(MsgServer).RemoveTrustedIssuer(ctx, req.(*MsgRemoveTrustedIssuer))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Msg_SetIssuerPinned_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(MsgSetIssuerPinned)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(MsgServer).SetIssuerPinned(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Msg_SetIssuerPinned_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(MsgServer).SetIssuerPinned(ctx, req.(*MsgSetIssuerPinned))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Msg_SetAudienceIssuer_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(MsgSetAudienceIssuer)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(MsgServer).SetAudienceIssuer(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Msg_SetAudienceIssuer_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(MsgServer).SetAudienceIssuer(ctx, req.(*MsgSetAudienceIssuer))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // Msg_ServiceDesc is the grpc.ServiceDesc for Msg service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -322,6 +474,22 @@ var Msg_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "UpdateParams",
 			Handler:    _Msg_UpdateParams_Handler,
+		},
+		{
+			MethodName: "SetTrustedIssuer",
+			Handler:    _Msg_SetTrustedIssuer_Handler,
+		},
+		{
+			MethodName: "RemoveTrustedIssuer",
+			Handler:    _Msg_RemoveTrustedIssuer_Handler,
+		},
+		{
+			MethodName: "SetIssuerPinned",
+			Handler:    _Msg_SetIssuerPinned_Handler,
+		},
+		{
+			MethodName: "SetAudienceIssuer",
+			Handler:    _Msg_SetAudienceIssuer_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

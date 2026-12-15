@@ -22,6 +22,8 @@ func DefaultGenesis() *GenesisState {
 		AudienceList:        []Audience{},
 		AudienceClaimList:   []AudienceClaimEntry{},
 		RetiredAudienceList: []AudienceClaimEntry{},
+		TrustedIssuers:      []TrustedIssuer{},
+		TrackedJwks:         []TrackedJWKS{},
 		// this line is used by starport scaffolding # genesis/types/default
 		Params: DefaultParams(),
 	}
@@ -30,6 +32,11 @@ func DefaultGenesis() *GenesisState {
 // Validate performs basic genesis state validation returning an error upon any
 // failure.
 func (gs GenesisState) Validate() error {
+	issuers, err := gs.validateTrustedIssuers()
+	if err != nil {
+		return err
+	}
+
 	// Check for duplicated index in audience
 	audienceIndexMap := make(map[string]struct{})
 
@@ -44,6 +51,12 @@ func (gs GenesisState) Validate() error {
 			return fmt.Errorf("duplicated index for audience")
 		}
 		audienceIndexMap[index] = struct{}{}
+
+		if elem.IssuerId != "" {
+			if _, ok := issuers[elem.IssuerId]; !ok {
+				return errorsmod.Wrapf(sdkerrors.ErrInvalidRequest, "audience %s is bound to unknown trusted issuer %s", elem.Aud, elem.IssuerId)
+			}
+		}
 
 		// Validate JWK key format if key is present
 		if elem.Key != "" {
@@ -95,6 +108,35 @@ func (gs GenesisState) Validate() error {
 	// this line is used by starport scaffolding # genesis/types/validate
 
 	return gs.Params.Validate()
+}
+
+// validateTrustedIssuers checks the trusted issuers and tracked key sets and
+// returns the set of issuer ids.
+func (gs GenesisState) validateTrustedIssuers() (map[string]struct{}, error) {
+	if len(gs.TrustedIssuers) > MaxTrustedIssuers {
+		return nil, errorsmod.Wrapf(sdkerrors.ErrInvalidRequest, "at most %d trusted issuers, got %d", MaxTrustedIssuers, len(gs.TrustedIssuers))
+	}
+	issuers := make(map[string]struct{}, len(gs.TrustedIssuers))
+	for _, ti := range gs.TrustedIssuers {
+		if err := ValidateTrustedIssuer(ti); err != nil {
+			return nil, err
+		}
+		if _, ok := issuers[ti.Id]; ok {
+			return nil, errorsmod.Wrapf(sdkerrors.ErrInvalidRequest, "duplicate trusted issuer %s", ti.Id)
+		}
+		issuers[ti.Id] = struct{}{}
+	}
+	tracked := make(map[string]struct{}, len(gs.TrackedJwks))
+	for _, t := range gs.TrackedJwks {
+		if _, ok := issuers[t.IssuerId]; !ok {
+			return nil, errorsmod.Wrapf(sdkerrors.ErrInvalidRequest, "tracked key set for unknown trusted issuer %s", t.IssuerId)
+		}
+		if _, ok := tracked[t.IssuerId]; ok {
+			return nil, errorsmod.Wrapf(sdkerrors.ErrInvalidRequest, "duplicate tracked key set for %s", t.IssuerId)
+		}
+		tracked[t.IssuerId] = struct{}{}
+	}
+	return issuers, nil
 }
 
 // validateAudienceClaimEntries checks that every entry has a SHA-256 hash and a
