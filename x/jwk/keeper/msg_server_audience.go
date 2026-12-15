@@ -129,11 +129,16 @@ func (k msgServer) UpdateAudience(goCtx context.Context, msg *types.MsgUpdateAud
 		return nil, errorsmod.Wrap(sdkerrors.ErrUnauthorized, "incorrect owner")
 	}
 
+	if valFound.IssuerId != "" && msg.Key != valFound.Key {
+		return nil, errorsmod.Wrap(sdkerrors.ErrUnauthorized, "the key of an issuer-bound audience comes from its tracked key set")
+	}
+
 	// updates based on new values provided, potentially admin, aud and key
 	audience := types.Audience{
-		Admin: msg.NewAdmin,
-		Aud:   msg.Aud,
-		Key:   msg.Key,
+		Admin:    msg.NewAdmin,
+		Aud:      msg.Aud,
+		Key:      msg.Key,
+		IssuerId: valFound.IssuerId,
 	}
 
 	// if changing the aud, make sure a claim exists under this admin, and that it won't override
