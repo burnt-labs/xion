@@ -291,6 +291,18 @@ func (k *Keeper) VerifyGnark(ctx context.Context, proofBytes []byte, vkeyBytes [
 			return
 		}
 
+		// Check the witness header against the key and the payload before
+		// decoding: the decoder allocates from the declared length.
+		nbPublic, err := gnarkPublicWitnessLen(vk)
+		if err != nil {
+			verifyErr = errors.Wrapf(types.ErrInvalidVKey, "failed to parse gnark vkey: %v", err)
+			return
+		}
+		if err := checkGnarkPublicWitness(publicInputsBytes, nbPublic); err != nil {
+			verifyErr = errors.Wrapf(types.ErrInvalidRequest, "failed to unmarshal public inputs: %v", err)
+			return
+		}
+
 		// Deserialize proof
 		proof := groth16.NewProof(ecc.BN254)
 		if _, err := proof.ReadFrom(bytes.NewReader(proofBytes)); err != nil {
