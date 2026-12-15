@@ -278,8 +278,8 @@ github.com/cosmos/gogoproto v1.7.2 h1:5G25McIraOC0mRFv9TVO139Uh3OklV2hczr13KKVHC
 github.com/cosmos/gogoproto v1.7.2/go.mod h1:8S7w53P1Y1cHwND64o0BnArT6RmdgIvsBuco6uTllsk=
 github.com/cosmos/iavl v1.2.9 h1:M9rWxqnvnCHb2LmsVLdZ9KGx24ak3q1+xsa/zVWertQ=
 github.com/cosmos/iavl v1.2.9/go.mod h1:AkRxCF6RnCYY6RCBIcHuDcNX+CrITqxY8ORxr2xqpEk=
-github.com/cosmos/ibc-go/v11 v11.2.0 h1:CgCJYCwf3FlA9U3IovQq/q7lfTJ0pll3GgqWAwWO0wY=
-github.com/cosmos/ibc-go/v11 v11.2.0/go.mod h1:iWlzLuCu+ctVbQwoVf5z51HE5e/NE8/pwnLVVDmP++4=
+github.com/cosmos/ibc-go/v11 v11.0.0-20261019144822-2757a8778d05 h1:4jmpgb/Y4+TyIxkqSdgdJ6DrNRRquAm2ZoCuEiU+Tyg=
+github.com/cosmos/ibc-go/v11 v11.0.0-20261019144822-2757a8778d05/go.mod h1:tTIcnpIMe8iEFze6VkndS8vVRzJ08ICqzK/jfD7IAg8=
 github.com/cosmos/ics23/go v0.11.0 h1:jk5skjT0TqX5e5QJbEnwXIS2yI2vnmLOgpQPeM5RtnU=
 github.com/cosmos/ics23/go v0.11.0/go.mod h1:A8OjxPE67hHST4Icw94hOxxFEJMBG031xIGF/JHNIY0=
 github.com/cosmos/keyring v1.2.0 h1:8C1lBP9xhImmIabyXW4c3vFjjLiBdGCmfLUfeZlV1Yo=
