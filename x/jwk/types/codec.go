@@ -19,6 +19,10 @@ func RegisterCodec(cdc *codec.LegacyAmino) {
 	cdc.RegisterConcrete(&MsgCreateAudienceClaim{}, "jwk/CreateAudienceClaim", nil)
 	cdc.RegisterConcrete(&MsgDeleteAudienceClaim{}, "jwk/DeleteAudienceClaim", nil)
 	legacy.RegisterAminoMsg(cdc, &MsgUpdateParams{}, "jwk/MsgUpdateParams")
+	legacy.RegisterAminoMsg(cdc, &MsgSetTrustedIssuer{}, "jwk/MsgSetTrustedIssuer")
+	legacy.RegisterAminoMsg(cdc, &MsgRemoveTrustedIssuer{}, "jwk/MsgRemoveTrustedIssuer")
+	legacy.RegisterAminoMsg(cdc, &MsgSetIssuerPinned{}, "jwk/MsgSetIssuerPinned")
+	legacy.RegisterAminoMsg(cdc, &MsgSetAudienceIssuer{}, "jwk/MsgSetAudienceIssuer")
 }
 
 func RegisterInterfaces(registry cdctypes.InterfaceRegistry) {
@@ -29,6 +33,10 @@ func RegisterInterfaces(registry cdctypes.InterfaceRegistry) {
 		&MsgCreateAudienceClaim{},
 		&MsgDeleteAudienceClaim{},
 		&MsgUpdateParams{},
+		&MsgSetTrustedIssuer{},
+		&MsgRemoveTrustedIssuer{},
+		&MsgSetIssuerPinned{},
+		&MsgSetAudienceIssuer{},
 	)
 	// this line is used by starport scaffolding # 3
 

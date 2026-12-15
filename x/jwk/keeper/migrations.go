@@ -99,3 +99,9 @@ func (m Migrator) Migrate4To5(ctx sdk.Context) error {
 	ctx.Logger().Info("x/jwk v4 -> v5: removed audience claims with no audience", "removed", removed)
 	return nil
 }
+
+// Migrate5To6 sets the trusted-issuer tracking parameters to their defaults.
+// Every other parameter and every audience and claim record is left as is.
+func (m Migrator) Migrate5To6(ctx sdk.Context) error {
+	return m.k.SetParams(ctx, m.k.GetParams(ctx).WithTrackingDefaults())
+}
