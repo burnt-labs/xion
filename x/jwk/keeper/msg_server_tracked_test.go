@@ -64,7 +64,7 @@ func TestTrustedIssuerAuthorityOnly(t *testing.T) {
 	_, err = srv.SetAudienceIssuer(ctx, &types.MsgSetAudienceIssuer{Authority: random, Aud: "aud", IssuerId: "burnt"})
 	require.ErrorIs(t, err, types.ErrInvalidAuthority)
 	_, err = srv.SetAudienceIssuer(ctx, &types.MsgSetAudienceIssuer{Authority: authority, Aud: "aud", IssuerId: "burnt"})
-	require.ErrorContains(t, err, "audience binding is not enabled yet")
+	require.ErrorContains(t, err, "audience aud not found")
 }
 
 func TestTrustedIssuerMsgErrors(t *testing.T) {

@@ -2,6 +2,7 @@
 package app
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -135,6 +136,8 @@ import (
 	"github.com/burnt-labs/xion/x/globalfee"
 	globalfeekeeper "github.com/burnt-labs/xion/x/globalfee/keeper"
 	"github.com/burnt-labs/xion/x/jwk"
+	jwkabci "github.com/burnt-labs/xion/x/jwk/abci"
+	jwkfetcher "github.com/burnt-labs/xion/x/jwk/fetcher"
 	jwkkeeper "github.com/burnt-labs/xion/x/jwk/keeper"
 	jwktypes "github.com/burnt-labs/xion/x/jwk/types"
 	"github.com/burnt-labs/xion/x/xion"
@@ -273,6 +276,10 @@ type WasmApp struct {
 	// indexer
 	indexerService *indexer.StreamService
 	storeTracer    *storeTracer
+
+	// jwkFetcher keeps this node's view of the x/jwk trusted issuers' key
+	// sets for its vote extensions. It is nil when [jwk-fetcher] is disabled.
+	jwkFetcher *jwkfetcher.Fetcher
 }
 
 // NewWasmApp returns a reference to an initialized WasmApp.
@@ -560,6 +567,27 @@ func NewWasmApp(
 		keys[jwktypes.StoreKey],
 		authtypes.NewModuleAddress(govtypes.ModuleName).String(),
 	)
+
+	// Validators report the trusted issuers' key sets they observe in their
+	// vote extensions. The fetcher is node-local and fetches nothing until
+	// ExtendVote hands it targets; the handlers do nothing until vote
+	// extensions are enabled in the consensus params.
+	jwkFetcherConfig, err := jwkfetcher.NewConfigFromOptions(appOpts)
+	if err != nil {
+		panic(fmt.Sprintf("error while reading the jwk-fetcher config: %s", err))
+	}
+	var jwksCache jwkabci.JWKSCache = jwkabci.NoopCache{}
+	if jwkFetcherConfig.Enabled {
+		app.jwkFetcher, err = jwkfetcher.New(jwkFetcherConfig, logger, nil)
+		if err != nil {
+			panic(fmt.Sprintf("error while creating the jwk fetcher: %s", err))
+		}
+		app.jwkFetcher.Start(context.Background())
+		jwksCache = app.jwkFetcher
+	}
+	jwkVoteExt := jwkabci.NewVoteExtHandler(app.JwkKeeper, jwksCache, logger, nil)
+	bApp.SetExtendVoteHandler(jwkVoteExt.ExtendVoteHandler())
+	bApp.SetVerifyVoteExtensionHandler(jwkVoteExt.VerifyVoteExtensionHandler())
 
 	app.GlobalFeeKeeper = globalfeekeeper.NewKeeper(
 		appCodec,
@@ -1245,6 +1273,10 @@ func (app *WasmApp) Close() error {
 	err = app.indexerService.Close()
 	if err != nil {
 		errs = append(errs, err)
+	}
+
+	if app.jwkFetcher != nil {
+		app.jwkFetcher.Stop()
 	}
 
 	if app.storeTracer != nil {
