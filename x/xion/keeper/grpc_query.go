@@ -17,6 +17,7 @@ import (
 
 	sdktypes "github.com/cosmos/cosmos-sdk/types"
 
+	"github.com/burnt-labs/xion/internal/gaspanic"
 	"github.com/burnt-labs/xion/x/xion/types"
 )
 
@@ -35,6 +36,7 @@ func (k Keeper) WebAuthNVerifyRegister(ctx context.Context, request *types.Query
 	// Recover from panics to prevent DoS attacks with malformed WebAuthn data
 	defer func() {
 		if r := recover(); r != nil {
+			gaspanic.Rethrow(r)
 			response = nil
 			err = errorsmod.Wrap(types.ErrNoValidWebAuth, fmt.Sprintf("panic during WebAuthn verification: %v", r))
 		}
@@ -85,6 +87,7 @@ func (k Keeper) WebAuthNVerifyAuthenticate(ctx context.Context, request *types.Q
 	// Recover from panics to prevent DoS attacks with malformed WebAuthn data
 	defer func() {
 		if r := recover(); r != nil {
+			gaspanic.Rethrow(r)
 			response = nil
 			err = errorsmod.Wrap(types.ErrNoValidWebAuth, fmt.Sprintf("panic during WebAuthn verification: %v", r))
 		}

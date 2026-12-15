@@ -19,6 +19,7 @@ import (
 
 	sdk "github.com/cosmos/cosmos-sdk/types"
 
+	"github.com/burnt-labs/xion/internal/gaspanic"
 	"github.com/burnt-labs/xion/x/jwk/types"
 )
 
@@ -185,6 +186,7 @@ func (k Keeper) ParseAndVerifyJWT(ctx sdk.Context, aud, sub, compact string) (jw
 	func() {
 		defer func() {
 			if r := recover(); r != nil {
+				gaspanic.Rethrow(r)
 				err = status.Error(codes.Internal, "panic during jwt parse")
 			}
 		}()
@@ -261,6 +263,7 @@ func (k Keeper) VerifyJWSPayload(ctx sdk.Context, aud, compact string) ([]byte, 
 	func() {
 		defer func() {
 			if r := recover(); r != nil {
+				gaspanic.Rethrow(r)
 				err = status.Error(codes.Internal, "panic during jws verify")
 			}
 		}()
