@@ -109,6 +109,10 @@ func (q Querier) ProofVerify(c context.Context, req *types.QueryVerifyRequest) (
 	if err := validatePublicInputsInScalarField(req.PublicInputs); err != nil {
 		return nil, err
 	}
+	if len(req.PublicInputs) != snarkVk.NPublic {
+		return nil, errors.Wrapf(types.ErrInvalidRequest,
+			"got %d public inputs, verification key expects %d", len(req.PublicInputs), snarkVk.NPublic)
+	}
 
 	verified, err := q.Verify(c, snarkProof, snarkVk, &req.PublicInputs)
 	if err != nil {

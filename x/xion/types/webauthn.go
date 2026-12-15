@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"crypto/sha256"
 	"crypto/x509"
+	"math/big"
 	"net/url"
 	"time"
 
@@ -11,7 +12,11 @@ import (
 	"github.com/go-webauthn/webauthn/protocol/webauthncose"
 	"github.com/go-webauthn/webauthn/webauthn"
 
+	errorsmod "cosmossdk.io/errors"
+
 	sdktypes "github.com/cosmos/cosmos-sdk/types"
+
+	jwktypes "github.com/burnt-labs/xion/x/jwk/types"
 )
 
 const (
@@ -19,7 +24,30 @@ const (
 	// MaxWebAuthDataSize defines the maximum allowed size for WebAuthN data payloads
 	// to prevent DoS attacks via oversized attestation objects
 	MaxWebAuthDataSize = 64 * 1024 // 64KB
+	// MaxWebAuthnRSAKeyBits bounds the RSA modulus of a WebAuthn credential
+	// public key. It is the same limit x/jwk applies to RSA keys: the request
+	// size cap alone does not bound the cost of an RSA signature check.
+	MaxWebAuthnRSAKeyBits = jwktypes.MaxRSAKeyBits
 )
+
+// ValidateCredentialPublicKeySize rejects a COSE credential public key whose
+// RSA modulus is larger than MaxWebAuthnRSAKeyBits. Keys that do not parse as
+// COSE are left to the WebAuthn library, which rejects them itself.
+func ValidateCredentialPublicKeySize(coseKey []byte) error {
+	parsed, err := webauthncose.ParsePublicKey(coseKey)
+	if err != nil {
+		return nil
+	}
+	rsaKey, ok := parsed.(webauthncose.RSAPublicKeyData)
+	if !ok {
+		return nil
+	}
+	if bits := new(big.Int).SetBytes(rsaKey.Modulus).BitLen(); bits > MaxWebAuthnRSAKeyBits {
+		return errorsmod.Wrapf(ErrWebAuthDataTooLarge,
+			"RSA key size %d bits exceeds maximum %d bits", bits, MaxWebAuthnRSAKeyBits)
+	}
+	return nil
+}
 
 type SmartContractUser struct {
 	Address    string
@@ -49,6 +77,12 @@ func (s SmartContractUser) WebAuthnIcon() string {
 var _ webauthn.User = SmartContractUser{}
 
 func VerifyRegistration(ctx sdktypes.Context, rp *url.URL, contractAddr string, challenge string, credentialCreationData *protocol.ParsedCredentialCreationData) (*webauthn.Credential, error) {
+	if credentialCreationData != nil {
+		if err := ValidateCredentialPublicKeySize(credentialCreationData.Response.AttestationObject.AuthData.AttData.CredentialPublicKey); err != nil {
+			return nil, err
+		}
+	}
+
 	config := webauthn.Config{
 		RPID:                        rp.Host,
 		RPDisplayName:               rp.String(),
@@ -96,6 +130,12 @@ func VerifyRegistration(ctx sdktypes.Context, rp *url.URL, contractAddr string, 
 }
 
 func VerifyAuthentication(ctx sdktypes.Context, rp *url.URL, contractAddr string, challenge string, credential *webauthn.Credential, credentialAssertionData *protocol.ParsedCredentialAssertionData) (bool, error) {
+	if credential != nil {
+		if err := ValidateCredentialPublicKeySize(credential.PublicKey); err != nil {
+			return false, err
+		}
+	}
+
 	config := webauthn.Config{
 		RPID:                   rp.Host,
 		RPDisplayName:          rp.String(),
