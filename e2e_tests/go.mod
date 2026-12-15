@@ -14,7 +14,8 @@ replace (
 	// Cosmos SDK v0.55.2 fork: rejects an unordered tx whose timeout equals the block time
 	github.com/cosmos/cosmos-sdk => github.com/burnt-labs/cosmos-sdk v0.55.2-xion.2
 
-	// interchaintest requires v11.0.0, which sorts after the SDK 0.55 migration pin.
+	// Same ibc-go source as the root module (see its go.mod): v34's store
+	// layout for send sequences, which v11.x releases do not read.
 	github.com/cosmos/ibc-go/v11 => github.com/cosmos/ibc-go/v11 v11.0.0-20261019144822-2757a8778d05
 
 	// dgrijalva/jwt-go is deprecated and doesn't receive security updates.
