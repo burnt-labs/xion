@@ -482,31 +482,18 @@ func TestValidateAttestation_ErrorBranches(t *testing.T) {
 	err = validateAttestation(validData)
 	require.NoError(t, err)
 
-	// Test data with extensions flag set - this case actually passes validation
-	// The malformed check only triggers in very specific conditions
+	// Extensions flag set with extension data after the header: accepted.
 	extensionsData := make([]byte, 40)
 	copy(extensionsData, validData)
-	// Set extensions flag (bit 7)
-	extensionsData[32] = 0x80
-	// This case will actually pass validation
-	err = validateAttestation(extensionsData)
-	require.NoError(t, err)
+	extensionsData[32] = 0x80 // ED flag (bit 7)
+	extensionsData[37] = 0xA0 // an empty CBOR map
+	require.NoError(t, validateAttestation(extensionsData))
 
-	// Test truly malformed data case - create a scenario that will trigger the malformed check
-	// This requires specific conditions where remaining != 0 and len(rawAuthData)-remaining > len(rawAuthData)
-	// The current implementation makes this condition difficult to trigger, so we'll test a simpler malformed case
-	malformedData := make([]byte, 39) // Slightly longer than minimum
-	copy(malformedData[:37], validData)
-	malformedData[32] = 0x80 // Set extensions flag
-	// Add some extension data that would make the check inconsistent
-	malformedData[37] = 0xFF
-	malformedData[38] = 0xFF
-
-	// This specific case may or may not trigger malformed error due to implementation details
-	// The important thing is that we test the extensions flag path
-	err = validateAttestation(malformedData)
-	// Either no error (valid extensions) or error (malformed), both are acceptable for coverage
-	if err != nil {
-		require.Contains(t, err.Error(), "malformed")
-	}
+	// Extensions flag set but nothing after the header: rejected.
+	missingExtensions := make([]byte, 37)
+	copy(missingExtensions, validData)
+	missingExtensions[32] = 0x80
+	err = validateAttestation(missingExtensions)
+	require.Error(t, err)
+	require.Contains(t, err.Error(), "extension data is missing")
 }

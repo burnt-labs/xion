@@ -2,6 +2,7 @@ package keeper
 
 import (
 	"context"
+	"math/big"
 	"testing"
 
 	"github.com/stretchr/testify/mock"
@@ -732,45 +733,46 @@ func TestGetPlatformCoins(t *testing.T) {
 }
 
 func TestGetPlatformCoins_LargeAmounts(t *testing.T) {
-	// Test the big integer arithmetic path for very large amounts
+	// ceilFee is the expected fee, ceil(amount * percentage / 10000), computed
+	// independently with math/big so it cannot hit sdkmath.Int's 256-bit cap.
+	ceilFee := func(amount math.Int, percentage int64) math.Int {
+		fee := new(big.Int).Mul(amount.BigInt(), big.NewInt(percentage))
+		fee.Add(fee, big.NewInt(9999))
+		fee.Quo(fee, big.NewInt(10000))
+		return math.NewIntFromBigInt(fee)
+	}
+
+	// The largest amount sdkmath.Int holds: 2^256 - 1.
+	maxAmount := math.NewIntFromBigInt(new(big.Int).Sub(new(big.Int).Lsh(big.NewInt(1), 256), big.NewInt(1)))
+
 	tests := []struct {
 		name       string
-		amount     string
-		percentage math.Int
-		expectedFn func(amount math.Int) math.Int
+		amount     math.Int
+		percentage int64
 	}{
-		{
-			name:       "very large amount - normal path",
-			amount:     "1000000000000000000", // 1e18
-			percentage: math.NewInt(1000),     // 10%
-			expectedFn: func(amount math.Int) math.Int {
-				return amount.Mul(math.NewInt(1000)).Quo(math.NewInt(10000))
-			},
-		},
-		{
-			name:       "extremely large amount - big int path",
-			amount:     "999999999999999999999999999999999999999999", // Very large number
-			percentage: math.NewInt(1000),                            // 10%
-			expectedFn: func(amount math.Int) math.Int {
-				// Ceiling division: (amount * percentage + 9999) / 10000
-				return amount.Mul(math.NewInt(1000)).Add(math.NewInt(9999)).Quo(math.NewInt(10000))
-			},
-		},
+		{name: "1e18 at 10%", amount: math.NewInt(1_000_000_000_000_000_000), percentage: 1000},
+		{name: "1e42 at 10%", amount: math.NewIntFromBigInt(new(big.Int).Exp(big.NewInt(10), big.NewInt(42), nil)), percentage: 1000},
+		{name: "max amount at 0.01%", amount: maxAmount, percentage: 1},
+		{name: "max amount at 10%", amount: maxAmount, percentage: 1000},
+		{name: "max amount at 100%", amount: maxAmount, percentage: 10000},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			amount, ok := math.NewIntFromString(tt.amount)
-			require.True(t, ok, "failed to parse amount")
+			coins := sdk.NewCoins(sdk.NewCoin("uxion", tt.amount))
 
-			coins := sdk.NewCoins(sdk.NewCoin("uxion", amount))
-			result := getPlatformCoins(coins, tt.percentage)
+			var result sdk.Coins
+			require.NotPanics(t, func() {
+				result = getPlatformCoins(coins, math.NewInt(tt.percentage))
+			})
 
-			expected := tt.expectedFn(amount)
-			expectedCoins := sdk.NewCoins(sdk.NewCoin("uxion", expected))
-
+			expectedCoins := sdk.NewCoins(sdk.NewCoin("uxion", ceilFee(tt.amount, tt.percentage)))
 			require.True(t, expectedCoins.Equal(result),
 				"expected %s, got %s", expectedCoins, result)
 		})
 	}
+
+	// At 100% the fee is the whole amount, including at the 256-bit maximum.
+	full := getPlatformCoins(sdk.NewCoins(sdk.NewCoin("uxion", maxAmount)), math.NewInt(10000))
+	require.True(t, full.AmountOf("uxion").Equal(maxAmount))
 }

@@ -176,12 +176,9 @@ func validateAttestation(rawAuthData []byte) error {
 	a.Flags = protocol.AuthenticatorFlags(rawAuthData[32])
 	a.Counter = binary.BigEndian.Uint32(rawAuthData[33:37])
 
-	remaining := len(rawAuthData) - minAuthDataLength
-
-	if a.Flags.HasExtensions() {
-		if remaining != 0 && len(rawAuthData)-remaining > len(rawAuthData) {
-			return fmt.Errorf("raw auth data seems to be malformed")
-		}
+	// The ED flag says extension data follows the fixed-length header.
+	if a.Flags.HasExtensions() && len(rawAuthData) == minAuthDataLength {
+		return fmt.Errorf("extensions flag set but extension data is missing")
 	}
 	return nil
 }
