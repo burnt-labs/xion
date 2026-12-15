@@ -24,7 +24,13 @@ import (
 	"go.uber.org/zap/zaptest"
 )
 
-// TestXionUpgradeIBC tests a Xion software upgrade, ensuring IBC conformance prior-to and after the upgrade.
+// TestIBCUpgrade runs a Xion software upgrade under live IBC traffic. It
+// checks IBC conformance before and after the upgrade, and that the upgrade
+// keeps the packet state existing channels carry: every channel's next send
+// sequence must read the same after the upgrade, a new transfer on a channel
+// used before the upgrade must take the next sequence and be acknowledged,
+// and the sequences must survive a node restart and a genesis export and
+// import.
 func TestIBCUpgrade(t *testing.T) {
 	if testing.Short() {
 		t.Skip("skipping in short mode")
@@ -32,9 +38,10 @@ func TestIBCUpgrade(t *testing.T) {
 
 	t.Parallel()
 
-	xionFromImageParts, err := testlib.GetLatestReleaseImageComponents()
-	require.NoError(t, err)
-	require.Len(t, xionFromImageParts, 2)
+	xionUpgradeName := app.UpgradeName
+
+	// The "from" image: XION_FROM_IMAGE when CI pins it, otherwise the latest release.
+	xionFromImageParts := testlib.RequireUpgradeFromImage(t, xionUpgradeName)
 
 	xionToImageParts, err := testlib.GetXionImageTagComponents()
 	require.NoError(t, err)
@@ -42,10 +49,11 @@ func TestIBCUpgrade(t *testing.T) {
 
 	xionImageTo := xionToImageParts[0]
 	xionVersionTo := xionToImageParts[1]
-	xionUpgradeName := app.UpgradeName
 
 	// Constants for the test
-	haltHeightDelta := int64(9) // how many blocks after current height to upgrade
+	// Blocks until the upgrade height; the proposal must pass first, so this
+	// has to outlast the 10s voting period (9 blocks did not).
+	haltHeightDelta := testlib.HaltHeightDelta
 	blocksAfterUpgrade := int64(7)
 
 	// Create chain specs using helper functions
@@ -115,8 +123,12 @@ func TestIBCUpgrade(t *testing.T) {
 	})
 
 	userFunds := math.NewInt(10_000_000_000)
-	users := interchaintest.GetAndFundTestUsers(t, ctx, t.Name(), userFunds, chain)
-	chainUser := users[0]
+	users := interchaintest.GetAndFundTestUsers(t, ctx, t.Name(), userFunds, chain, counterpartyChain)
+	chainUser, counterpartyUser := users[0], users[1]
+
+	// The transfer channel the path created; it carries traffic across the upgrade.
+	transferChannel := findTransferChannel(t, ctx, r, rep, chain)
+	t.Logf("transfer channel on %s: %s", chain.Config().ChainID, transferChannel)
 
 	// deploy the account contract from abstract-account module, and pin it
 	codeIDStr, err := chain.StoreContract(ctx, chainUser.FormattedAddress(),
@@ -176,8 +188,20 @@ func TestIBCUpgrade(t *testing.T) {
 		return false
 	}, time.Second*11, time.Second, "failed to reach status PASSED after 11s")
 
+	// Send at least two acknowledged packets on the channel before the
+	// upgrade, so its next send sequence is past the initial value of 1.
+	for i := 0; i < 2; i++ {
+		sendTransferAndRequireAck(t, ctx, chain, r, rep, testPath, transferChannel, chainUser, counterpartyUser.FormattedAddress())
+	}
+
 	// test IBC conformance before chain upgrade
 	conformance.TestChainPair(t, ctx, client, network, chain, counterpartyChain, rf, rep, r, testPath)
+
+	// Record every channel's next send sequence as the old binary reads it.
+	preUpgradeSeqs := testlib.SnapshotNextSequenceSends(t, ctx, chain.GetNode())
+	require.Contains(t, preUpgradeSeqs, transferChannel)
+	require.Greater(t, preUpgradeSeqs[transferChannel], uint64(2),
+		"transfer channel should have sent at least two packets before the upgrade")
 
 	height, err := chain.Height(ctx)
 	require.NoError(t, err, "error fetching height before submit upgrade proposal")
@@ -238,6 +262,92 @@ func TestIBCUpgrade(t *testing.T) {
 	err = testutil.WaitForBlocks(timeoutCtx, int(blocksAfterUpgrade), chain)
 	require.NoError(t, err, "chain did not produce blocks after upgrade")
 
+	// The new binary must read every channel's next send sequence unchanged.
+	t.Log("checking next send sequences after the upgrade")
+	testlib.RequireNextSequenceSends(t, ctx, chain.GetNode(), preUpgradeSeqs)
+
+	// A new transfer on the pre-upgrade channel takes the next sequence and is acknowledged.
+	packet := sendTransferAndRequireAck(t, ctx, chain, r, rep, testPath, transferChannel, chainUser, counterpartyUser.FormattedAddress())
+	require.Equal(t, preUpgradeSeqs[transferChannel], packet.Sequence,
+		"first transfer after the upgrade should use the channel's pre-upgrade next send sequence")
+	wantSeqs := make(map[testlib.ChannelEnd]uint64, len(preUpgradeSeqs))
+	for ch, seq := range preUpgradeSeqs {
+		wantSeqs[ch] = seq
+	}
+	wantSeqs[transferChannel]++
+	testlib.RequireNextSequenceSends(t, ctx, chain.GetNode(), wantSeqs)
+
+	// Restart the nodes and export genesis while they are down.
+	exportHeight, err := chain.Height(ctx)
+	require.NoError(t, err, "error fetching height before export")
+	require.NoError(t, chain.StopAllNodes(ctx), "error stopping nodes for restart and export")
+	exported, err := chain.ExportState(ctx, exportHeight)
+	require.NoError(t, err, "error exporting genesis at height %d", exportHeight)
+	require.NoError(t, chain.StartAllNodes(ctx), "error restarting nodes")
+
+	timeoutCtx, timeoutCtxCancel = context.WithTimeout(ctx, time.Second*45)
+	defer timeoutCtxCancel()
+	require.NoError(t, testutil.WaitForBlocks(timeoutCtx, 3, chain), "chain did not produce blocks after restart")
+
+	t.Log("checking next send sequences after a restart")
+	testlib.RequireNextSequenceSends(t, ctx, chain.GetNode(), wantSeqs)
+
+	t.Log("checking send_sequences in the exported genesis")
+	testlib.RequireExportedSendSequences(t, []byte(exported), wantSeqs)
+
+	// The import runs in-process, so it only speaks for xiond when both
+	// compile the same ibc-go.
+	t.Log("checking send_sequences survive importing the exported genesis")
+	testlib.RequireHarnessMatchesBinary(t, ctx, chain.GetNode(), testlib.IBCGoModule)
+	testlib.RequireSendSequencesSurviveImport(t, []byte(exported), wantSeqs)
+
 	// test IBC conformance after chain upgrade on same path
 	conformance.TestChainPair(t, ctx, client, network, chain, counterpartyChain, rf, rep, r, testPath)
+}
+
+// findTransferChannel returns the chain's transfer channel created with the path.
+func findTransferChannel(t *testing.T, ctx context.Context, r ibc.Relayer, rep *testreporter.Reporter, chain *cosmos.CosmosChain) testlib.ChannelEnd {
+	t.Helper()
+	channels, err := r.GetChannels(ctx, rep.RelayerExecReporter(t), chain.Config().ChainID)
+	require.NoError(t, err)
+	for _, c := range channels {
+		if c.PortID == "transfer" {
+			return testlib.ChannelEnd{PortID: c.PortID, ChannelID: c.ChannelID}
+		}
+	}
+	t.Fatalf("no transfer channel on %s: %+v", chain.Config().ChainID, channels)
+	return testlib.ChannelEnd{}
+}
+
+// sendTransferAndRequireAck sends a transfer over ch, relays it, and requires
+// a successful acknowledgement back on the sending chain.
+func sendTransferAndRequireAck(
+	t *testing.T,
+	ctx context.Context,
+	chain *cosmos.CosmosChain,
+	r ibc.Relayer,
+	rep *testreporter.Reporter,
+	pathName string,
+	ch testlib.ChannelEnd,
+	sender ibc.Wallet,
+	receiver string,
+) ibc.Packet {
+	t.Helper()
+
+	tx, err := chain.SendIBCTransfer(ctx, ch.ChannelID, sender.KeyName(), ibc.WalletAmount{
+		Address: receiver,
+		Denom:   chain.Config().Denom,
+		Amount:  math.NewInt(1_000),
+	}, ibc.TransferOptions{Port: ch.PortID})
+	require.NoError(t, err, "transfer over %s", ch)
+	require.NoError(t, tx.Validate(), "transfer over %s", ch)
+	t.Logf("sent packet %s sequence %d at height %d", ch, tx.Packet.Sequence, tx.Height)
+
+	require.NoError(t, r.Flush(ctx, rep.RelayerExecReporter(t), pathName, ch.ChannelID), "flush %s", ch)
+
+	ack, err := testutil.PollForAck(ctx, chain, tx.Height, tx.Height+30, tx.Packet)
+	require.NoError(t, err, "no acknowledgement for %s sequence %d", ch, tx.Packet.Sequence)
+	require.Contains(t, string(ack.Acknowledgement), `"result"`,
+		"acknowledgement for %s sequence %d is an error: %s", ch, tx.Packet.Sequence, string(ack.Acknowledgement))
+	return tx.Packet
 }

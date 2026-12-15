@@ -105,6 +105,12 @@ e2e_tests/
 The E2E module targets Cosmos SDK v0.55, CometBFT v0.40 and interchaintest v11.
 The upgrade tests use `app.UpgradeName` and compare globalfee and JWK params before
 and after the upgrade. Fee-whitelist changes use governance `MsgUpdateParams`.
+The upgrade tests (`TestAppUpgradeNetwork*`, `TestIBCUpgrade`) start from
+`XION_FROM_IMAGE` (`<repository>:<version>`) when it is set and fail if that image
+already contains the upgrade; CI pins it to the release the networks run. Without
+it they start from the latest GitHub release and skip when that release already
+contains the upgrade. `TestIBCUpgrade` checks that every channel's next send
+sequence survives the upgrade, a restart and a genesis export and import.
 Governance queries and status polling use the gov v1 service; SDK v0.55 no longer
 registers the gov v1beta1 query service.
 
