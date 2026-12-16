@@ -1017,7 +1017,10 @@ func NewWasmApp(
 	if shadowConfig.Mode != aa.ShadowOff {
 		app.shadowVerifier = aa.NewShadowVerifier(
 			app.AbstractAccountKeeper,
-			aaauthenticator.NewRegistry(aaauthenticator.Deps{JWK: app.JwkKeeper}),
+			aaauthenticator.NewRegistry(aaauthenticator.Deps{
+				JWK:     app.JwkKeeper,
+				ZKEmail: aakeeper.NewZKEmailVerifier(app.DkimKeeper),
+			}),
 			txConfig.SignModeHandler(),
 			shadowConfig,
 			homePath,

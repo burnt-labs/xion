@@ -27,6 +27,8 @@ import (
 	wasmtypes "github.com/CosmWasm/wasmd/x/wasm/types"
 	"github.com/stretchr/testify/require"
 
+	"cosmossdk.io/collections"
+
 	"github.com/cosmos/cosmos-sdk/crypto/keys/secp256k1"
 	storetypes "github.com/cosmos/cosmos-sdk/store/v2/types"
 	sdk "github.com/cosmos/cosmos-sdk/types"
@@ -34,6 +36,7 @@ import (
 
 	xionapp "github.com/burnt-labs/xion/app"
 	aatypes "github.com/burnt-labs/xion/x/abstractaccount/types"
+	dkimtypes "github.com/burnt-labs/xion/x/dkim/types"
 	jwktypes "github.com/burnt-labs/xion/x/jwk/types"
 )
 
@@ -188,8 +191,8 @@ type option func(*options)
 // sha256-checked against manifest.json), imports one contract per case at
 // Case.Account with the case's authenticator state through
 // wasmkeeper.InitGenesis, makes each an AbstractAccount in x/auth, and stores
-// the x/jwk audiences. Cases sharing an Account must share Authenticators and
-// CodeChecksum.
+// the x/jwk audiences and x/dkim records. Cases sharing an Account must share
+// Authenticators and CodeChecksum.
 func New(t testing.TB, cases []Case) *Harness {
 	t.Helper()
 	return newHarness(t, cases)
@@ -207,7 +210,7 @@ func newHarness(t testing.TB, cases []Case, opts ...option) *Harness {
 	baseStates, err := loadBaseStates(o.wasmDir)
 	require.NoError(t, err)
 
-	accounts, audiences, err := groupCases(cases)
+	accounts, audiences, dkimKeys, err := groupCases(cases)
 	require.NoError(t, err)
 
 	require.NoError(t, useXionPrefixes())
@@ -287,6 +290,17 @@ func newHarness(t testing.TB, cases []Case, opts ...option) *Harness {
 
 	for _, aud := range sortedKeys(audiences) {
 		app.JwkKeeper.SetAudience(ctx, jwktypes.Audience{Aud: aud, Key: audiences[aud], Admin: creator.String()})
+	}
+
+	for _, k := range sortedDKIMKeys(dkimKeys) {
+		hash, err := dkimtypes.ComputePoseidonHash(k.PubKey)
+		require.NoError(t, err, "dkim key %s/%s", k.Domain, k.Selector)
+		require.NoError(t, app.DkimKeeper.DkimPubKeys.Set(ctx, collections.Join(k.Domain, k.Selector), dkimtypes.DkimPubKey{
+			Domain:       k.Domain,
+			Selector:     k.Selector,
+			PubKey:       k.PubKey,
+			PoseidonHash: hash.Bytes(),
+		}))
 	}
 
 	return &Harness{App: app, Ctx: ctx}
@@ -484,38 +498,61 @@ type accountState struct {
 	authenticators map[uint8][]byte
 }
 
-// groupCases collects one contract per account and the x/jwk audiences, and
-// rejects cases that disagree about an account's code or state.
-func groupCases(cases []Case) (map[string]*accountState, map[string]string, error) {
+// groupCases collects one contract per account, the x/jwk audiences and the
+// x/dkim records, and rejects cases that disagree about an account's code or
+// state, an audience's key or a DKIM record.
+func groupCases(cases []Case) (map[string]*accountState, map[string]string, map[[2]string]DKIMPubKey, error) {
 	accounts := map[string]*accountState{}
 	audiences := map[string]string{}
+	dkimKeys := map[[2]string]DKIMPubKey{}
 	for _, c := range cases {
 		if c.Expect != ExpectAccept && c.Expect != ExpectReject {
-			return nil, nil, fmt.Errorf("case %s: expect %q is neither %q nor %q", c.ID, c.Expect, ExpectAccept, ExpectReject)
+			return nil, nil, nil, fmt.Errorf("case %s: expect %q is neither %q nor %q", c.ID, c.Expect, ExpectAccept, ExpectReject)
 		}
 		auths := map[uint8][]byte{}
 		for id, raw := range c.Authenticators {
 			n, err := strconv.ParseUint(id, 10, 8)
 			if err != nil {
-				return nil, nil, fmt.Errorf("case %s: authenticator id %q: %w", c.ID, id, err)
+				return nil, nil, nil, fmt.Errorf("case %s: authenticator id %q: %w", c.ID, id, err)
 			}
 			auths[uint8(n)] = []byte(raw)
 		}
 		if a, ok := accounts[c.Account]; ok {
 			if a.checksum != c.CodeChecksum || !sameAuthenticators(a.authenticators, auths) {
-				return nil, nil, fmt.Errorf("case %s: account %s is shared with a case of different code or authenticators", c.ID, c.Account)
+				return nil, nil, nil, fmt.Errorf("case %s: account %s is shared with a case of different code or authenticators", c.ID, c.Account)
 			}
 		} else {
 			accounts[c.Account] = &accountState{checksum: c.CodeChecksum, authenticators: auths}
 		}
 		for aud, key := range c.JWKAudiences {
 			if prev, ok := audiences[aud]; ok && prev != key {
-				return nil, nil, fmt.Errorf("case %s: audience %s is shared with a case of a different key", c.ID, aud)
+				return nil, nil, nil, fmt.Errorf("case %s: audience %s is shared with a case of a different key", c.ID, aud)
 			}
 			audiences[aud] = key
 		}
+		for _, k := range c.DKIMPubKeys {
+			id := [2]string{k.Domain, k.Selector}
+			if prev, ok := dkimKeys[id]; ok && prev != k {
+				return nil, nil, nil, fmt.Errorf("case %s: dkim key %s/%s is shared with a case of a different key", c.ID, k.Domain, k.Selector)
+			}
+			dkimKeys[id] = k
+		}
 	}
-	return accounts, audiences, nil
+	return accounts, audiences, dkimKeys, nil
+}
+
+func sortedDKIMKeys(m map[[2]string]DKIMPubKey) []DKIMPubKey {
+	out := make([]DKIMPubKey, 0, len(m))
+	for _, k := range m {
+		out = append(out, k)
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].Domain != out[j].Domain {
+			return out[i].Domain < out[j].Domain
+		}
+		return out[i].Selector < out[j].Selector
+	})
+	return out
 }
 
 func sameAuthenticators(a, b map[uint8][]byte) bool {
