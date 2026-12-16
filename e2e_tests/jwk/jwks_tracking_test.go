@@ -50,6 +50,9 @@ const (
 	trackingWindow = 30
 	// failureWindow is the number of blocks each server failure mode runs.
 	failureWindow = 20
+	// trackingStableFetches is the fetcher's stable-fetches: identical
+	// consecutive fetches before a validator observes a new set.
+	trackingStableFetches = 2
 	// trackingDefaultMaxKeys is the default max_keys_per_issuer.
 	trackingDefaultMaxKeys = 4
 )
@@ -169,7 +172,7 @@ func newTrackingChain(t *testing.T) *trackingChain {
 		"enabled":                true,
 		"interval":               "2s",
 		"timeout":                "2s",
-		"stable-fetches":         2,
+		"stable-fetches":         trackingStableFetches,
 		"max-observation-age":    "20s",
 		"allow-private-networks": true,
 	}
@@ -297,11 +300,21 @@ func (c *trackingChain) waitForSet(t *testing.T, want servedSet, maxBlocks int) 
 // requireSetFor checks that the committed set stays want for n blocks.
 func (c *trackingChain) requireSetFor(t *testing.T, want servedSet, n int) {
 	t.Helper()
-	for i := 0; i < n; i++ {
+	c.requireSetUntil(t, want, n, time.Time{})
+}
+
+// requireSetUntil checks that the committed set stays want for at least n
+// blocks and until deadline has passed, and returns the blocks it watched.
+func (c *trackingChain) requireSetUntil(t *testing.T, want servedSet, n int, deadline time.Time) int {
+	t.Helper()
+	blocks := 0
+	for blocks < n || time.Now().Before(deadline) {
+		blocks++
 		c.waitBlocks(t, 1)
 		st := c.tracked(t)
-		require.Equal(t, want.hash, st.hash, "committed set changed %d blocks in (kids %v)", i+1, st.kids)
+		require.Equal(t, want.hash, st.hash, "committed set changed %d blocks in (kids %v)", blocks, st.kids)
 	}
+	return blocks
 }
 
 // blockTime returns a block's header time; height 0 is the latest block.
@@ -621,7 +634,7 @@ func TestJWKSTrackingFailures(t *testing.T) {
 		{"RSA-8192", jwksserver.Behaviour{Mode: jwksserver.ModeOK, Body: jwksBody(t, k2.publicJWK(), bigMember)}},
 		{"too many keys", jwksserver.Behaviour{Mode: jwksserver.ModeOK, Body: jwksBody(t, tooMany...)}},
 		// A slow answer would move the set back to {k1} if one ever got
-		// through the fetcher's timeout.
+		// through the fetcher's timeout; see the observation deadline below.
 		{"slow", jwksserver.Behaviour{Mode: jwksserver.ModeSlow, Body: setK1.body}},
 	}
 	for _, f := range failures {
@@ -631,11 +644,19 @@ func TestJWKSTrackingFailures(t *testing.T) {
 		}
 		c.server.SetDefault(f.b)
 		from := c.height(t)
-		c.requireSetFor(t, setK2, failureWindow)
+		var deadline time.Time
+		if f.b.Mode == jwksserver.ModeSlow {
+			// With a broken timeout each slow answer lands after SlowDelay,
+			// and a validator observes {k1} only after stable-fetches of
+			// them. Watch long enough for that, plus 30s for fetch intervals
+			// and the commit.
+			deadline = time.Now().Add(trackingStableFetches*jwksserver.SlowDelay + 30*time.Second)
+		}
+		blocks := c.requireSetUntil(t, setK2, failureWindow, deadline)
 		interval := c.meanInterval(t, from, c.height(t))
 		byHash, recorded := c.observations(t)
 		t.Logf("%s: set unchanged for %d blocks, mean interval %s (baseline %s), observations at %d: %v",
-			f.name, failureWindow, interval, baseline, recorded, byHash)
+			f.name, blocks, interval, baseline, recorded, byHash)
 		require.LessOrEqual(t, interval, baseline*3/2, "%s: blocks slowed down", f.name)
 	}
 }
