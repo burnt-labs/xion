@@ -271,6 +271,66 @@ func TestHistoricalToolchainPin(t *testing.T) {
 	}
 }
 
+// wasmvm v1 links one libwasmvm_muslc.a on both Linux architectures, so the
+// build hook stages both targets' archives under the same name. build-all, the
+// only multi-target build, must then build one target at a time; a line on
+// wasmvm v2 or later keeps GoReleaser's default parallelism.
+func TestWasmvmV1BuildAllSerial(t *testing.T) {
+	if _, err := exec.LookPath("make"); err != nil {
+		t.Skip("make not installed")
+	}
+	mk, err := filepath.Abs(filepath.Join("..", "make", "build.mk"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		name, require string
+		serial        bool
+	}{
+		{"wasmvm v1", "github.com/CosmWasm/wasmvm v1.5.9", true},
+		{"wasmvm v3", "github.com/CosmWasm/wasmvm/v3 v3.0.2", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			gomod := "module example.com/line\n\nrequire (\n\t" + tc.require + "\n)\n"
+			if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte(gomod), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			cmd := exec.Command("make", "-s", "-n", "-C", dir, "-f", mk, "build-all")
+			out, err := cmd.Output()
+			if err != nil {
+				t.Fatalf("make -n build-all: %v", err)
+			}
+			if got := strings.Contains(string(out), "--parallelism 1"); got != tc.serial {
+				t.Errorf("build-all serial = %v, want %v:\n%s", got, tc.serial, out)
+			}
+		})
+	}
+}
+
+// The release-line marker checkouts run in jobs holding a write token, so they
+// use a reviewed commit rather than a movable tag.
+func TestHistoricalMarkerCheckoutPinned(t *testing.T) {
+	pinned := regexp.MustCompile(`^actions/checkout@[0-9a-f]{40}$`)
+	for _, wf := range []string{"build-test.yaml", "create-release.yaml", "publish-release.yaml"} {
+		found := 0
+		for name, job := range readReleaseWorkflow(t, wf) {
+			for _, step := range job.Steps {
+				if step.Name != "Check out the release-line marker" {
+					continue
+				}
+				found++
+				if !pinned.MatchString(step.Uses) {
+					t.Errorf("%s %s: marker checkout uses %q, want a full commit SHA", wf, name, step.Uses)
+				}
+			}
+		}
+		if found != 1 {
+			t.Errorf("%s: found %d marker checkouts, want 1", wf, found)
+		}
+	}
+}
+
 func TestReleaseTagGuard(t *testing.T) {
 	jobs := readReleaseWorkflow(t, "create-release.yaml")
 	step, _ := releaseStepByName(t, jobs["check-ref"], "Require a release tag ref")

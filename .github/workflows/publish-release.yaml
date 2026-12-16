@@ -64,7 +64,7 @@ jobs:
       # it is a stable tag whose major is below the latest release's (a patch
       # of an older line). An rc keeps its testnet dispatches.
       - name: Check out the release-line marker
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: refs/tags/${{ steps.tag.outputs.tag }}
           sparse-checkout: .github/release-line.env

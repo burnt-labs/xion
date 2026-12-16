@@ -32,6 +32,14 @@ XION_IMAGE ?= xiond:local
 -include .github/release-line.env
 GOTOOLCHAIN_ENV := $(if $(RELEASE_GOTOOLCHAIN),--env GOTOOLCHAIN=$(RELEASE_GOTOOLCHAIN),)
 
+# wasmvm v1 (historical lines v4 to v9) links one archive name,
+# libwasmvm_muslc.a, on both Linux architectures, so the build hook in
+# .goreleaser/build.yaml stages each target's archive under that one name.
+# Targets built in parallel would overwrite each other's archive before
+# linking, so build-all builds them one at a time on such a line.
+WASMVM_V1 := $(shell awk '$$1 == "github.com/CosmWasm/wasmvm" && $$2 ~ /^v1\./ { print $$2; exit }' go.mod 2>/dev/null)
+GORELEASER_PARALLELISM := $(if $(WASMVM_V1),--parallelism 1,)
+
 # A go.mod that pulls the private security forks (modules named *_priv or
 # *_private) needs GOPRIVATE and credentials inside the goreleaser container.
 # Both stay empty for a public build, so these targets are identical in xion
@@ -135,7 +143,7 @@ build-all:
 		--volume $(CURDIR):/root/go/src/github.com/burnt-network/xion \
 		--workdir /root/go/src/github.com/burnt-network/xion \
 		$(GORELEASER_CROSS_IMAGE):$(GORELEASER_CROSS_VERSION) \
-		build --config .goreleaser/build.yaml --clean --skip validate
+		build --config .goreleaser/build.yaml --clean --skip validate $(GORELEASER_PARALLELISM)
 
 build-local:
 	$(DOCKER) run --rm \
