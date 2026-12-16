@@ -127,6 +127,7 @@ import (
 	"github.com/burnt-labs/xion/indexer"
 	owasm "github.com/burnt-labs/xion/wasmbindings"
 	aa "github.com/burnt-labs/xion/x/abstractaccount"
+	aaauthenticator "github.com/burnt-labs/xion/x/abstractaccount/authenticator"
 	aakeeper "github.com/burnt-labs/xion/x/abstractaccount/keeper"
 	aatypes "github.com/burnt-labs/xion/x/abstractaccount/types"
 	dkim "github.com/burnt-labs/xion/x/dkim"
@@ -272,6 +273,10 @@ type WasmApp struct {
 
 	// indexer
 	indexerService *indexer.StreamService
+
+	// shadowVerifier re-verifies abstract-account txs natively; nil when
+	// app.toml sets abstractaccount.shadow-verify = "off".
+	shadowVerifier *aa.ShadowVerifier
 	storeTracer    *storeTracer
 }
 
@@ -1005,6 +1010,20 @@ func NewWasmApp(
 	app.SetPreBlocker(app.PreBlocker)
 	app.SetBeginBlocker(app.BeginBlocker)
 	app.SetEndBlocker(app.EndBlocker)
+	shadowConfig, err := ReadShadowConfig(appOpts)
+	if err != nil {
+		panic(fmt.Sprintf("error while reading abstractaccount config: %s", err))
+	}
+	if shadowConfig.Mode != aa.ShadowOff {
+		app.shadowVerifier = aa.NewShadowVerifier(
+			app.AbstractAccountKeeper,
+			aaauthenticator.NewRegistry(aaauthenticator.Deps{JWK: app.JwkKeeper}),
+			txConfig.SignModeHandler(),
+			shadowConfig,
+			homePath,
+			logger,
+		)
+	}
 	app.setAnteHandler(txConfig, nodeConfig, keys[wasmtypes.StoreKey])
 
 	// must be before Loading version
@@ -1059,24 +1078,26 @@ func NewWasmApp(
 }
 
 func (app *WasmApp) setAnteHandler(txConfig client.TxConfig, nodeConfig wasmtypes.NodeConfig, txCounterStoreKey *storetypes.KVStoreKey) {
-	anteHandler, err := NewAnteHandler(
-		HandlerOptions{
-			HandlerOptions: ante.HandlerOptions{
-				AccountKeeper:   app.AccountKeeper,
-				BankKeeper:      app.BankKeeper,
-				SignModeHandler: txConfig.SignModeHandler(),
-				FeegrantKeeper:  app.FeeGrantKeeper,
-				SigGasConsumer:  aa.SigVerificationGasConsumer,
-			},
-
-			AbstractAccountKeeper: app.AbstractAccountKeeper,
-			IBCKeeper:             app.IBCKeeper,
-			NodeConfig:            &nodeConfig,
-			TXCounterStoreService: runtime.NewKVStoreService(txCounterStoreKey),
-			GlobalFeeKeeper:       &app.GlobalFeeKeeper,
-			StakingKeeper:         app.StakingKeeper,
+	options := HandlerOptions{
+		HandlerOptions: ante.HandlerOptions{
+			AccountKeeper:   app.AccountKeeper,
+			BankKeeper:      app.BankKeeper,
+			SignModeHandler: txConfig.SignModeHandler(),
+			FeegrantKeeper:  app.FeeGrantKeeper,
+			SigGasConsumer:  aa.SigVerificationGasConsumer,
 		},
-	)
+
+		AbstractAccountKeeper: app.AbstractAccountKeeper,
+		IBCKeeper:             app.IBCKeeper,
+		NodeConfig:            &nodeConfig,
+		TXCounterStoreService: runtime.NewKVStoreService(txCounterStoreKey),
+		GlobalFeeKeeper:       &app.GlobalFeeKeeper,
+		StakingKeeper:         app.StakingKeeper,
+	}
+	if app.shadowVerifier != nil {
+		options.AbstractAccountObserver = app.shadowVerifier
+	}
+	anteHandler, err := NewAnteHandler(options)
 	if err != nil {
 		panic(fmt.Errorf("failed to create AnteHandler: %s", err))
 	}
@@ -1096,6 +1117,12 @@ func (app *WasmApp) setPostHandler() {
 	}
 
 	app.SetPostHandler(postHandler)
+}
+
+// AbstractAccountShadow returns the node's shadow verifier, or nil when
+// shadow verification is off.
+func (app *WasmApp) AbstractAccountShadow() *aa.ShadowVerifier {
+	return app.shadowVerifier
 }
 
 // Name returns the name of the App

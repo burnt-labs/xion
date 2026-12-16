@@ -18,6 +18,7 @@ jobs:
         arch: [amd64]
         test:
           - { dir: "abstract-account", type: "AA" }
+          - { dir: "abstract-account", type: "ShadowVerifyMetrics" }
           - { dir: "app", type: "AppGenesisExportImport" }
           - { dir: "app", type: "AppGovernance" }
           - { dir: "app", type: "AppMint" }
