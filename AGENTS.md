@@ -101,3 +101,11 @@ On every rc release:
 - **Forks follow upstream.** Private forks of upstream repositories (wasmd, wasmvm and similar) mirror the public fork and upstream branch for branch and tag for tag. Embargoed upstream security branches and `-rc` tags are mirrored exactly as they are from the `sec-cosmos` repositories (`security/<line>`). Our own changes on top of them live under the `xion/` prefix, the same way our public fork lines do: `xion/security/<line>` (for example `xion/security/v0.70.x` in wasmd_private). Only `security/*` and `xion/security/*` branches reference private repositories.
 - **Private releases carry `-sec` in the tag.** A tag cut from a `security/vXX` or `xion/security/<line>` branch has a `sec` marker, named after upstream's security repositories. Testnet release candidates are `-sec-rcN`, for example `v34.0.0-sec-rc1`; the final private build is `-sec`, for example `v34.0.0-sec`. A tag without the marker is a public release.
 - **All commits are always signed,** in xion, xion_private and every fork. No exceptions for private branches, sync commits or merge commits.
+
+## Learned rules
+
+<!-- tribunal:learned-rules:start -->
+- When adding or renaming an end-to-end test suite, update `.github/workflows/e2e-tests.yaml` and verify that its `dir` and `Test${{ matrix.test.type }}` regex select the intended test functions; add separate matrix rows for suites excluded by an existing `$` anchor rather than assuming they run.
+
+- Tribunal's data for this repository (review guidance, memory notes and feedback records) is kept at https://github.com/burnt-labs/xion/tree/tribunal/data; what is kept and who can read it: https://github.com/burnt-labs/tribunal/blob/main/docs/data-policy.md. It is private: ask a Tribunal maintainer for read access.
+<!-- tribunal:learned-rules:end -->
