@@ -105,6 +105,10 @@ func (app *WasmApp) NextUpgradeHandler(ctx context.Context, plan upgradetypes.Pl
 		panic(fmt.Sprintf("failed to run migrations: %s", err))
 	}
 
+	// Index the authenticators of every existing abstract account, a batch at
+	// the end of each block.
+	app.AbstractAccountKeeper.StartAuthenticatorIndexBackfill(sdkCtx)
+
 	sdkCtx.Logger().Info("upgrade complete", "name", plan.Name)
 	return migrations, err
 }

@@ -11,6 +11,8 @@ import (
 
 	abci "github.com/cometbft/cometbft/abci/types"
 
+	"cosmossdk.io/core/appmodule"
+
 	"github.com/cosmos/cosmos-sdk/client"
 	"github.com/cosmos/cosmos-sdk/codec"
 	codectypes "github.com/cosmos/cosmos-sdk/codec/types"
@@ -24,8 +26,9 @@ import (
 
 var (
 	//nolint:staticcheck // SA1019: module.AppModule is deprecated but migration to appmodule.AppModule requires larger refactor
-	_ module.AppModule      = AppModule{}
-	_ module.AppModuleBasic = AppModuleBasic{}
+	_ module.AppModule        = AppModule{}
+	_ module.AppModuleBasic   = AppModuleBasic{}
+	_ appmodule.HasEndBlocker = AppModule{}
 )
 
 // ------------------------------ AppModuleBasic -------------------------------
@@ -127,6 +130,29 @@ func (am AppModule) InitGenesis(ctx sdk.Context, cdc codec.JSONCodec, data json.
 func (am AppModule) ExportGenesis(ctx sdk.Context, cdc codec.JSONCodec) json.RawMessage {
 	gs := am.keeper.ExportGenesis(ctx)
 	return cdc.MustMarshalJSON(gs)
+}
+
+// EndBlock advances the authenticator index sweep while one is running. It
+// never returns an error: a failed batch is logged and discarded, and the
+// sweep retries it at the next block.
+func (am AppModule) EndBlock(goCtx context.Context) error {
+	ctx := sdk.UnwrapSDKContext(goCtx)
+	defer func() {
+		if r := recover(); r != nil {
+			am.keeper.Logger(ctx).Error("authenticator index sweep failed", "panic", fmt.Sprint(r))
+		}
+	}()
+	if am.keeper.GetAuthenticatorIndexState(ctx).Status != types.AuthenticatorIndexState_STATUS_RUNNING {
+		return nil
+	}
+
+	cacheCtx, write := ctx.CacheContext()
+	if err := am.keeper.RunAuthenticatorIndexBackfill(cacheCtx, types.IndexBackfillVisitsPerBlock); err != nil {
+		am.keeper.Logger(ctx).Error("authenticator index sweep failed", "error", err.Error())
+		return nil
+	}
+	write()
+	return nil
 }
 
 // ----------------------------- Deprecated stuff ------------------------------
