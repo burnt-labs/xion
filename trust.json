@@ -1,10 +1,10 @@
 {
   "files": {
-    "guidance.md": "cd5eeb2b2eb53db0c1fe0705a024ebb9ec2c9ff3c54f3f0e74281a74b8213204",
+    "guidance.md": "b1f30650dd100f0f1401c4191c5544d5d47fbea9932dabad45726dcac93268a3",
     "memory/INDEX.md": "a23d3887acc4f7b442f36172828bba3fc1a9c2023284aa747dc4fbac0b5ec71a",
     "memory/notes/dkim-genesis-module-entrypoint.md": "631389d448f95d9875c7a53e473cb21e458acfaf12def5fdf1a124c675d5489a",
-    "stats.json": "d73b65fe57ba0583d1fc069cedc243529574629d3c202e265c4ea1458c5724da"
+    "stats.json": "c79604f03bdf9c683c530496b257696844d35860644ed032da44ca94baa7b646"
   },
-  "sealed": "581d00084aad534407a2af3f89152829ab64128f",
+  "sealed": "031c1042eb057ccbee173fce14ccc6fa56b043a5",
   "version": 1
 }

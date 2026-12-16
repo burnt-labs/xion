@@ -1,6 +1,6 @@
 # Reviewer guidance
 
-This file is machine-maintained from weighted maintainer feedback. Only two decisions are available; these preferences remain provisional and do not relax evidence requirements.
+This file is machine-maintained from weighted maintainer feedback. With only two feedback events, these preferences remain provisional and do not relax evidence requirements.
 
 ## Do not flag
 
