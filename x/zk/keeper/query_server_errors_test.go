@@ -182,8 +182,7 @@ func TestQueryProofVerifyUltraHonkStoredKeyShapes(t *testing.T) {
 		require.ErrorContains(t, err, "proof_system=PROOF_SYSTEM_GROTH16")
 	})
 
-	t.Run("stored key bytes that barretenberg cannot parse", func(t *testing.T) {
-		requireRealBarretenberg(t)
+	t.Run("invalid stored key is rejected before proof verification", func(t *testing.T) {
 		storeRawVKey(t, f, types.VKey{
 			Name:        "broken",
 			KeyBytes:    []byte("definitely not an ultrahonk verification key"),
@@ -196,7 +195,7 @@ func TestQueryProofVerifyUltraHonkStoredKeyShapes(t *testing.T) {
 			VkeyName:     "broken",
 		})
 		require.ErrorIs(t, err, types.ErrInvalidVKey)
-		require.ErrorContains(t, err, "ultrahonk vkey")
+		require.ErrorContains(t, err, "ultrahonk vkey: expected")
 	})
 
 	t.Run("proof too short to parse", func(t *testing.T) {
