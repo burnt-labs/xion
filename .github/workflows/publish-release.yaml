@@ -291,7 +291,8 @@ jobs:
   upgrade-network:
     name: Network Upgrade PR
     needs: resolve-tag
-    if: github.repository == 'burnt-labs/xion' && !inputs.packages_only
+    # Testnet already applied v35 with RC4. RC5 is a binary update only.
+    if: github.repository == 'burnt-labs/xion' && !inputs.packages_only && needs.resolve-tag.outputs.tag != 'v35.0.0-rc5'
     runs-on: ubicloud-standard-2
     steps:
       - name: Trigger and wait for upgrade workflow
