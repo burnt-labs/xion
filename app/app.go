@@ -1130,7 +1130,14 @@ func (app *WasmApp) InitChainer(ctx sdk.Context, req *abci.RequestInitChain) (*a
 		panic(err)
 	}
 	response, err := app.ModuleManager.InitGenesis(ctx, app.appCodec, genesisState)
-	return response, err
+	if err != nil {
+		return response, err
+	}
+	// IBC genesis doesn't carry the v2 aliases of open v1 channels.
+	if n := app.restoreIBCChannelAliases(ctx); n > 0 {
+		app.Logger().Info("restored IBC v2 aliases of open v1 channels", "channels", n)
+	}
+	return response, nil
 }
 
 // LoadHeight loads a particular height
