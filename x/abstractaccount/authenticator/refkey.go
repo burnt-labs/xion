@@ -2,7 +2,6 @@ package authenticator
 
 import (
 	"bytes"
-	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/sha256"
 	"encoding/base64"
@@ -88,23 +87,15 @@ func compressSecp256k1(pub []byte) []byte {
 	return bytes.Clone(pub)
 }
 
-// compressP256 returns the 33-byte compressed SEC1 form of a valid P-256
-// point given compressed or uncompressed, or the stored bytes otherwise.
+// compressP256 returns the 33-byte compressed SEC1 form of a P-256 key in any
+// encoding the Secp256R1 verifier accepts (compressed, uncompressed or
+// compact), or the stored bytes otherwise.
 func compressP256(pub []byte) []byte {
-	const coordinateSize = 32
-	switch len(pub) {
-	case 1 + coordinateSize:
-		if x, _ := elliptic.UnmarshalCompressed(elliptic.P256(), pub); x != nil {
-			return bytes.Clone(pub)
-		}
-	case 1 + 2*coordinateSize:
-		if _, err := ecdsa.ParseUncompressedPublicKey(elliptic.P256(), pub); err == nil {
-			out := make([]byte, 0, 1+coordinateSize)
-			out = append(out, 0x02|pub[len(pub)-1]&1)
-			return append(out, pub[1:1+coordinateSize]...)
-		}
+	key, err := parseP256PubKey(pub)
+	if err != nil {
+		return bytes.Clone(pub)
 	}
-	return bytes.Clone(pub)
+	return elliptic.MarshalCompressed(key.Curve, key.X, key.Y)
 }
 
 // refKeyEthAddress returns the 20 address bytes of a hex address with an
