@@ -28,6 +28,7 @@ type releaseJob struct {
 	Steps           []releaseStep  `json:"steps"`
 	Secrets         any            `json:"secrets"`
 	Permissions     map[string]any `json:"permissions"`
+	With            map[string]any `json:"with"`
 }
 
 func readReleaseWorkflow(t *testing.T, name string) map[string]releaseJob {
@@ -82,6 +83,11 @@ func releaseStepByName(t *testing.T, j releaseJob, name string) (releaseStep, in
 	return releaseStep{}, -1
 }
 
+// The only condition a release gate may carry: a historical release line
+// (ENG-2238, .github/release-line.env) skips the checks that test today's
+// tooling against an old line's code.
+const historicalSkip = "needs.check-ref.outputs.historical != 'true'"
+
 func TestReleasePublicationGates(t *testing.T) {
 	jobs := readReleaseWorkflow(t, "create-release.yaml")
 	scan, ok := jobs["vulncheck"]
@@ -99,12 +105,17 @@ func TestReleasePublicationGates(t *testing.T) {
 		if !ok {
 			t.Fatalf("missing job %s", name)
 		}
-		// No condition of its own: a private build skips the jobs that
-		// publish because the docker and e2e jobs they wait for are skipped
-		// (they need the Darwin build, which a private build does not make),
-		// and a skipped dependency skips them too.
-		if j.If != "" || (j.ContinueOnError != nil && j.ContinueOnError != false) {
+		if j.ContinueOnError != nil && j.ContinueOnError != false {
 			t.Fatalf("%s overrides the successful-dependency gate", name)
+		}
+	}
+	// No condition of its own beyond the historical skip: a private build
+	// skips push-docker because the docker and e2e jobs it waits for are
+	// skipped (they need the Darwin build, which a private build does not
+	// make), and a skipped dependency skips it too.
+	for _, name := range []string{"vulncheck", "push-docker"} {
+		if j := jobs[name]; j.If != "" && j.If != historicalSkip {
+			t.Fatalf("%s overrides the successful-dependency gate: if=%q", name, j.If)
 		}
 	}
 	for _, name := range []string{"push-docker", "create-release"} {
@@ -113,6 +124,149 @@ func TestReleasePublicationGates(t *testing.T) {
 			if !slices.Contains(deps, gate) {
 				t.Errorf("%s can publish without %s succeeding", name, gate)
 			}
+		}
+	}
+	// create-release needs a condition, so that a historical line can release
+	// with its checks skipped. It must still demand success from every gate
+	// on a public release and never run for a private build.
+	cond := strings.ReplaceAll(strings.Join(strings.Fields(jobs["create-release"].If), " "), "( ", "(")
+	if strings.Contains(cond, "always()") || !strings.HasPrefix(cond, "!cancelled() && needs.check-ref.outputs.private != 'true' && ") {
+		t.Fatalf("create-release condition does not fail closed: %q", cond)
+	}
+	for _, gate := range []string{"build-linux", "build-darwin"} {
+		if !strings.Contains(cond, "needs."+gate+".result == 'success' &&") {
+			t.Errorf("create-release can run without %s succeeding: %q", gate, cond)
+		}
+	}
+	public := "(needs.check-ref.outputs.historical == 'true' || ("
+	for i, gate := range []string{"lint", "update-swagger", "unit-tests", "vulncheck", "push-docker", "docker-scout", "e2e-tests"} {
+		if i > 0 {
+			public += " && "
+		}
+		public += "needs." + gate + ".result == 'success'"
+	}
+	public += "))"
+	if !strings.HasSuffix(cond, public) {
+		t.Fatalf("create-release does not require every gate on a public release:\n got %q\nwant suffix %q", cond, public)
+	}
+	if h, _ := jobs["create-release"].With["historical"].(string); h != "${{ needs.check-ref.outputs.historical == 'true' }}" {
+		t.Errorf("create-release does not hand the mode to GoReleaser: historical=%q", h)
+	}
+}
+
+// Historical mode is decided only by the exact marker line in the tagged
+// tree's .github/release-line.env; any other content, or no file, is a
+// normal release.
+func TestHistoricalModeMarker(t *testing.T) {
+	steps := map[string]releaseStep{}
+	jobs := readReleaseWorkflow(t, "create-release.yaml")
+	steps["create-release"], _ = releaseStepByName(t, jobs["check-ref"], "Decide historical mode")
+	bt := readReleaseWorkflow(t, "build-test.yaml")
+	steps["build-test"], _ = releaseStepByName(t, bt["mode"], "Decide historical mode")
+	cases := []struct {
+		name, env string
+		want      string
+	}{
+		{"no marker file", "", "false"},
+		{"historical line", "RELEASE_HISTORICAL=true\nRELEASE_GOTOOLCHAIN=go1.21.11\n", "true"},
+		{"marker off", "RELEASE_HISTORICAL=false\n", "false"},
+		{"marker in a comment", "# RELEASE_HISTORICAL=true\n", "false"},
+	}
+	for wf, step := range steps {
+		for _, c := range cases {
+			t.Run(wf+"/"+c.name, func(t *testing.T) {
+				dir := t.TempDir()
+				if c.env != "" {
+					if err := os.MkdirAll(filepath.Join(dir, ".github"), 0o755); err != nil {
+						t.Fatal(err)
+					}
+					if err := os.WriteFile(filepath.Join(dir, ".github", "release-line.env"), []byte(c.env), 0o600); err != nil {
+						t.Fatal(err)
+					}
+				}
+				out := filepath.Join(dir, "output")
+				cmd := exec.Command("bash", "-e", "-o", "pipefail", "-c", step.Run)
+				cmd.Dir = dir
+				cmd.Env = append(os.Environ(), "GITHUB_OUTPUT="+out)
+				if b, err := cmd.CombinedOutput(); err != nil {
+					t.Fatalf("%v: %s", err, b)
+				}
+				b, _ := os.ReadFile(out)
+				if got := string(b); got != "historical="+c.want+"\n" {
+					t.Fatalf("outputs %q, want historical=%s", got, c.want)
+				}
+			})
+		}
+	}
+	// Build and Test on a historical line builds the release binaries
+	// instead of running the checks.
+	for _, name := range []string{"lint", "vulncheck", "update-swagger", "unit-tests", "build-docker"} {
+		if j := bt[name]; j.If != "needs.mode.outputs.historical != 'true'" || !slices.Contains(releaseNeeds(t, j), "mode") {
+			t.Errorf("build-test %s does not skip on a historical line: if=%q", name, j.If)
+		}
+	}
+	for name, uses := range map[string]string{"build-linux-historical": "./.github/workflows/binaries-linux.yaml", "build-darwin-historical": "./.github/workflows/binaries-darwin.yaml"} {
+		if j := bt[name]; j.Uses != uses || j.If != "needs.mode.outputs.historical == 'true'" {
+			t.Errorf("build-test %s: uses=%q if=%q", name, j.Uses, j.If)
+		}
+	}
+}
+
+// A historical release never moves the Homebrew cask and gets no changelog.
+func TestHistoricalReleaseSkipsHomebrew(t *testing.T) {
+	jobs := readReleaseWorkflow(t, "exec-goreleaser.yaml")
+	step, _ := releaseStepByName(t, jobs["build-release"], "Determine goreleaser skip flags")
+	for _, c := range []struct{ historical, skipRelease, want string }{
+		{"false", "", "fury"},
+		{"true", "", "fury,homebrew"},
+		{"false", "true", "fury,homebrew"},
+	} {
+		out := filepath.Join(t.TempDir(), "output")
+		cmd := exec.Command("bash", "-e", "-o", "pipefail", "-c", step.Run)
+		cmd.Env = append(os.Environ(), "GITHUB_OUTPUT="+out, "HISTORICAL="+c.historical, "SKIP_GITHUB_RELEASE="+c.skipRelease)
+		if b, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("%v: %s", err, b)
+		}
+		if b, _ := os.ReadFile(out); string(b) != "flags="+c.want+"\n" {
+			t.Errorf("historical=%s skip_release=%q: %q, want flags=%s", c.historical, c.skipRelease, b, c.want)
+		}
+	}
+	if h, _ := step.Env["HISTORICAL"].(string); h != "${{ inputs.historical && 'true' || 'false' }}" {
+		t.Errorf("skip flags read HISTORICAL from %q", h)
+	}
+	run, _ := releaseStepByName(t, jobs["build-release"], "Run GoReleaser")
+	if h, _ := run.Env["RELEASE_HISTORICAL"].(string); h != "${{ inputs.historical && 'true' || '' }}" {
+		t.Errorf("GoReleaser gets RELEASE_HISTORICAL=%q", h)
+	}
+	b, err := os.ReadFile(filepath.Join("..", ".goreleaser", "release.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(b), `disable: '{{ if index .Env "RELEASE_HISTORICAL" }}{{ .Env.RELEASE_HISTORICAL }}{{ else }}false{{ end }}'`) {
+		t.Error("the changelog is not disabled for a historical release")
+	}
+}
+
+// A historical line pins its original Go toolchain through make, which passes
+// it into the goreleaser-cross container; without the marker file nothing
+// changes.
+func TestHistoricalToolchainPin(t *testing.T) {
+	b, err := os.ReadFile(filepath.Join("..", "make", "build.mk"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	mk := string(b)
+	if !strings.Contains(mk, "\n-include .github/release-line.env\n") {
+		t.Fatal("make/build.mk does not read .github/release-line.env")
+	}
+	for _, target := range []string{"build-all:", "build-local:", "release-snapshot:", "release:"} {
+		_, rest, ok := strings.Cut(mk, "\n"+target+"\n")
+		if !ok {
+			t.Fatalf("make/build.mk: missing %s target", target)
+		}
+		recipe, _, _ := strings.Cut(rest, "\n\n")
+		if !strings.Contains(recipe, "$(GOTOOLCHAIN_ENV) ") {
+			t.Errorf("make/build.mk %s does not pass the line's Go toolchain into the container", target)
 		}
 	}
 }
@@ -426,8 +580,8 @@ func TestPublishPackagesOnlySkipsDownstream(t *testing.T) {
 		if !ok {
 			t.Fatalf("missing job %s", name)
 		}
-		if j.If != "github.repository == 'burnt-labs/xion' && !inputs.packages_only" {
-			t.Errorf("%s runs on a packages-only dispatch: if=%q", name, j.If)
+		if j.If != "github.repository == 'burnt-labs/xion' && !inputs.packages_only && needs.resolve-tag.outputs.historical != 'true'" {
+			t.Errorf("%s runs on a packages-only dispatch or a historical release: if=%q", name, j.If)
 		}
 	}
 	goreleaser, _ := releaseStepByName(t, jobs["publish-fury"], "Run GoReleaser (packages)")
@@ -509,7 +663,8 @@ func TestPrivateReleaseKeepsGates(t *testing.T) {
 		if !ok {
 			t.Fatalf("missing job %s", name)
 		}
-		if j.If != "" {
+		// A private build never carries the historical-line marker.
+		if j.If != "" && j.If != historicalSkip {
 			t.Errorf("%s is skipped for a private build: if=%q", name, j.If)
 		}
 	}
@@ -736,5 +891,90 @@ func TestPrivateModuleActionKeepsPreexistingHostNetrc(t *testing.T) {
 				t.Fatalf("host netrc was created: %q", got)
 			}
 		})
+	}
+}
+
+// A historical release (the tag's tree carries the release-line marker, or a
+// stable tag of a major below the latest release's) runs only Resolve Release
+// Tag: no Gemfury, xion-types, xion-assets or network-upgrade dispatch. An rc
+// keeps its testnet dispatches, and a failed read of the latest release fails
+// the run rather than publishing.
+func TestPublishHistoricalGuard(t *testing.T) {
+	jobs := readReleaseWorkflow(t, "publish-release.yaml")
+	step, _ := releaseStepByName(t, jobs["resolve-tag"], "Decide historical mode")
+	cases := []struct {
+		name, tag, rc, env, latest string
+		want                       string // "" = the step must fail
+	}{
+		{"old major, no marker", "v4.0.2", "false", "", "v34.0.0", "true"},
+		{"current major patch", "v34.0.1", "false", "", "v34.0.0", "false"},
+		{"next major", "v35.0.0", "false", "", "v34.0.0", "false"},
+		{"rc of a newer major", "v35.0.0-rc5", "true", "", "v34.0.0", "false"},
+		{"rc of an older major", "v33.0.3-rc1", "true", "", "v34.0.0", "false"},
+		{"marker on the current major", "v34.0.1", "false", "RELEASE_HISTORICAL=true\n", "v34.0.0", "true"},
+		{"marker on an rc", "v34.0.1-rc1", "true", "RELEASE_HISTORICAL=true\n", "v34.0.0", "true"},
+		{"latest unreadable", "v34.0.1", "false", "", "", ""},
+		{"latest not a tag", "v4.0.2", "false", "", "null", ""},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			dir := t.TempDir()
+			if c.env != "" {
+				if err := os.MkdirAll(filepath.Join(dir, ".github"), 0o755); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(filepath.Join(dir, ".github", "release-line.env"), []byte(c.env), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			bin := filepath.Join(dir, "bin")
+			if err := os.MkdirAll(bin, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			stub := "#!/usr/bin/env bash\nprintf '%s\\n' '" + c.latest + "'\n"
+			if c.latest == "" {
+				stub = "#!/usr/bin/env bash\necho 'HTTP 502' >&2\nexit 1\n"
+			}
+			if err := os.WriteFile(filepath.Join(bin, "gh"), []byte(stub), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			out := filepath.Join(dir, "output")
+			cmd := exec.Command("bash", "-e", "-o", "pipefail", "-c", step.Run)
+			cmd.Dir = dir
+			cmd.Env = append(os.Environ(), "PATH="+bin+":"+os.Getenv("PATH"), "GITHUB_OUTPUT="+out,
+				"GITHUB_REPOSITORY=burnt-labs/xion", "TAG="+c.tag, "IS_RC="+c.rc)
+			b, err := cmd.CombinedOutput()
+			if c.want == "" {
+				if err == nil {
+					t.Fatalf("published without reading the latest release: %s", b)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("%v: %s", err, b)
+			}
+			if got, _ := os.ReadFile(out); string(got) != "historical="+c.want+"\n" {
+				t.Fatalf("outputs %q, want historical=%s", got, c.want)
+			}
+		})
+	}
+	for _, name := range []string{"publish-fury", "trigger-types", "update-chain-registry", "upgrade-network"} {
+		if !strings.HasSuffix(jobs[name].If, " && needs.resolve-tag.outputs.historical != 'true'") {
+			t.Errorf("%s runs for a historical release: if=%q", name, jobs[name].If)
+		}
+	}
+	// verify-installers checks what publish-fury uploaded, so it must skip
+	// with it.
+	if !slices.Contains(releaseNeeds(t, jobs["verify-installers"]), "publish-fury") {
+		t.Error("verify-installers does not wait for publish-fury")
+	}
+	for name, j := range jobs {
+		if name != "resolve-tag" && !slices.Contains(releaseNeeds(t, j), "resolve-tag") && !slices.Contains(releaseNeeds(t, j), "publish-fury") {
+			t.Errorf("%s does not depend on the resolved mode", name)
+		}
+	}
+	checkout, _ := releaseStepByName(t, jobs["resolve-tag"], "Check out the release-line marker")
+	if ref, _ := checkout.With["ref"].(string); ref != "refs/tags/${{ steps.tag.outputs.tag }}" {
+		t.Errorf("the marker is read from %q, not the release tag", ref)
 	}
 }

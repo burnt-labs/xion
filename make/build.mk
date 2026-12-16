@@ -25,6 +25,13 @@ GORELEASER_RELEASE ?= false
 GORELEASER_SKIP_FLAGS ?= ""
 XION_IMAGE ?= xiond:local
 
+# A historical release line (ENG-2238) carries .github/release-line.env, which
+# pins the Go toolchain that line was originally released with. The
+# goreleaser-cross image's go command downloads and runs that toolchain when
+# GOTOOLCHAIN names it. Without the file (every current line) nothing changes.
+-include .github/release-line.env
+GOTOOLCHAIN_ENV := $(if $(RELEASE_GOTOOLCHAIN),--env GOTOOLCHAIN=$(RELEASE_GOTOOLCHAIN),)
+
 # A go.mod that pulls the private security forks (modules named *_priv or
 # *_private) needs GOPRIVATE and credentials inside the goreleaser container.
 # Both stay empty for a public build, so these targets are identical in xion
@@ -120,6 +127,7 @@ endif
 build-all:
 	$(DOCKER) run --rm \
 		--env NODISTDIR=false \
+		$(GOTOOLCHAIN_ENV) \
 		--env GOPRIVATE=$(GOPRIVATE) \
 		$(NETRC_MOUNT) \
 		--env GORELEASER_CURRENT_TAG \
@@ -134,6 +142,7 @@ build-local:
 		--env GOOS=$(GOOS) \
 		--env GOARCH=$(GOARCH) \
 		--env NODISTDIR=true \
+		$(GOTOOLCHAIN_ENV) \
 		--env GORELEASER_KEY=$(GORELEASER_KEY) \
 		--env GORELEASER_CURRENT_TAG \
 		--env GOPRIVATE=$(GOPRIVATE) \
@@ -172,6 +181,7 @@ build-heighliner build-heighliner-amd64 build-heighliner-arm64:
 release-snapshot:
 	$(DOCKER) run --rm \
 		--env "GORELEASER_KEY=$(GORELEASER_KEY)" \
+		$(GOTOOLCHAIN_ENV) \
 		--volume $(CURDIR):/root/go/src/github.com/burnt-network/xion \
 		--workdir /root/go/src/github.com/burnt-network/xion \
 		$(GORELEASER_CROSS_IMAGE):$(GORELEASER_CROSS_VERSION) \
@@ -180,6 +190,7 @@ release-snapshot:
 release:
 	$(DOCKER) run --rm \
 		--env "GORELEASER_KEY=$(GORELEASER_KEY)" \
+		$(GOTOOLCHAIN_ENV) \
 		--volume $(CURDIR):/root/go/src/github.com/burnt-network/xion \
 		--workdir /root/go/src/github.com/burnt-network/xion \
 		$(GORELEASER_CROSS_IMAGE):$(GORELEASER_CROSS_VERSION) \
