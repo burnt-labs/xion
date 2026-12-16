@@ -268,6 +268,21 @@ func TestHistoricalToolchainPin(t *testing.T) {
 		if !strings.Contains(recipe, "$(GOTOOLCHAIN_ENV) ") {
 			t.Errorf("make/build.mk %s does not pass the line's Go toolchain into the container", target)
 		}
+		// The two compiling targets also link the Rust unwinder for a
+		// historical line.
+		if (target == "build-all:" || target == "build-local:") && !strings.Contains(recipe, "$(HISTORICAL_BUILD_ENV) ") {
+			t.Errorf("make/build.mk %s does not pass the historical link flags", target)
+		}
+	}
+	if !strings.Contains(mk, "\nHISTORICAL_BUILD_ENV := $(if $(filter true,$(RELEASE_HISTORICAL)),--env XION_EXTRA_EXTLDFLAGS=-lunwind,)\n") {
+		t.Error("make/build.mk does not link libunwind for a historical line only")
+	}
+	b, err = os.ReadFile(filepath.Join("..", ".goreleaser", "build.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(b), `-extldflags '-static -lm -Wl,-z,stack-size=8388608{{ with index .Env "XION_EXTRA_EXTLDFLAGS" }} {{ . }}{{ end }}'`) {
+		t.Error(".goreleaser/build.yaml does not append XION_EXTRA_EXTLDFLAGS to the Linux link")
 	}
 }
 

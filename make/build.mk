@@ -31,6 +31,12 @@ XION_IMAGE ?= xiond:local
 # GOTOOLCHAIN names it. Without the file (every current line) nothing changes.
 -include .github/release-line.env
 GOTOOLCHAIN_ENV := $(if $(RELEASE_GOTOOLCHAIN),--env GOTOOLCHAIN=$(RELEASE_GOTOOLCHAIN),)
+# wasmvm's musl archives leave the Rust unwinder undefined (_Unwind_*,
+# __register_frame). The original Alpine builds of the historical lines took it
+# from libgcc; current lines get Zig's LLVM libunwind through barretenberg's
+# -lc++. A historical line asks the Zig link for libunwind directly
+# (.goreleaser/build.yaml appends XION_EXTRA_EXTLDFLAGS to -extldflags).
+HISTORICAL_BUILD_ENV := $(if $(filter true,$(RELEASE_HISTORICAL)),--env XION_EXTRA_EXTLDFLAGS=-lunwind,)
 
 # wasmvm v1 (historical lines v4 to v9) links one archive name,
 # libwasmvm_muslc.a, on both Linux architectures, so the build hook in
@@ -136,6 +142,7 @@ build-all:
 	$(DOCKER) run --rm \
 		--env NODISTDIR=false \
 		$(GOTOOLCHAIN_ENV) \
+		$(HISTORICAL_BUILD_ENV) \
 		--env GOPRIVATE=$(GOPRIVATE) \
 		$(NETRC_MOUNT) \
 		--env GORELEASER_CURRENT_TAG \
@@ -151,6 +158,7 @@ build-local:
 		--env GOARCH=$(GOARCH) \
 		--env NODISTDIR=true \
 		$(GOTOOLCHAIN_ENV) \
+		$(HISTORICAL_BUILD_ENV) \
 		--env GORELEASER_KEY=$(GORELEASER_KEY) \
 		--env GORELEASER_CURRENT_TAG \
 		--env GOPRIVATE=$(GOPRIVATE) \

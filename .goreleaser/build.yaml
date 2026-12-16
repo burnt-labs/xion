@@ -59,7 +59,7 @@ builds:
       - -linkmode=external
       - >-
         {{- if eq .Os "linux" -}}
-          -extldflags '-static -lm -Wl,-z,stack-size=8388608'
+          -extldflags '-static -lm -Wl,-z,stack-size=8388608{{ with index .Env "XION_EXTRA_EXTLDFLAGS" }} {{ . }}{{ end }}'
         {{- end }}
     mod_timestamp: "{{ .CommitTimestamp }}"
     tags:
