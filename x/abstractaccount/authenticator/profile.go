@@ -11,6 +11,9 @@ type Profile struct {
 	// EthAddressStrict: true = require "0x" prefix and length 42, lowercase before hex decode (code 55 source);
 	// false = hex-decode address[2:] as-is, reject if len(address) < 2 (code 5/1 source).
 	EthAddressStrict bool
+	// PasskeyDisabled: the code refuses every Passkey credential before
+	// verifying it (mainnet code 5 panics on every Passkey credential).
+	PasskeyDisabled bool
 }
 
 // profiles lists every deployed account code native verification knows,
@@ -35,6 +38,18 @@ func init() {
 			panic("authenticator: malformed profile checksum for " + p.name)
 		}
 		profiles[p.checksum] = Profile{Name: p.name, Checksum: checksum, EthAddressStrict: p.ethStrict}
+	}
+
+	// codes that refuse every Passkey credential
+	for _, checksum := range []string{
+		"fefa4d0c57f6ca47a5d89c6f077a176d26027db4eefa758a929dd4c4aaf17d1b", // mainnet-5
+	} {
+		p, ok := profiles[checksum]
+		if !ok {
+			panic("authenticator: no profile for checksum " + checksum)
+		}
+		p.PasskeyDisabled = true
+		profiles[checksum] = p
 	}
 }
 
