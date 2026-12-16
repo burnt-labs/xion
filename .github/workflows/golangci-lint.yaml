@@ -30,6 +30,12 @@ jobs:
         with:
           token: ${{ secrets.PRIVATE_MODULES_TOKEN }}
 
+      # Since go1.26.11, cmd/go checks every archive on a #cgo LDFLAGS -L path
+      # while loading packages, and the barretenberg-go module ships an LFS
+      # pointer there, so type checking needs the real archive.
+      - name: Download libbarretenberg
+        run: make barretenberg-build-wrapper
+
       - name: golangci-lint-xiond
         uses: golangci/golangci-lint-action@v9
         with:

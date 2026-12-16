@@ -17,6 +17,7 @@ import (
 
 	sdktypes "github.com/cosmos/cosmos-sdk/types"
 
+	"github.com/burnt-labs/xion/internal/gaspanic"
 	"github.com/burnt-labs/xion/x/xion/types"
 )
 
@@ -35,6 +36,7 @@ func (k Keeper) WebAuthNVerifyRegister(ctx context.Context, request *types.Query
 	// Recover from panics to prevent DoS attacks with malformed WebAuthn data
 	defer func() {
 		if r := recover(); r != nil {
+			gaspanic.Rethrow(r)
 			response = nil
 			err = errorsmod.Wrap(types.ErrNoValidWebAuth, fmt.Sprintf("panic during WebAuthn verification: %v", r))
 		}
@@ -85,6 +87,7 @@ func (k Keeper) WebAuthNVerifyAuthenticate(ctx context.Context, request *types.Q
 	// Recover from panics to prevent DoS attacks with malformed WebAuthn data
 	defer func() {
 		if r := recover(); r != nil {
+			gaspanic.Rethrow(r)
 			response = nil
 			err = errorsmod.Wrap(types.ErrNoValidWebAuth, fmt.Sprintf("panic during WebAuthn verification: %v", r))
 		}
@@ -176,12 +179,9 @@ func validateAttestation(rawAuthData []byte) error {
 	a.Flags = protocol.AuthenticatorFlags(rawAuthData[32])
 	a.Counter = binary.BigEndian.Uint32(rawAuthData[33:37])
 
-	remaining := len(rawAuthData) - minAuthDataLength
-
-	if a.Flags.HasExtensions() {
-		if remaining != 0 && len(rawAuthData)-remaining > len(rawAuthData) {
-			return fmt.Errorf("raw auth data seems to be malformed")
-		}
+	// The ED flag says extension data follows the fixed-length header.
+	if a.Flags.HasExtensions() && len(rawAuthData) == minAuthDataLength {
+		return fmt.Errorf("extensions flag set but extension data is missing")
 	}
 	return nil
 }

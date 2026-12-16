@@ -99,7 +99,11 @@ func (k *Keeper) InitGenesis(ctx context.Context, data *types.GenesisState) erro
 		return err
 	}
 	for _, revoked := range data.RevokedPubkeys {
-		if err := k.RevokedKeys.Set(ctx, revoked, true); err != nil {
+		canonical, err := types.CanonicalRevokedPubKey(revoked, params.MaxPubkeySizeBytes)
+		if err != nil {
+			return err
+		}
+		if err := k.RevokedKeys.Set(ctx, canonical, true); err != nil {
 			return err
 		}
 	}
@@ -171,6 +175,24 @@ func (k *Keeper) ExportGenesis(ctx context.Context) *types.GenesisState {
 		Params:         params,
 		RevokedPubkeys: revokedPubKeys,
 	}
+}
+
+// ValidateVKeyAuthority checks that the verification key with the given ID
+// exists and is controlled by the module authority. Authenticate verifies
+// proofs against that key, so only the module authority may be able to replace
+// it. A record with an empty authority (keys loaded at genesis) counts as
+// controlled by the module authority.
+func (k Keeper) ValidateVKeyAuthority(ctx context.Context, id uint64) error {
+	vkey, err := k.ZkKeeper.GetVKeyByID(ctx, id)
+	if err != nil {
+		return err
+	}
+
+	if vkey.Authority != "" && vkey.Authority != k.authority {
+		return errors.Wrapf(types.ErrVKeyAuthority, "verification key %d is controlled by %s, expected %s", id, vkey.Authority, k.authority)
+	}
+
+	return nil
 }
 
 // GetParams returns the module parameters or defaults when unset.

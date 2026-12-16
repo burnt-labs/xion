@@ -28,4 +28,5 @@ var (
 	ErrNoDkimPubKey          = errorsmod.Register(ModuleName, 1116, "no DKIM public key found for the given domain and poseidon hash")
 	ErrEmailHostMismatch     = errorsmod.Register(ModuleName, 1117, "email host does not match any of the allowed email hosts")
 	ErrProofTooLarge         = errorsmod.Register(ModuleName, 1118, "proof size exceeds maximum allowed bytes")
+	ErrVKeyAuthority         = errorsmod.Register(ModuleName, 1119, "verification key is not controlled by the module authority")
 )

@@ -27,6 +27,7 @@ jobs:
           - { dir: "app", type: "AppTreasury" }
           - { dir: "app", type: "AppUpdateTreasury" }
           - { dir: "app", type: "AppUpgradeNetwork$" }
+          - { dir: "app", type: "AppUpgradeNetworkWithFeatures$", timeout: "20m" }
           - { dir: "dkim", type: "DKIMModule" }
           - { dir: "dkim", type: "DKIMGovernance" }
           - { dir: "dkim", type: "DKIMPubKeyMaxSize" }
@@ -34,7 +35,7 @@ jobs:
           - { dir: "indexer", type: "IndexerAuthz" }
           - { dir: "indexer", type: "IndexerFeeGrant" }
           - { dir: "indexer", type: "IndexerNonConsensusCritical" }
-          # - {dir: "ibc", type: "IBC"}
+          - { dir: "ibc", type: "IBCUpgrade$", timeout: "30m" }
           - { dir: "ibc", type: "IBCMinFeeMultiDenom" }
           - { dir: "ibc", type: "IBCPacketForward" }
           - { dir: "jwk", type: "JWKAlgorithmConfusion" }
@@ -107,8 +108,13 @@ jobs:
         env:
           E2E_SKIP_CLEANUP: true
           XION_IMAGE: local/xion:${{ matrix.os }}-${{ matrix.arch }}
+          # The upgrade suites (AppUpgradeNetwork*, IBCUpgrade) start from this image
+          # instead of whatever GitHub marks as the latest release, and fail rather
+          # than skip if it already contains the upgrade. Keep it on the release the
+          # networks run before this line's upgrade (v34 for the v35 upgrade).
+          XION_FROM_IMAGE: ghcr.io/burnt-labs/xion/xion:34.0.0
           # The upgrade tests look up the latest release on api.github.com; unauthenticated
           # calls from shared runner IPs hit the per-IP rate limit and fail with 403.
           GITHUB_TOKEN: ${{ github.token }}
         run: |
-          make test-run TEST_NAME=Test${{ matrix.test.type }} DIR_NAME=${{ matrix.test.dir }}
+          make test-run TEST_NAME=Test${{ matrix.test.type }} DIR_NAME=${{ matrix.test.dir }} TEST_TIMEOUT=${{ matrix.test.timeout || '10m' }}

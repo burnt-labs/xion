@@ -21,6 +21,7 @@ import (
 	authtypes "github.com/cosmos/cosmos-sdk/x/auth/types"
 	govtypes "github.com/cosmos/cosmos-sdk/x/gov/types"
 
+	"github.com/burnt-labs/xion/internal/gaspanic"
 	"github.com/burnt-labs/xion/x/zk/types"
 )
 
@@ -246,6 +247,7 @@ func (k *Keeper) Verify(ctx context.Context, proof *parser.CircomProof, vkey *pa
 	func() {
 		defer func() {
 			if r := recover(); r != nil {
+				gaspanic.Rethrow(r)
 				k.logger.Error("panic during groth16 verification", "panic", r)
 				verifyErr = errors.Wrap(types.ErrInvalidRequest, "internal error during proof verification")
 			}
@@ -279,6 +281,7 @@ func (k *Keeper) VerifyGnark(ctx context.Context, proofBytes []byte, vkeyBytes [
 	func() {
 		defer func() {
 			if r := recover(); r != nil {
+				gaspanic.Rethrow(r)
 				k.logger.Error("panic during gnark groth16 verification", "panic", r)
 				verifyErr = errors.Wrap(types.ErrInvalidRequest, "internal error during proof verification")
 			}
@@ -288,6 +291,18 @@ func (k *Keeper) VerifyGnark(ctx context.Context, proofBytes []byte, vkeyBytes [
 		vk := groth16.NewVerifyingKey(ecc.BN254)
 		if _, err := vk.ReadFrom(bytes.NewReader(vkeyBytes)); err != nil {
 			verifyErr = errors.Wrapf(types.ErrInvalidVKey, "failed to parse gnark vkey: %v", err)
+			return
+		}
+
+		// Check the witness header against the key and the payload before
+		// decoding: the decoder allocates from the declared length.
+		nbPublic, err := gnarkPublicWitnessLen(vk)
+		if err != nil {
+			verifyErr = errors.Wrapf(types.ErrInvalidVKey, "failed to parse gnark vkey: %v", err)
+			return
+		}
+		if err := checkGnarkPublicWitness(publicInputsBytes, nbPublic); err != nil {
+			verifyErr = errors.Wrapf(types.ErrInvalidRequest, "failed to unmarshal public inputs: %v", err)
 			return
 		}
 

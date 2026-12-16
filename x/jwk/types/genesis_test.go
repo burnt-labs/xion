@@ -1,6 +1,7 @@
 package types_test
 
 import (
+	"crypto/sha256"
 	"strings"
 	"testing"
 
@@ -188,6 +189,83 @@ func TestGenesisState_Validate(t *testing.T) {
 			},
 			valid: false,
 		},
+		{
+			desc: "valid audience claims and retired names",
+			genState: &types.GenesisState{
+				Params: types.DefaultParams(),
+				AudienceClaimList: []types.AudienceClaimEntry{
+					{AudHash: hashOf("app-one"), Signer: adminAddr},
+					{AudHash: hashOf("app-two"), Signer: adminAddr},
+				},
+				RetiredAudienceList: []types.AudienceClaimEntry{
+					// A retired name the authority has claimed again appears in both lists.
+					{AudHash: hashOf("app-one"), Signer: adminAddr},
+				},
+			},
+			valid: true,
+		},
+		{
+			desc: "audience claim hash is not 32 bytes",
+			genState: &types.GenesisState{
+				Params: types.DefaultParams(),
+				AudienceClaimList: []types.AudienceClaimEntry{
+					{AudHash: []byte("short"), Signer: adminAddr},
+				},
+			},
+			valid: false,
+		},
+		{
+			desc: "audience claim signer is not a valid address",
+			genState: &types.GenesisState{
+				Params: types.DefaultParams(),
+				AudienceClaimList: []types.AudienceClaimEntry{
+					{AudHash: hashOf("app-one"), Signer: "invalid-address"},
+				},
+			},
+			valid: false,
+		},
+		{
+			desc: "duplicated audience claim",
+			genState: &types.GenesisState{
+				Params: types.DefaultParams(),
+				AudienceClaimList: []types.AudienceClaimEntry{
+					{AudHash: hashOf("app-one"), Signer: adminAddr},
+					{AudHash: hashOf("app-one"), Signer: adminAddr},
+				},
+			},
+			valid: false,
+		},
+		{
+			desc: "retired audience hash is not 32 bytes",
+			genState: &types.GenesisState{
+				Params: types.DefaultParams(),
+				RetiredAudienceList: []types.AudienceClaimEntry{
+					{AudHash: nil, Signer: adminAddr},
+				},
+			},
+			valid: false,
+		},
+		{
+			desc: "retired audience signer is not a valid address",
+			genState: &types.GenesisState{
+				Params: types.DefaultParams(),
+				RetiredAudienceList: []types.AudienceClaimEntry{
+					{AudHash: hashOf("app-one"), Signer: ""},
+				},
+			},
+			valid: false,
+		},
+		{
+			desc: "duplicated retired audience",
+			genState: &types.GenesisState{
+				Params: types.DefaultParams(),
+				RetiredAudienceList: []types.AudienceClaimEntry{
+					{AudHash: hashOf("app-one"), Signer: adminAddr},
+					{AudHash: hashOf("app-one"), Signer: adminAddr},
+				},
+			},
+			valid: false,
+		},
 		// this line is used by starport scaffolding # types/genesis/testcase
 	}
 	for _, tc := range tests {
@@ -200,4 +278,9 @@ func TestGenesisState_Validate(t *testing.T) {
 			}
 		})
 	}
+}
+
+func hashOf(aud string) []byte {
+	sum := sha256.Sum256([]byte(aud))
+	return sum[:]
 }

@@ -89,6 +89,17 @@ On every rc release:
 
 - When creating a temporary application home for `app.NewWasmApp` in `cmd/xiond/root.go`, defer `os.RemoveAll` in the caller that uses the directory (such as `NewRootCmd`), after successful creation; do not defer removal inside a helper that returns the path. Keep the directory alive until application initialization and command construction finish.
 
+## Commits, merges and branch history
+
+These rules apply in xion, xion_private and every fork, to people, bots and automation alike. The `protected-history` ruleset enforces the server-side parts on `main` and `release/**`. It has no bypass, admins included.
+
+- **Sign every commit, including local ones.** Keep `commit.gpgsign` and `tag.gpgsign` on, and never turn them off for a commit you "will fix later". If signing fails, stop and fix the signing setup. Don't commit without it.
+- **Never push an unsigned commit to any branch,** work branches included. GitHub rejects unsigned commits on `main` and `release/**`, but an unsigned commit on a work branch still reaches them through a merge.
+- **Never add attribution.** No `Co-authored-by`, `Signed-off-by`, `Claude-Session` or any other attribution trailer, and no tool or model credit in the message. Credit people in the PR description if needed. Coding tools that add trailers by default must have that setting turned off.
+- **Squash-merge PRs.** A work PR into `release/vN` is squashed. The only merge commit is `release/vN` → `main`, and nothing else merges into `main`. Rebase merges are turned off. Never use "Update branch" (`gh pr update-branch`) or any other GitHub write that creates a commit we didn't sign.
+- **Never force-push or delete `main` or `release/**`.** History on those branches is final, so fix mistakes forward with a new PR. Rewriting it requires removing the ruleset, and that is twiceburnt's decision.
+- **Commits authored by bots or Actions don't land on `main` or `release/**`.** A workflow that needs to commit signs with a key we hold or opens a PR for a person to sign.
+
 ## Public and private repositories
 
 `burnt-labs/xion` is the public repository. `burnt-labs/xion_private` holds work that cannot be public yet (embargoed security fixes and anything else that references private repositories).
@@ -101,3 +112,9 @@ On every rc release:
 - **Forks follow upstream.** Private forks of upstream repositories (wasmd, wasmvm and similar) mirror the public fork and upstream branch for branch and tag for tag. Embargoed upstream security branches and `-rc` tags are mirrored exactly as they are from the `sec-cosmos` repositories (`security/<line>`). Our own changes on top of them live under the `xion/` prefix, the same way our public fork lines do: `xion/security/<line>` (for example `xion/security/v0.70.x` in wasmd_private). Only `security/*` and `xion/security/*` branches reference private repositories.
 - **Private releases carry `-sec` in the tag.** A tag cut from a `security/vXX` or `xion/security/<line>` branch has a `sec` marker, named after upstream's security repositories. Testnet release candidates are `-sec-rcN`, for example `v34.0.0-sec-rc1`; the final private build is `-sec`, for example `v34.0.0-sec`. A tag without the marker is a public release.
 - **All commits are always signed,** in xion, xion_private and every fork. No exceptions for private branches, sync commits or merge commits.
+
+## Learned rules
+
+<!-- tribunal:learned-rules:start -->
+- When changing module state or genesis handling, add an export/import round-trip test through `AppModule.ExportGenesis` and `AppModule.InitGenesis` (or the application's `ExportAppStateAndValidators` and fresh `InitChain`), not only keeper helpers; assert that security state such as revoked keys and claims survives, and that custom account types unpack correctly.
+<!-- tribunal:learned-rules:end -->

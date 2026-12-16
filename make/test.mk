@@ -3,6 +3,8 @@
 SIMAPP = ./app
 BINDIR ?= $(GOPATH)/bin
 export XION_IMAGE ?= xiond:local
+# TEST_TIMEOUT bounds one test-run; long suites (the upgrade tests) raise it.
+TEST_TIMEOUT ?= 10m
 
 # Target to ensure Docker image exists (only runs once when needed)
 .ensure-docker-image:
@@ -53,7 +55,7 @@ test-zk-all: .ensure-docker-image
 
 test-run: .ensure-docker-image
 	@echo "Running test: $(TEST_NAME) in directory: $(DIR_NAME)"
-	@cd ./e2e_tests/$(DIR_NAME) && go test -mod=readonly -tags='ledger test_ledger_mock' -ldflags="-w" -failfast -v -timeout 10m -run "$(TEST_NAME)" ./...
+	@cd ./e2e_tests/$(DIR_NAME) && go test -mod=readonly -tags='ledger test_ledger_mock' -ldflags="-w" -failfast -v -timeout $(TEST_TIMEOUT) -run "$(TEST_NAME)" ./...
 
 # Abstract Account Module Tests
 test-aa-basic:
@@ -121,13 +123,13 @@ test-app-update-treasury-params:
 	$(MAKE) test-run DIR_NAME=app TEST_NAME=TestAppUpdateTreasuryParams
 
 test-ibc-upgrade:
-	$(MAKE) test-run DIR_NAME=ibc TEST_NAME=TestIBCUpgrade
+	$(MAKE) test-run DIR_NAME=ibc TEST_NAME='^TestIBCUpgrade$$$$' TEST_TIMEOUT=30m
 
 test-app-upgrade-network:
 	$(MAKE) test-run DIR_NAME=app TEST_NAME='^TestAppUpgradeNetwork$$$$'
 
 test-app-upgrade-network-with-features:
-	$(MAKE) test-run DIR_NAME=app TEST_NAME=TestAppUpgradeNetworkWithFeatures
+	$(MAKE) test-run DIR_NAME=app TEST_NAME='^TestAppUpgradeNetworkWithFeatures$$$$' TEST_TIMEOUT=20m
 
 # DKIM Module Tests
 test-dkim-governance:
