@@ -118,6 +118,7 @@ func NewPostHandler(options PostHandlerOptions) (sdk.PostHandler, error) {
 	}
 
 	postDecorators := []sdk.PostDecorator{
+		abstractaccount.NewIndexReconcileDecorator(options.AbstractAccountKeeper),
 		abstractaccount.NewAfterTxDecorator(options.AbstractAccountKeeper),
 	}
 

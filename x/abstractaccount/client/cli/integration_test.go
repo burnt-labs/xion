@@ -55,7 +55,7 @@ func TestQueryParamsIntegration(t *testing.T) {
 		require.NotNil(t, queryCmd)
 
 		subCommands := queryCmd.Commands()
-		require.Len(t, subCommands, 3)
+		require.Len(t, subCommands, 5)
 
 		paramsSubCmd, _, findErr := queryCmd.Find([]string{"params"})
 		require.NoError(t, findErr)
@@ -85,7 +85,7 @@ func TestQueryCmdStructureIntegration(t *testing.T) {
 
 	// Test that subcommands are created with proper structure
 	subCommands := queryCmd.Commands()
-	require.Len(t, subCommands, 3)
+	require.Len(t, subCommands, 5)
 
 	paramsCmd, _, findErr := queryCmd.Find([]string{"params"})
 	require.NoError(t, findErr)
