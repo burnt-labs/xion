@@ -81,44 +81,31 @@ checksum:
 #     cmd: gpg2
 #     #- args: ["-u", "<key id, fingerprint, email, ...>", "--output", "${signature}", "--detach-sign", "${artifact}"]
 
-# Fury uploads handled by workflow step for better error handling
-# furies:
-#   - account: burnt
-#     disable: "{{ .IsSnapshot }}"
+# docs https://goreleaser.com/customization/fury/
+furies:
+  - account: burnt
+    disable: "{{ .IsSnapshot }}"
 
 # Docs: https://goreleaser.com/customization/homebrew/
-homebrew_casks:
-  - name: xiond
-    alternative_names:
-      - "xiond@{{ .Version }}"
-      - "xiond@{{ .Major }}"
+brews:
+  - alternative_names:
+      - xiond@{{ .Version }}
+      - xiond@{{ .Major }}
+    # Repository to push the generated files to.
+    skip_upload: false
     ids:
       - tgz
-    url:
-      template: "https://github.com/{{ .Env.RELEASE_OWNER }}/{{ .Env.RELEASE_REPO }}/releases/download/{{ .Tag }}/{{ .ArtifactName }}"
+    test: |
+      system "#{bin}/xiond version"
     commit_author:
-      name: github-actions[bot]
-      email: github-actions[bot]@users.noreply.github.com
-      signing:
-        enabled: true
-        key: "{{ .Env.GPG_FINGERPRINT }}"
-    commit_msg_template: "Brew cask update for {{ .ProjectName }} version {{ .Tag }}"
-    homepage: "https://xion.burnt.com/"
-    description: "Xiond is the Cosmos SDK based blockchain cli/daemon for the Xion Network."
-    # xiond is not notarized, so macOS kills a quarantined copy on launch.
-    # Docs: https://goreleaser.com/customization/publish/homebrew_casks/#signing-and-notarizing
-    hooks:
-      post:
-        install: |
-          if OS.mac?
-            system_command "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "#{staged_path}/xiond"]
-          end
-    skip_upload: auto
+      name: developer
+      email: 197779235+isburnt@users.noreply.github.com
+    directory: Formula
     repository:
       owner: burnt-labs
       name: homebrew-xion
-      branch: "{{ .ProjectName }}-v{{ .Version }}"
-      token: "{{ .Env.HOMEBREW_TAP_TOKEN }}"
+      branch: "{{.ProjectName}}-v{{.Version}}"
+      token: "{{ .Env.GORELEASER_ACCESS_TOKEN }}"
       pull_request:
         enabled: true
         draft: false
@@ -127,37 +114,36 @@ homebrew_casks:
           name: homebrew-xion
           branch: main
 
-# Docs: https://goreleaser.com/customization/sbom/
-sboms:
-  - artifacts: archive
-    cmd: syft
 
 # Docs: https://goreleaser.com/customization/changelog/
-changelog:
-  # A historical release line (ENG-2238) is tagged on a spine commit whose
-  # history holds every older line, so a changelog against the previous tag
-  # would list thousands of commits. Its release notes are written at publish.
-  disable: '{{ if index .Env "RELEASE_HISTORICAL" }}{{ .Env.RELEASE_HISTORICAL }}{{ else }}false{{ end }}'
-  groups:
-    - title: Features
-      regexp: '^.*?feat(\([[:word:]]+\))??!?:.+$'
-      order: 0
-    - title: Bug fixes
-      regexp: '^.*?(bug|fix)(\([[:word:]]+\))??!?:.+$'
-      order: 1
-    - title: Others
-      order: 999
+# changelog:
+  # disable: "{{ .Env.CREATE_CHANGELOG }}"
+  # ai:
+  #  use: openai
+  # groups:
+  # - title: Features
+  #   regexp: '^.*?feat(\([[:word:]]+\))??!?:.+$'
+  #   order: 0
+  # - title: "Bug fixes"
+  #   regexp: '^.*?(bug|fix)(\([[:word:]]+\))??!?:.+$'
+  #   order: 1
+  # - title: Others
+  #   order: 999
+  # filters:
+  #   exclude:
+  #     - '^revert:'
+    #include:
 
 # Docs: https://goreleaser.com/customization/release/
 release:
   github:
-    owner: "{{ .Env.RELEASE_OWNER }}"
-    name: "{{ .Env.RELEASE_REPO }}"
-  disable: "{{ if index .Env \"SKIP_GITHUB_RELEASE\" }}{{ .Env.SKIP_GITHUB_RELEASE }}{{ else }}false{{ end }}"
+    owner: burnt-labs
+    name: xion
   draft: true
   use_existing_draft: true
   replace_existing_artifacts: true
   prerelease: "true"
   make_latest: false
+  # disable: "{{ .Env.SKIP_GITHUB_RELEASE }}"
   mode: keep-existing
 
