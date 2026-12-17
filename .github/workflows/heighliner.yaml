@@ -10,11 +10,13 @@ concurrency:
 jobs:
   build-linux:
     name: Build Linux Binaries
+    if: github.repository == 'burnt-labs/xion'
     uses: ./.github/workflows/binaries-linux.yaml
     secrets: inherit
 
   build-heighliner:
     name: Build Heighliner ${{ matrix.os }}/${{ matrix.arch }}
+    if: github.repository == 'burnt-labs/xion'
     needs: build-linux
     runs-on: ${{ matrix.arch == 'arm64' && 'ubicloud-standard-2-arm' || 'ubicloud-standard-2' }}
 
@@ -81,6 +83,7 @@ jobs:
 
   push-heighliner:
     name: Push Heighliner Images
+    if: github.repository == 'burnt-labs/xion'
     needs: build-heighliner
     runs-on: ubicloud-standard-2
     permissions:
@@ -158,6 +161,7 @@ jobs:
 
   docker-scout:
     name: Docker Scout
+    if: github.repository == 'burnt-labs/xion'
     needs: build-heighliner
     uses: ./.github/workflows/docker-scout.yaml
     with:
