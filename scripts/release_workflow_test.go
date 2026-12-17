@@ -323,6 +323,57 @@ func TestWasmvmV1BuildAllSerial(t *testing.T) {
 	}
 }
 
+// A historical line can name a fallback module proxy in its release-line.env
+// (RELEASE_GOPROXY) for a go.sum entry that no longer resolves upstream. Both
+// compiling targets must pass it into the container, and a line without it
+// keeps the container's default GOPROXY.
+func TestHistoricalGoproxyFallback(t *testing.T) {
+	if _, err := exec.LookPath("make"); err != nil {
+		t.Skip("make not installed")
+	}
+	mk, err := filepath.Abs(filepath.Join("..", "make", "build.mk"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	const proxy = "https://proxy.golang.org,https://raw.githubusercontent.com/burnt-labs/xion/go-module-archive,direct"
+	for _, tc := range []struct {
+		name, env string
+		want      bool
+	}{
+		{"fallback proxy", "RELEASE_HISTORICAL=true\nRELEASE_GOTOOLCHAIN=go1.21.10\nRELEASE_GOPROXY=" + proxy + "\n", true},
+		{"historical without fallback", "RELEASE_HISTORICAL=true\nRELEASE_GOTOOLCHAIN=go1.21.10\n", false},
+		{"current line", "", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module example.com/line\n"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			if tc.env != "" {
+				if err := os.MkdirAll(filepath.Join(dir, ".github"), 0o755); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(filepath.Join(dir, ".github", "release-line.env"), []byte(tc.env), 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			for _, target := range []string{"build-all", "build-local"} {
+				out, err := exec.Command("make", "-s", "-n", "-C", dir, "-f", mk, target, "GOOS=linux", "GOARCH=amd64").Output()
+				if err != nil {
+					t.Fatalf("make -n %s: %v", target, err)
+				}
+				got := strings.Contains(string(out), "--env GOPROXY="+proxy+" ")
+				if got != tc.want {
+					t.Errorf("%s passes GOPROXY = %v, want %v:\n%s", target, got, tc.want, out)
+				}
+				if !tc.want && strings.Contains(string(out), "GOPROXY") {
+					t.Errorf("%s sets GOPROXY without a fallback:\n%s", target, out)
+				}
+			}
+		})
+	}
+}
+
 // The release-line marker checkouts run in jobs holding a write token, so they
 // use a reviewed commit rather than a movable tag.
 func TestHistoricalMarkerCheckoutPinned(t *testing.T) {
