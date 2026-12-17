@@ -34,12 +34,6 @@ jobs:
           go-version: ${{ env.GO_VERSION }}
           cache: false
 
-      - name: Configure access to private Go modules
-        uses: ./.github/actions/private-go-modules
-        with:
-          token: ${{ secrets.PRIVATE_MODULES_TOKEN }}
-          keep-credentials: true
-
       - name: Build Linux Binary
         env:
           GORELEASER_KEY: ${{ secrets.GORELEASER_KEY }}
@@ -54,28 +48,9 @@ jobs:
           # A glibc static link "succeeds" with calls that still need glibc's
           # shared libraries at runtime; the musl build must have none.
           if grep -q 'statically linked applications requires' "${RUNNER_TEMP}/build.log"; then
-            # A historical line with RELEASE_BARRETENBERG_GNU links linux/amd64
-            # statically against glibc, as its original release did
-            # (make/build.mk). glibc then warns about dlopen (Go's plugin
-            # package, used only by the rosetta command's plugin loader),
-            # getaddrinfo and getpwuid_r (wasmvm's Rust std); the node reaches
-            # none of them. Any other one still fails.
-            if [ "${{ matrix.arch }}" = amd64 ] && grep -qx 'RELEASE_BARRETENBERG_GNU=true' .github/release-line.env 2>/dev/null; then
-              unexpected=$(grep -o "Using '[A-Za-z0-9_]*' in statically linked" "${RUNNER_TEMP}/build.log" \
-                | grep -v -e "'dlopen'" -e "'getaddrinfo'" -e "'getpwuid_r'" || true)
-              if [ -n "$unexpected" ]; then
-                echo "::error::static link still depends on shared libraries at runtime: ${unexpected}"
-                exit 1
-              fi
-            else
-              echo "::error::static link still depends on shared libraries at runtime"
-              exit 1
-            fi
+            echo "::error::static link still depends on shared libraries at runtime"
+            exit 1
           fi
-
-      - name: Remove private module credentials
-        if: always()
-        run: rm -f "${PRIVATE_NETRC:-}"
 
       - name: Verify Linux Binary
         run: |
@@ -89,9 +64,6 @@ jobs:
           binary="${binaries[0]}"
           file "$binary"
           "$binary" version --long
-          # No-op for a public build; for a build from the private security
-          # forks, checks that the binary really contains them.
-          ./scripts/verify-private-build.sh "$binary"
 
           if readelf -l "$binary" | grep -q INTERP; then
             echo "$binary unexpectedly has an ELF interpreter"
