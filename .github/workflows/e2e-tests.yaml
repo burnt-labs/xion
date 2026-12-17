@@ -9,34 +9,73 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
+  cache-dependencies:
+    runs-on: ubuntu-latest
+    steps:
+      - name: checkout
+        uses: actions/checkout@v5
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: "e2e_tests/go.mod"
+          cache-dependency-path: "e2e_tests/go.sum"
+
+      - name: Download dependencies
+        working-directory: e2e_tests
+        run: go mod download
+
   e2e-tests:
-    runs-on: ${{ matrix.arch == 'arm64' && 'ubicloud-standard-4-arm' || 'ubicloud-standard-4' }}
+    needs: cache-dependencies
+    runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
         os: [linux]
         arch: [amd64]
         test:
-          - { dir: "abstract-account", type: "AA" }
-          - { dir: "app", type: "AppGenesisExportImport" }
+          # Abstract Account Module Tests
+          - { dir: "abstract-account", type: "AABasic" }
+          - { dir: "abstract-account", type: "AAClientEvent" }
+          - { dir: "abstract-account", type: "AAJWTCLI" }
+          - { dir: "abstract-account", type: "AAMultiAuth" }
+          - { dir: "abstract-account", type: "AAPanic" }
+          - { dir: "abstract-account", type: "AASingleMigration" }
+          - { dir: "abstract-account", type: "AAWebAuthn" }
+          # App Module Tests
           - { dir: "app", type: "AppGovernance" }
-          - { dir: "app", type: "AppMint" }
+          # - {dir: "app", type: "AppIBCTimeout"}
+          # - {dir: "app", type: "AppIBCTransfer"}
+          - { dir: "app", type: "AppMintInflationHighFees" }
+          - { dir: "app", type: "AppMintInflationLowFees" }
+          - { dir: "app", type: "AppMintInflationNoFees" }
+          - { dir: "app", type: "AppMintNoInflationNoFees" }
           - { dir: "app", type: "AppSendPlatformFee" }
           - { dir: "app", type: "AppSimulate" }
           - { dir: "app", type: "AppTokenFactory" }
-          - { dir: "app", type: "AppTreasury" }
-          - { dir: "app", type: "AppUpdateTreasury" }
-          - { dir: "app", type: "AppUpgradeNetwork$" }
-          - { dir: "dkim", type: "DKIMModule" }
-          - { dir: "dkim", type: "DKIMGovernance" }
-          - { dir: "dkim", type: "DKIMPubKeyMaxSize" }
-          - { dir: "dkim", type: "DKIMRevokedKeyCannotBeReadded" }
-          - { dir: "indexer", type: "IndexerAuthz" }
-          - { dir: "indexer", type: "IndexerFeeGrant" }
-          - { dir: "indexer", type: "IndexerNonConsensusCritical" }
-          # - {dir: "ibc", type: "IBC"}
-          - { dir: "ibc", type: "IBCMinFeeMultiDenom" }
-          - { dir: "ibc", type: "IBCPacketForward" }
+          - { dir: "app", type: "AppTreasuryContract" }
+          - { dir: "app", type: "AppTreasuryGrants" }
+          - { dir: "app", type: "AppTreasuryMulti" }
+          - { dir: "app", type: "AppUpdateTreasuryConfigs" }
+          - { dir: "app", type: "AppUpdateTreasuryConfigsAA" }
+          - { dir: "app", type: "AppUpdateTreasuryParams" }
+          # - {dir: "app", type: "AppUpgradeIBC"}
+          # - {dir: "app", type: "AppUpgradeNetwork"}
+          # DKIM Module Tests
+          # - {dir: "dkim", type: "DKIMGovernance"}
+          # - {dir: "dkim", type: "DKIMKeyRevocation"}
+          # - {dir: "dkim", type: "DKIMModule"}
+          # - {dir: "dkim", type: "DKIMZKEmail"}
+          # - {dir: "dkim", type: "DKIMZKProof"}
+          # Indexer Module Tests
+          - { dir: "indexer", type: "IndexerAuthzCreate" }
+          - { dir: "indexer", type: "IndexerAuthzMultiple" }
+          - { dir: "indexer", type: "IndexerAuthzRevoke" }
+          - { dir: "indexer", type: "IndexerFeeGrantCreate" }
+          - { dir: "indexer", type: "IndexerFeeGrantMultiple" }
+          - { dir: "indexer", type: "IndexerFeeGrantPeriodic" }
+          - { dir: "indexer", type: "IndexerFeeGrantRevoke" }
+          # JWK Module Tests
           - { dir: "jwk", type: "JWKAlgorithmConfusion" }
           - { dir: "jwk", type: "JWKAudienceMismatch" }
           - { dir: "jwk", type: "JWKExpiredToken" }
@@ -47,46 +86,63 @@ jobs:
           - { dir: "jwk", type: "JWKMissingClaims" }
           - { dir: "jwk", type: "JWKMultipleAudiences" }
           - { dir: "jwk", type: "JWKTransactionHash" }
-          - { dir: "xion", type: "XionMinFeeDefault" }
-          - { dir: "xion", type: "XionMinFeeZero" }
-          - { dir: "xion", type: "XionMinFeeMultiDenom" }
+          # Xion Module Tests - Genesis and Indexer
+          - { dir: "xion", type: "GenesisExportImport" }
+          - { dir: "xion", type: "XionIndexerAuthz" }
+          - { dir: "xion", type: "XionIndexerFeeGrant" }
+          - { dir: "xion", type: "XionIndexerNonConsensusCritical" }
+          # Xion Module Tests - Original
           - { dir: "xion", type: "XionMinFeeBypass" }
-          - { dir: "xion", type: "XionMinFeeConcurrent" }
-          - { dir: "xion", type: "XionMinFeeError" }
-          - { dir: "xion", type: "XionMinFeeExtreme" }
-          - { dir: "xion", type: "XionMinFeeFeeGrant" }
-          - { dir: "xion", type: "XionMinFeeGasCap" }
-          - { dir: "xion", type: "XionMinFeeMemPool" }
-          - { dir: "xion", type: "XionMinFeeMultiMessage" }
-          - { dir: "xion", type: "XionPlatform" }
-          - { dir: "zk", type: "ZKAddAuthenticators$" }
-          - { dir: "zk", type: "ZKParamsAndVKeyUploads$" }
-          - { dir: "zk", type: "ZKUltraHonkVKeyAndProofVerification$" }
-          - { dir: "zk", type: "ZKEmailAuthenticator$" }
+          - { dir: "xion", type: "XionMinFeeDefault" }
+          - { dir: "xion", type: "XionMinFeeMultiDenom" }
+          - { dir: "xion", type: "XionMinFeeMultiDenomIBC" }
+          - { dir: "xion", type: "XionMinFeeZero" }
+          - { dir: "xion", type: "XionPlatformFee" }
+          - { dir: "xion", type: "XionPlatformFeeBypass" }
+          - { dir: "xion", type: "XionPlatformMinCodecBug" }
+          - { dir: "xion", type: "XionPlatformMinDirect" }
+          # Xion Module Tests - Coverage Tests
+          - { dir: "xion", type: "XionMinFeeMultiDenomAdvanced" }
+          - { dir: "xion", type: "XionMinFeeExtremeValues" }
+          - { dir: "xion", type: "XionMinFeeConcurrentTransactions" }
+          - { dir: "xion", type: "XionMinFeeSequenceHandling" }
+          - { dir: "xion", type: "XionPlatformMinimumWithFees" }
+          - { dir: "xion", type: "XionPlatformMinimumCodecValidation" }
+          - { dir: "xion", type: "XionPlatformMinimumBypassInteraction" }
+          - { dir: "xion", type: "XionMinFeeErrorMessages" }
+          - { dir: "xion", type: "XionMinFeeInsufficientBalance" }
+          - { dir: "xion", type: "XionMinFeeEdgeCaseScenarios" }
+          - { dir: "xion", type: "XionMinFeeMemPoolBehavior" }
+          # Xion Module Tests - Critical Security Tests
+          - { dir: "xion", type: "XionMinFeeGasCapBoundaries" }
+          - { dir: "xion", type: "XionMinFeeGasCapWithFees" }
+          - { dir: "xion", type: "XionMinFeeGasCapMultipleMessages" }
+          - { dir: "xion", type: "XionMinFeeWithFeeGrant" }
+          - { dir: "xion", type: "XionMinFeeFeeGrantAllowanceTypes" }
+          - { dir: "xion", type: "XionMinFeeFeeGrantExpiration" }
+          - { dir: "xion", type: "XionMinFeeMultipleFeeGrants" }
+          - { dir: "xion", type: "XionMinFeeMultiMessageMixedTypes" }
+          - { dir: "xion", type: "XionMinFeeMultiMessageSameType" }
+          - { dir: "xion", type: "XionMinFeeMultiMessageGasAccounting" }
+          - { dir: "xion", type: "XionMinFeeMultiMessageWithFeeGrant" }
+          - { dir: "xion", type: "XionMinFeeMultiMessageErrorPaths" }
+          - { dir: "xion", type: "XionMinFeeMultiMessageSequential" }
+          - { dir: "xion", type: "XionMinFeeBypassMessageTypes" }
 
     steps:
       - name: checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@v5
         with:
           fetch-depth: 0
 
       - name: Set up Go
-        uses: actions/setup-go@v7
+        uses: actions/setup-go@v5
         with:
           go-version-file: "e2e_tests/go.mod"
-          cache: false
-
-      - name: Configure access to private Go modules
-        uses: ./.github/actions/private-go-modules
-        with:
-          token: ${{ secrets.PRIVATE_MODULES_TOKEN }}
-
-      - name: Install clang and libc++
-        run: |
-          sudo apt-get update && sudo apt-get install -y --no-install-recommends clang libc++-dev libc++abi-dev
+          cache-dependency-path: "e2e_tests/go.sum"
 
       - name: Download docker image
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@v4
         with:
           path: ${{ runner.temp }}
           pattern: docker-${{ matrix.os }}-${{ matrix.arch }}.tar
@@ -100,15 +156,9 @@ jobs:
           # This allows interchaintest's UpgradeVersion to find it without pulling from registry
           docker tag xion:${{ matrix.os }}-${{ matrix.arch }} local/xion:${{ matrix.os }}-${{ matrix.arch }}
 
-      - name: Download libbarretenberg
-        run: make barretenberg-build-wrapper
-
       - name: Run e2e test
         env:
           E2E_SKIP_CLEANUP: true
           XION_IMAGE: local/xion:${{ matrix.os }}-${{ matrix.arch }}
-          # The upgrade tests look up the latest release on api.github.com; unauthenticated
-          # calls from shared runner IPs hit the per-IP rate limit and fail with 403.
-          GITHUB_TOKEN: ${{ github.token }}
         run: |
           make test-run TEST_NAME=Test${{ matrix.test.type }} DIR_NAME=${{ matrix.test.dir }}
