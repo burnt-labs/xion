@@ -675,6 +675,21 @@ func TestBeforeTx_UnorderedTx(t *testing.T) {
 			expErrContains:   "timeout_timestamp that has already passed",
 		},
 		{
+			// The auth PreBlock removes nonces whose timeout is at or before
+			// the block time, so a timeout equal to it must be rejected.
+			desc:             "timeout_timestamp equal to block time",
+			timeoutTimestamp: blockTime,
+			simulate:         false,
+			expOk:            false,
+			expErrContains:   "timeout_timestamp that has already passed",
+		},
+		{
+			desc:             "timeout_timestamp one nanosecond after block time",
+			timeoutTimestamp: blockTime.Add(time.Nanosecond),
+			simulate:         false,
+			expOk:            true,
+		},
+		{
 			desc:             "timeout_timestamp exceeds max TTL",
 			timeoutTimestamp: blockTime.Add(abstractaccount.DefaultMaxUnorderedTTL + time.Minute),
 			simulate:         false,

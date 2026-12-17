@@ -33,19 +33,11 @@ jobs:
   # vulnerability gates as a public release and also requires a successful
   # Build and Test run (which includes e2e) on the tagged commit. Everything
   # else is the public release.
-  #
-  # A historical release line (ENG-2238: a rebuild of an old major from its
-  # unchanged source) carries .github/release-line.env with
-  # RELEASE_HISTORICAL=true. Its release builds and packages the binaries only:
-  # lint, swagger, unit tests, the vulnerability scan, docker and e2e are
-  # skipped (they test today's tooling against years-old code), and GoReleaser
-  # skips Homebrew and Gemfury. Without the file nothing changes.
   check-ref:
     name: Check release tag
     runs-on: ubicloud-standard-2
     outputs:
       private: ${{ steps.mode.outputs.private }}
-      historical: ${{ steps.historical.outputs.historical }}
     steps:
       - name: Require a release tag ref
         env:
@@ -70,50 +62,30 @@ jobs:
             echo "private=false" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Check out the release-line marker
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          sparse-checkout: .github/release-line.env
-          sparse-checkout-cone-mode: false
-
-      - name: Decide historical mode
-        id: historical
-        run: |
-          if grep -qx 'RELEASE_HISTORICAL=true' .github/release-line.env 2>/dev/null; then
-            echo "historical=true" >> "$GITHUB_OUTPUT"
-            echo "::notice::Historical release line: binaries and the draft release only; no lint, tests, docker, Homebrew or Gemfury"
-          else
-            echo "historical=false" >> "$GITHUB_OUTPUT"
-          fi
-
   # CI checks run in parallel with builds — they don't block each other,
   # but all of them must pass before any image is pushed or the release is
   # created.
   lint:
     name: Golang CI Lint
     needs: check-ref
-    if: needs.check-ref.outputs.historical != 'true'
     uses: ./.github/workflows/golangci-lint.yaml
     secrets: inherit
 
   update-swagger:
     name: Update Swagger
     needs: check-ref
-    if: needs.check-ref.outputs.historical != 'true'
     uses: ./.github/workflows/update-swagger.yaml
     secrets: inherit
 
   unit-tests:
     name: Go Unit Tests
     needs: check-ref
-    if: needs.check-ref.outputs.historical != 'true'
     uses: ./.github/workflows/tests.yaml
     secrets: inherit
 
   vulncheck:
     name: Vulnerability Scan
     needs: check-ref
-    if: needs.check-ref.outputs.historical != 'true'
     uses: ./.github/workflows/govulncheck.yaml
     secrets: inherit
 
@@ -133,10 +105,8 @@ jobs:
   build-docker:
     name: Build Docker Images
     needs:
-      - check-ref
       - build-darwin
       - build-linux
-    if: needs.check-ref.outputs.historical != 'true'
     uses: ./.github/workflows/docker-build.yaml
     secrets: inherit
 
@@ -167,13 +137,9 @@ jobs:
     uses: ./.github/workflows/e2e-tests.yaml
     secrets: inherit
 
-  # A public release needs every gate; a historical line only its binaries.
   create-release:
     name: Create GitHub Release
     needs:
-      - check-ref
-      - build-linux
-      - build-darwin
       - lint
       - update-swagger
       - unit-tests
@@ -181,17 +147,7 @@ jobs:
       - push-docker
       - docker-scout
       - e2e-tests
-    if: >-
-      !cancelled() && needs.check-ref.outputs.private != 'true' &&
-      needs.build-linux.result == 'success' && needs.build-darwin.result == 'success' &&
-      (needs.check-ref.outputs.historical == 'true' || (
-        needs.lint.result == 'success' && needs.update-swagger.result == 'success' &&
-        needs.unit-tests.result == 'success' && needs.vulncheck.result == 'success' &&
-        needs.push-docker.result == 'success' && needs.docker-scout.result == 'success' &&
-        needs.e2e-tests.result == 'success'))
     uses: ./.github/workflows/exec-goreleaser.yaml
-    with:
-      historical: ${{ needs.check-ref.outputs.historical == 'true' }}
     secrets: inherit
 
   # Private build: the Linux binaries and their checksums on a draft prerelease

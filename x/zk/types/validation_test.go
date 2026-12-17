@@ -6,7 +6,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/burnt-labs/barretenberg-go/barretenberg"
 	"github.com/stretchr/testify/require"
 	"github.com/vocdoni/circom2gnark/parser"
 
@@ -99,13 +98,10 @@ func TestValidateVKeyForProofSystem(t *testing.T) {
 
 	t.Run("ultrahonk key too small", func(t *testing.T) {
 		err := types.ValidateVKeyForProofSystem([]byte("tiny"), 0, types.ProofSystem_PROOF_SYSTEM_ULTRA_HONK_ZK)
-		require.ErrorIs(t, err, barretenberg.ErrInvalidVKey)
+		require.ErrorIs(t, err, types.ErrInvalidVKey)
 	})
 
 	t.Run("ultrahonk key from testdata", func(t *testing.T) {
-		if strings.HasPrefix(barretenberg.Version(), "stub") {
-			t.Skip("stub barretenberg library cannot validate UltraHonk keys")
-		}
 		vk, err := os.ReadFile("../keeper/testdata/barretenberg/vk")
 		require.NoError(t, err)
 		require.NoError(t, types.ValidateVKeyForProofSystem(vk, 0, types.ProofSystem_PROOF_SYSTEM_ULTRA_HONK_ZK))

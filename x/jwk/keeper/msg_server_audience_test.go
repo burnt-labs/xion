@@ -6,6 +6,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	sdkerrors "github.com/cosmos/cosmos-sdk/types/errors"
 	authtypes "github.com/cosmos/cosmos-sdk/x/auth/types"
 	govtypes "github.com/cosmos/cosmos-sdk/x/gov/types"
 
@@ -181,4 +182,143 @@ func TestUpdateAudienceOnlyNewAdmin(t *testing.T) {
 		Aud:   aud,
 	})
 	require.NoError(t, err, "new admin should be able to delete the audience")
+}
+
+const placeholderKey = `{"kty":"RSA","use":"sig","alg":"RS256","n":"placeholder","e":"AQAB","kid":"one"}`
+
+func TestCreateAudienceClaimRequiresAuthority(t *testing.T) {
+	k, ctx := setupKeeperWithDefaultParams(t)
+	srv := keeper.NewMsgServerImpl(k)
+
+	require.False(t, k.GetParams(ctx).AllowPublicClaims, "public claims must be off by default")
+
+	authority := k.GetAuthority()
+	user := authtypes.NewModuleAddress("app-one-admin").String()
+	appOneHash := sha256.Sum256([]byte("app-one"))
+	appTwoHash := sha256.Sum256([]byte("app-two"))
+
+	// An ordinary account cannot claim while public claims are off.
+	_, err := srv.CreateAudienceClaim(ctx, &types.MsgCreateAudienceClaim{Admin: user, AudHash: appOneHash[:]})
+	require.ErrorIs(t, err, sdkerrors.ErrUnauthorized)
+	require.ErrorContains(t, err, "audience claims are created by the module authority")
+	_, found := k.GetAudienceClaim(ctx, appOneHash[:])
+	require.False(t, found)
+
+	// The module authority can.
+	_, err = srv.CreateAudienceClaim(ctx, &types.MsgCreateAudienceClaim{Admin: authority, AudHash: appOneHash[:]})
+	require.NoError(t, err)
+	claim, found := k.GetAudienceClaim(ctx, appOneHash[:])
+	require.True(t, found)
+	require.Equal(t, authority, claim.Signer)
+
+	// With public claims on, any account can claim an unused name.
+	params := k.GetParams(ctx)
+	params.AllowPublicClaims = true
+	require.NoError(t, k.SetParams(ctx, params))
+
+	_, err = srv.CreateAudienceClaim(ctx, &types.MsgCreateAudienceClaim{Admin: user, AudHash: appTwoHash[:]})
+	require.NoError(t, err)
+	claim, found = k.GetAudienceClaim(ctx, appTwoHash[:])
+	require.True(t, found)
+	require.Equal(t, user, claim.Signer)
+}
+
+func TestDeletedAudienceNameIsRetired(t *testing.T) {
+	k, ctx := setupKeeper(t)
+	srv := keeper.NewMsgServerImpl(k)
+	require.True(t, k.GetParams(ctx).AllowPublicClaims)
+
+	adminA := authtypes.NewModuleAddress("admin-a").String()
+	adminB := authtypes.NewModuleAddress("admin-b").String()
+	appOneHash := sha256.Sum256([]byte("app-one"))
+
+	_, err := srv.CreateAudienceClaim(ctx, &types.MsgCreateAudienceClaim{Admin: adminA, AudHash: appOneHash[:]})
+	require.NoError(t, err)
+	_, err = srv.CreateAudience(ctx, &types.MsgCreateAudience{Admin: adminA, Aud: "app-one", Key: placeholderKey})
+	require.NoError(t, err)
+	require.False(t, k.IsRetiredAudience(ctx, appOneHash[:]))
+
+	_, err = srv.DeleteAudience(ctx, &types.MsgDeleteAudience{Admin: adminA, Aud: "app-one"})
+	require.NoError(t, err)
+	require.True(t, k.IsRetiredAudience(ctx, appOneHash[:]))
+
+	// Neither another account nor the former admin can claim the name again.
+	for _, signer := range []string{adminB, adminA} {
+		_, err = srv.CreateAudienceClaim(ctx, &types.MsgCreateAudienceClaim{Admin: signer, AudHash: appOneHash[:]})
+		require.ErrorIs(t, err, sdkerrors.ErrUnauthorized)
+		require.ErrorContains(t, err, "retired")
+	}
+	_, found := k.GetAudienceClaim(ctx, appOneHash[:])
+	require.False(t, found)
+
+	// The module authority can still claim a retired name.
+	_, err = srv.CreateAudienceClaim(ctx, &types.MsgCreateAudienceClaim{Admin: k.GetAuthority(), AudHash: appOneHash[:]})
+	require.NoError(t, err)
+	claim, found := k.GetAudienceClaim(ctx, appOneHash[:])
+	require.True(t, found)
+	require.Equal(t, k.GetAuthority(), claim.Signer)
+}
+
+func TestRenamedAudienceOldNameIsRetired(t *testing.T) {
+	k, ctx := setupKeeper(t)
+	srv := keeper.NewMsgServerImpl(k)
+
+	adminA := authtypes.NewModuleAddress("admin-a").String()
+	adminB := authtypes.NewModuleAddress("admin-b").String()
+	appOneHash := sha256.Sum256([]byte("app-one"))
+	appTwoHash := sha256.Sum256([]byte("app-two"))
+
+	for _, hash := range [][32]byte{appOneHash, appTwoHash} {
+		_, err := srv.CreateAudienceClaim(ctx, &types.MsgCreateAudienceClaim{Admin: adminA, AudHash: hash[:]})
+		require.NoError(t, err)
+	}
+	_, err := srv.CreateAudience(ctx, &types.MsgCreateAudience{Admin: adminA, Aud: "app-one", Key: placeholderKey})
+	require.NoError(t, err)
+
+	_, err = srv.UpdateAudience(ctx, &types.MsgUpdateAudience{
+		Admin:    adminA,
+		NewAdmin: adminA,
+		Aud:      "app-one",
+		NewAud:   "app-two",
+		Key:      placeholderKey,
+	})
+	require.NoError(t, err)
+
+	require.True(t, k.IsRetiredAudience(ctx, appOneHash[:]))
+	require.False(t, k.IsRetiredAudience(ctx, appTwoHash[:]))
+
+	_, err = srv.CreateAudienceClaim(ctx, &types.MsgCreateAudienceClaim{Admin: adminB, AudHash: appOneHash[:]})
+	require.ErrorIs(t, err, sdkerrors.ErrUnauthorized)
+	require.ErrorContains(t, err, "retired")
+}
+
+func TestCreateAudienceChargesDeploymentGas(t *testing.T) {
+	k, ctx := setupKeeper(t)
+	srv := keeper.NewMsgServerImpl(k)
+	authority := k.GetAuthority()
+
+	for _, aud := range []string{"app-one", "app-two"} {
+		hash := sha256.Sum256([]byte(aud))
+		_, err := srv.CreateAudienceClaim(ctx, &types.MsgCreateAudienceClaim{Admin: authority, AudHash: hash[:]})
+		require.NoError(t, err)
+	}
+
+	createGas := func(aud string, deploymentGas uint64) uint64 {
+		params := k.GetParams(ctx)
+		params.DeploymentGas = deploymentGas
+		require.NoError(t, k.SetParams(ctx, params))
+
+		before := ctx.GasMeter().GasConsumed()
+		_, err := srv.CreateAudience(ctx, &types.MsgCreateAudience{Admin: authority, Aud: aud, Key: placeholderKey})
+		require.NoError(t, err)
+		return ctx.GasMeter().GasConsumed() - before
+	}
+
+	// Both names have the same length and both deployment gas values encode to
+	// the same number of bytes, so the store gas is the same and the difference
+	// between the two calls is the deployment gas difference.
+	low := createGas("app-one", 20_000)
+	high := createGas("app-two", 2_020_000)
+	require.GreaterOrEqual(t, low, uint64(20_000))
+	require.Equal(t, uint64(2_000_000), high-low)
 }

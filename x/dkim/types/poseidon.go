@@ -15,6 +15,8 @@ import (
 	"cosmossdk.io/errors"
 
 	sdkError "github.com/cosmos/cosmos-sdk/types/errors"
+
+	"github.com/burnt-labs/xion/internal/gaspanic"
 )
 
 // PubkeyHasher emulates the PubkeyHasher logic from Circom
@@ -197,6 +199,7 @@ func ComputePoseidonHash(pub string) (*big.Int, error) {
 	func() {
 		defer func() {
 			if r := recover(); r != nil {
+				gaspanic.Rethrow(r)
 				// Do not expose the recovered panic value in the returned error
 				// to avoid leaking internal details or unbounded error sizes.
 				_ = r

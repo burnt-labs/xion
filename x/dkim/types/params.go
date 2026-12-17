@@ -9,10 +9,12 @@ import (
 const (
 	DefaultMaxPubKeySizeBytes uint64 = 512
 
-	// DefaultMinRSAKeyBits is the default minimum RSA key size accepted on the message path.
-	// 1024 bits is the floor to support the Yahoo s1024 selector; sub-1024-bit
-	// keys are cryptographically weak and always rejected.
-	DefaultMinRSAKeyBits int = 1024
+	// DefaultMinRSAKeyBits is the minimum RSA key size accepted on the message path.
+	// Keys added by MsgAddDkimPubKeys must be at least 2048 bits. Genesis and
+	// state loading do not enforce it, so an exported state that still holds a
+	// shorter key loads. The x/dkim v2 -> v3 migration removes shorter keys
+	// from live networks.
+	DefaultMinRSAKeyBits int = 2048
 
 	// ValidateBasicMaxPubKeySizeBytes is a higher ceiling for ValidateBasic
 	// to allow on-chain params to be meaningful. The message server will

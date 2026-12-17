@@ -2,8 +2,6 @@ package e2e_app
 
 import (
 	"context"
-	"strconv"
-	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -27,10 +25,11 @@ var upgradeGenesisKVMods = append(append([]cosmos.GenesisKV{}, testlib.UpgradeGe
 func TestAppUpgradeNetwork(t *testing.T) {
 	t.Parallel()
 
-	// Get the "from" image (latest released version from GitHub releases)
-	xionFromImageParts, err := testlib.GetLatestReleaseImageComponents()
-	require.NoError(t, err)
-	require.Len(t, xionFromImageParts, 2, "xionFromImage should have [repository, version] format")
+	// Use the app's UpgradeName constant to ensure consistency with the upgrade handler
+	upgradeName := app.UpgradeName
+
+	// Get the "from" image: XION_FROM_IMAGE when CI pins it, otherwise the latest release
+	xionFromImageParts := testlib.RequireUpgradeFromImage(t, upgradeName)
 
 	// Get the "to" image (from XION_IMAGE env var) which is where we want to upgrade to
 	xionToImageParts, err := testlib.GetXionImageTagComponents()
@@ -39,12 +38,6 @@ func TestAppUpgradeNetwork(t *testing.T) {
 
 	xionToRepo := xionToImageParts[0]
 	xionToVersion := xionToImageParts[1]
-
-	// Use the app's UpgradeName constant to ensure consistency with the upgrade handler
-	upgradeName := app.UpgradeName
-	if releaseContainsUpgrade(xionFromImageParts[1], upgradeName) {
-		t.Skipf("latest release %s already contains upgrade %s", xionFromImageParts[1], upgradeName)
-	}
 
 	chainSpec := testlib.XionChainSpec(3, 1)
 	chainSpec.ChainID = "xion-testnet-2"
@@ -124,10 +117,11 @@ func TestAppUpgradeNetworkWithFeatures(t *testing.T) {
 	config := sdk.GetConfig()
 	config.SetBech32PrefixForAccount("xion", "xionpub")
 
-	// Get the "from" image (latest released version from GitHub releases)
-	xionFromImageParts, err := testlib.GetLatestReleaseImageComponents()
-	require.NoError(t, err)
-	require.Len(t, xionFromImageParts, 2, "xionFromImage should have [repository, version] format")
+	// Use the app's UpgradeName constant to ensure consistency with the upgrade handler
+	upgradeName := app.UpgradeName
+
+	// Get the "from" image: XION_FROM_IMAGE when CI pins it, otherwise the latest release
+	xionFromImageParts := testlib.RequireUpgradeFromImage(t, upgradeName)
 
 	// Get the "to" image (from XION_IMAGE env var) which is where we want to upgrade to
 	xionToImageParts, err := testlib.GetXionImageTagComponents()
@@ -136,12 +130,6 @@ func TestAppUpgradeNetworkWithFeatures(t *testing.T) {
 
 	xionToRepo := xionToImageParts[0]
 	xionToVersion := xionToImageParts[1]
-
-	// Use the app's UpgradeName constant to ensure consistency with the upgrade handler
-	upgradeName := app.UpgradeName
-	if releaseContainsUpgrade(xionFromImageParts[1], upgradeName) {
-		t.Skipf("latest release %s already contains upgrade %s", xionFromImageParts[1], upgradeName)
-	}
 
 	chainSpec := testlib.XionChainSpec(3, 1)
 	// Keep the default local chain ID. The pre-generated ZK proofs are bound
@@ -219,11 +207,4 @@ func TestAppUpgradeNetworkWithFeatures(t *testing.T) {
 			TestData:        testlib.DefaultDKIMTestData(),
 		})
 	})
-}
-
-func releaseContainsUpgrade(releaseVersion, upgradeName string) bool {
-	releaseMajorString, _, _ := strings.Cut(strings.TrimPrefix(releaseVersion, "v"), ".")
-	releaseMajor, releaseErr := strconv.Atoi(releaseMajorString)
-	upgradeMajor, upgradeErr := strconv.Atoi(strings.TrimPrefix(upgradeName, "v"))
-	return releaseErr == nil && upgradeErr == nil && releaseMajor >= upgradeMajor
 }

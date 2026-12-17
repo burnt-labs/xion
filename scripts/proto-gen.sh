@@ -37,7 +37,7 @@ github.com/cosmos/ibc-go/v11
 github.com/CosmWasm/wasmd
 github.com/gogo/protobuf
 github.com/cosmos/gogoproto
-github.com/strangelove-ventures/tokenfactory
+github.com/cosmos/tokenfactory
 "
 
 # Install selected dependencies from go.mod

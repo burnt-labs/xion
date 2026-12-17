@@ -36,26 +36,9 @@ builds:
         # Try pre-downloaded copy first (from Dockerfile), fall back to download.
         # Also copy into the wasmvm module cache so the linker finds it via the module's own -L path.
         - cmd: sh -c '[ "{{ .Os }}" = "windows" ] || { [ -e {{ .Env.LIB_PATH }}/.libwasmvm-from-module ] || cp /tmp/wasmvm/{{ .Env.WASM_LIB }} {{ .Env.LIB_PATH }}/{{ .Env.WASM_LIB }} 2>/dev/null || { WASMVM_VERSION=$(grep "github.com/CosmWasm/wasmvm" go.mod | cut -d " " -f 2) && curl -sSfL -o {{ .Env.LIB_PATH }}/{{ .Env.WASM_LIB }} https://github.com/CosmWasm/wasmvm/releases/download/${WASMVM_VERSION}/{{ .Env.WASM_LIB }}; }; WASM_MODPATH=$(grep "github.com/CosmWasm/wasmvm" go.mod | awk "{print \$1}"); WASM_VER=$(grep "github.com/CosmWasm/wasmvm" go.mod | cut -d " " -f 2); WASM_DIR=$(go mod download -json "${WASM_MODPATH}@${WASM_VER}" 2>/dev/null | grep "\"Dir\"" | cut -d"\"" -f4); if [ -n "$WASM_DIR" ]; then chmod -R u+w "$WASM_DIR" 2>/dev/null || true; cp {{ .Env.LIB_PATH }}/{{ .Env.WASM_LIB }} "$WASM_DIR/internal/api/{{ .Env.WASM_LIB }}" 2>/dev/null || true; fi; }'
-        # wasmvm v1 (historical release lines v4 to v9) links one archive name,
-        # libwasmvm_muslc.a, on both Linux architectures, while its releases
-        # publish arch-suffixed files. Give the downloaded archive that name in
-        # the library path and in the module's own -L directory. Both names are
-        # shared by the Linux targets, so make build-all runs one target at a
-        # time on such a line (make/build.mk). No-op for wasmvm v2 and later,
-        # whose module path has a /vN suffix.
-        - cmd: sh -c '[ "{{ .Os }}" = "linux" ] || exit 0; WASM_V1=$(awk '\''$1 == "github.com/CosmWasm/wasmvm" && $2 ~ /^v1\./ { print $2; exit }'\'' go.mod); [ -n "$WASM_V1" ] || exit 0; cp {{ .Env.LIB_PATH }}/{{ .Env.WASM_LIB }} {{ .Env.LIB_PATH }}/libwasmvm_muslc.a; WASM_DIR=$(go mod download -json "github.com/CosmWasm/wasmvm@$WASM_V1" | awk -F'\''"'\'' '\''/"Dir"/ { print $4; exit }'\''); [ -n "$WASM_DIR" ] || { echo "failed to resolve the wasmvm v1 module directory" >&2; exit 1; }; chmod -R u+w "$WASM_DIR"; cp {{ .Env.LIB_PATH }}/{{ .Env.WASM_LIB }} "$WASM_DIR/internal/api/libwasmvm_muslc.a"'
         # Replace the module's LFS pointer with a checksum-verified release
-        # archive. Linux selects the separately published musl archive, except
-        # on a historical line whose barretenberg-go publishes none
-        # (XION_BARRETENBERG_GNU, set from .github/release-line.env by
-        # make/build.mk): there linux/amd64 links the gnu archive with the GNU
-        # toolchain (see CC, CXX and -extldflags below) and linux/arm64 links
-        # the libc++-built gnu archive with Zig.
-        - cmd: sh -c 'BB_VER=$(awk '\''$1 == "github.com/burnt-labs/barretenberg-go" { print $2; exit }'\'' go.mod); [ -n "$BB_VER" ] || { echo "barretenberg-go not in go.mod, skipping"; exit 0; }; BB_DIR=$(go mod download -json "github.com/burnt-labs/barretenberg-go@$BB_VER" | awk -F'\''"'\'' '\''/"Dir"/ { print $4; exit }'\''); [ -n "$BB_DIR" ] || { echo "failed to resolve the barretenberg-go module directory" >&2; exit 1; }; ./scripts/download-barretenberg.sh {{ .Os }} {{ .Arch }} "$BB_DIR/lib/{{ .Os }}_{{ .Arch }}/libbarretenberg.a" {{ if and (eq .Os "linux") (ne (index .Env "XION_BARRETENBERG_GNU") "true") }}musl{{ else }}gnu{{ end }}'
-        # The gnu linux/arm64 archive of a XION_BARRETENBERG_GNU line calls
-        # glibc's __res_init (cpp-httplib), which musl names res_init. Build a
-        # one-line alias with the same Zig toolchain; -extldflags links it.
-        - cmd: sh -c '[ "{{ .Os }}/{{ .Arch }}" = linux/arm64 ] && [ "{{ index .Env "XION_BARRETENBERG_GNU" }}" = true ] || exit 0; printf "#include <resolv.h>\nint __res_init(void) { return res_init(); }\n" > {{ .Env.LIB_PATH }}/xion_res_init.c && /opt/zig-0.14.1/bin/aarch64-linux-musl-zig-cc -O2 -c {{ .Env.LIB_PATH }}/xion_res_init.c -o {{ .Env.LIB_PATH }}/xion_res_init.o && /opt/zig-0.14.1/zig ar rcs {{ .Env.LIB_PATH }}/libxion_res_init.a {{ .Env.LIB_PATH }}/xion_res_init.o'
+        # archive. Linux selects the separately published musl archive.
+        - cmd: sh -c 'BB_VER=$(awk '\''$1 == "github.com/burnt-labs/barretenberg-go" { print $2; exit }'\'' go.mod); BB_DIR=$(go mod download -json "github.com/burnt-labs/barretenberg-go@$BB_VER" | awk -F'\''"'\'' '\''/"Dir"/ { print $4; exit }'\''); [ -n "$BB_DIR" ] || { echo "failed to resolve the barretenberg-go module directory" >&2; exit 1; }; ./scripts/download-barretenberg.sh {{ .Os }} {{ .Arch }} "$BB_DIR/lib/{{ .Os }}_{{ .Arch }}/libbarretenberg.a" {{ if eq .Os "linux" }}musl{{ else }}gnu{{ end }}'
         - cmd: echo Starting build...
     ldflags:
       - -X main.Date={{ .CommitDate }}
@@ -68,15 +51,7 @@ builds:
       - -linkmode=external
       - >-
         {{- if eq .Os "linux" -}}
-          {{- /* A XION_BARRETENBERG_GNU line: amd64 links glibc statically with the original release's muldefs; */ -}}
-          {{- /* arm64 links the __res_init alias built by the hook above. */ -}}
-          {{- if and (eq .Arch "amd64") (eq (index .Env "XION_BARRETENBERG_GNU") "true") -}}
-            -extldflags '-static -lm -Wl,-z,stack-size=8388608 -Wl,-z,muldefs'
-          {{- else if eq (index .Env "XION_BARRETENBERG_GNU") "true" -}}
-            -extldflags '-static -lm -Wl,-z,stack-size=8388608 -lxion_res_init{{ with index .Env "XION_EXTRA_EXTLDFLAGS" }} {{ . }}{{ end }}'
-          {{- else -}}
-            -extldflags '-static -lm -Wl,-z,stack-size=8388608{{ with index .Env "XION_EXTRA_EXTLDFLAGS" }} {{ . }}{{ end }}'
-          {{- end }}
+          -extldflags '-static -lm -Wl,-z,stack-size=8388608'
         {{- end }}
     mod_timestamp: "{{ .CommitTimestamp }}"
     tags:
@@ -110,10 +85,7 @@ builds:
           {{- if eq .Arch "arm64" }}CC=oa64-clang{{- end }}
         {{- end }}
         {{- if eq .Os "linux" }}
-          {{- if eq .Arch "amd64" }}
-            {{- if eq (index .Env "XION_BARRETENBERG_GNU") "true" }}CC=x86_64-linux-gnu-gcc
-            {{- else }}CC=/opt/zig-0.14.1/bin/x86_64-linux-musl-zig-cc{{- end }}
-          {{- end }}
+          {{- if eq .Arch "amd64" }}CC=/opt/zig-0.14.1/bin/x86_64-linux-musl-zig-cc{{- end }}
           {{- if eq .Arch "arm64" }}CC=/opt/zig-0.14.1/bin/aarch64-linux-musl-zig-cc{{- end }}
         {{- end }}
         {{- if eq .Os "windows" }}
@@ -126,10 +98,7 @@ builds:
           {{- if eq .Arch "arm64" }}CXX=oa64-clang++{{- end }}
         {{- end }}
         {{- if eq .Os "linux" }}
-          {{- if eq .Arch "amd64" }}
-            {{- if eq (index .Env "XION_BARRETENBERG_GNU") "true" }}CXX=x86_64-linux-gnu-g++
-            {{- else }}CXX=/opt/zig-0.14.1/bin/x86_64-linux-musl-zig-c++{{- end }}
-          {{- end }}
+          {{- if eq .Arch "amd64" }}CXX=/opt/zig-0.14.1/bin/x86_64-linux-musl-zig-c++{{- end }}
           {{- if eq .Arch "arm64" }}CXX=/opt/zig-0.14.1/bin/aarch64-linux-musl-zig-c++{{- end }}
         {{- end }}
         {{- if eq .Os "windows" }}

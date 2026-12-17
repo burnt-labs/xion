@@ -15,6 +15,7 @@ import (
 	sdk "github.com/cosmos/cosmos-sdk/types"
 	"github.com/cosmos/cosmos-sdk/types/query"
 
+	"github.com/burnt-labs/xion/internal/gaspanic"
 	"github.com/burnt-labs/xion/x/dkim/types"
 )
 
@@ -207,6 +208,11 @@ func (k Querier) Authenticate(c context.Context, req *types.QueryAuthenticateReq
 	}
 	indices := params.PublicInputIndices
 
+	// Only verify against a key the module authority controls.
+	if err := k.ValidateVKeyAuthority(c, params.VkeyIdentifier); err != nil {
+		return nil, err
+	}
+
 	// No gas is charged for this Stargate-whitelisted query — proof size and input limits
 	// serve as the DoS governors, consistent with v28 behavior.
 	// Reject oversized proof blobs before any deserialization to prevent allocator DoS.
@@ -315,6 +321,7 @@ func (k Querier) Authenticate(c context.Context, req *types.QueryAuthenticateReq
 	func() {
 		defer func() {
 			if r := recover(); r != nil {
+				gaspanic.Rethrow(r)
 				sdkCtx.Logger().Error("panic during dkim proof verification", "panic", r)
 				err = status.Error(codes.Internal, "internal error during dkim proof verification")
 			}

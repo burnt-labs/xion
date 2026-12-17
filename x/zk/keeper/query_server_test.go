@@ -797,7 +797,8 @@ func TestQueryProofVerify(t *testing.T) {
 			publicInputs: []string{"1", "2"}, // Wrong number of inputs
 			vkeyID:       validVKeyID,
 			shouldError:  true,
-			errorMsg:     "verification failed",
+			errorMsg:     "verification key expects 88",
+			expectedErr:  types.ErrInvalidRequest,
 		},
 		{
 			name:         "empty public inputs",
@@ -805,7 +806,8 @@ func TestQueryProofVerify(t *testing.T) {
 			publicInputs: []string{},
 			vkeyID:       validVKeyID,
 			shouldError:  true,
-			errorMsg:     "verification failed",
+			errorMsg:     "verification key expects 88",
+			expectedErr:  types.ErrInvalidRequest,
 		},
 		{
 			name:         "invalid public input values",
@@ -818,8 +820,8 @@ func TestQueryProofVerify(t *testing.T) {
 		{
 			name:         "wrong vkey for proof",
 			proofBz:      proofData,
-			publicInputs: publicInputs,
-			vkeyID:       invalidVKeyID, // Using wrong vkey
+			publicInputs: publicInputs[:2], // matches the wrong vkey's nPublic
+			vkeyID:       invalidVKeyID,    // Using wrong vkey
 			shouldError:  true,
 			errorMsg:     "invalid point",
 		},

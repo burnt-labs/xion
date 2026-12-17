@@ -35,7 +35,6 @@ jobs:
     outputs:
       tag: ${{ steps.tag.outputs.tag }}
       is_rc: ${{ steps.tag.outputs.is_rc }}
-      historical: ${{ steps.historical.outputs.historical }}
     steps:
       - name: Determine release tag
         id: tag
@@ -56,50 +55,9 @@ jobs:
           RELEASE_TAG_EVENT: ${{ github.event.release.tag_name }}
           REF_NAME: ${{ github.ref_name }}
 
-      # A historical release (ENG-2238) is a rebuild of an older major. It is
-      # never the latest release and must not move Gemfury, xion-types, the
-      # xion-assets registry or the network repositories, so every job below
-      # except this one skips. Two rules make a release historical: the tag's
-      # tree carries .github/release-line.env with RELEASE_HISTORICAL=true, or
-      # it is a stable tag whose major is below the latest release's (a patch
-      # of an older line). An rc keeps its testnet dispatches.
-      - name: Check out the release-line marker
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: refs/tags/${{ steps.tag.outputs.tag }}
-          sparse-checkout: .github/release-line.env
-          sparse-checkout-cone-mode: false
-
-      - name: Decide historical mode
-        id: historical
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ steps.tag.outputs.tag }}
-          IS_RC: ${{ steps.tag.outputs.is_rc }}
-        run: |
-          historical=false
-          if grep -qx 'RELEASE_HISTORICAL=true' .github/release-line.env 2>/dev/null; then
-            historical=true
-          fi
-          if [ "$IS_RC" != true ]; then
-            latest=$(gh api "repos/${GITHUB_REPOSITORY}/releases/latest" --jq .tag_name)
-            if ! [[ "$latest" =~ ^v[0-9]+\. ]]; then
-              echo "::error::cannot read the latest release (got '${latest}')"
-              exit 1
-            fi
-            major() { sed -E 's/^v([0-9]+)\..*/\1/' <<<"$1"; }
-            if [ "$(major "$TAG")" -lt "$(major "$latest")" ]; then
-              historical=true
-            fi
-          fi
-          echo "historical=${historical}" >> "$GITHUB_OUTPUT"
-          if [ "$historical" = true ]; then
-            echo "::notice::${TAG} is a historical release: no Gemfury, xion-types, registry or network-upgrade dispatch"
-          fi
-
   publish-fury:
     name: Publish to Fury
-    if: github.repository == 'burnt-labs/xion' && needs.resolve-tag.outputs.historical != 'true'
+    if: github.repository == 'burnt-labs/xion'
     needs: resolve-tag
     runs-on: ubicloud-standard-2
 
@@ -283,7 +241,7 @@ jobs:
   trigger-types:
     name: Trigger Types
     needs: resolve-tag
-    if: github.repository == 'burnt-labs/xion' && !inputs.packages_only && needs.resolve-tag.outputs.historical != 'true'
+    if: github.repository == 'burnt-labs/xion' && !inputs.packages_only
     runs-on: ubicloud-standard-2
     steps:
       - name: Trigger and wait for xion-types release
@@ -306,7 +264,7 @@ jobs:
   update-chain-registry:
     name: Update Chain Registry
     needs: resolve-tag
-    if: github.repository == 'burnt-labs/xion' && !inputs.packages_only && needs.resolve-tag.outputs.historical != 'true'
+    if: github.repository == 'burnt-labs/xion' && !inputs.packages_only
     runs-on: ubicloud-standard-2
     steps:
       - name: Dispatch and wait for xion-assets update
@@ -333,7 +291,7 @@ jobs:
   upgrade-network:
     name: Network Upgrade PR
     needs: resolve-tag
-    if: github.repository == 'burnt-labs/xion' && !inputs.packages_only && needs.resolve-tag.outputs.historical != 'true'
+    if: github.repository == 'burnt-labs/xion' && !inputs.packages_only
     runs-on: ubicloud-standard-2
     steps:
       - name: Trigger and wait for upgrade workflow
