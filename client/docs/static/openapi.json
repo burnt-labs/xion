@@ -3,7 +3,7 @@
     "info": {
         "title": "XION - gRPC Gateway docs",
         "description": "A REST interface for state queries",
-        "version": "7.0.1"
+        "version": "9.0.2"
     },
     "paths": {
         "/cosmos/auth/v1beta1/account_info/{address}": {
@@ -26683,84 +26683,6 @@
                 ]
             }
         },
-        "/xion/jqk/audience_claim/{hash}": {
-            "get": {
-                "operationId": "AudienceClaim",
-                "responses": {
-                    "200": {
-                        "description": "A successful response.",
-                        "content": {
-                            "*/*": {
-                                "schema": {
-                                    "type": "object",
-                                    "properties": {
-                                        "claim": {
-                                            "type": "object",
-                                            "properties": {
-                                                "signer": {
-                                                    "type": "string"
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    },
-                    "default": {
-                        "description": "An unexpected error response.",
-                        "content": {
-                            "*/*": {
-                                "schema": {
-                                    "type": "object",
-                                    "properties": {
-                                        "error": {
-                                            "type": "string"
-                                        },
-                                        "code": {
-                                            "type": "integer",
-                                            "format": "int32"
-                                        },
-                                        "message": {
-                                            "type": "string"
-                                        },
-                                        "details": {
-                                            "type": "array",
-                                            "items": {
-                                                "type": "object",
-                                                "properties": {
-                                                    "type_url": {
-                                                        "type": "string"
-                                                    },
-                                                    "value": {
-                                                        "type": "string",
-                                                        "format": "byte"
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                },
-                "parameters": [
-                    {
-                        "name": "hash",
-                        "in": "path",
-                        "required": true,
-                        "schema": {
-                            "type": "string",
-                            "format": "byte"
-                        }
-                    }
-                ],
-                "tags": [
-                    "XionJWK"
-                ]
-            }
-        },
         "/xion/jwk/audience": {
             "get": {
                 "operationId": "AudienceAll",
@@ -26979,6 +26901,84 @@
                         "required": true,
                         "schema": {
                             "type": "string"
+                        }
+                    }
+                ],
+                "tags": [
+                    "XionJWK"
+                ]
+            }
+        },
+        "/xion/jwk/audience_claim/{hash}": {
+            "get": {
+                "operationId": "AudienceClaim",
+                "responses": {
+                    "200": {
+                        "description": "A successful response.",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "claim": {
+                                            "type": "object",
+                                            "properties": {
+                                                "signer": {
+                                                    "type": "string"
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "An unexpected error response.",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "error": {
+                                            "type": "string"
+                                        },
+                                        "code": {
+                                            "type": "integer",
+                                            "format": "int32"
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "details": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "type_url": {
+                                                        "type": "string"
+                                                    },
+                                                    "value": {
+                                                        "type": "string",
+                                                        "format": "byte"
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "parameters": [
+                    {
+                        "name": "hash",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "format": "byte"
                         }
                     }
                 ],
