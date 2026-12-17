@@ -10,86 +10,72 @@ jobs:
     name: Coverage
     runs-on: ubicloud-standard-8
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v5
 
-      - uses: dorny/paths-filter@v4
-        id: changes
+      - uses: technote-space/get-diff-action@v6
         with:
-          filters: |
-            go:
-              - '**/*.go'
-              - 'go.mod'
-              - 'go.sum'
+          PATTERNS: |
+            **/**.go
+            go.mod
+            go.sum
 
       - name: Prepare Environment
         run: |
-          sed -En 's/^go (.*)$/GO_VERSION=\1/p' go.mod | tee -a "$GITHUB_ENV"
+          sed -En 's/^go (.*)$/GO_VERSION=\1/p' go.mod | tee -a $GITHUB_ENV
 
       - name: Set up Go
-        uses: actions/setup-go@v7
+        uses: actions/setup-go@v5
         with:
           go-version: ${{ env.GO_VERSION }}
           cache: false
 
-      - name: Configure access to private Go modules
-        uses: ./.github/actions/private-go-modules
-        with:
-          token: ${{ secrets.PRIVATE_MODULES_TOKEN }}
-
       - name: Install clang and libc++
-        if: steps.changes.outputs.go == 'true'
+        if: env.GIT_DIFF
         run: |
           sudo rm -f /etc/apt/sources.list.d/google-chrome*.list
           sudo apt-get update && sudo apt-get install -y --no-install-recommends clang libc++-dev libc++abi-dev
 
       - name: Build Barretenberg wrapper
-        if: steps.changes.outputs.go == 'true'
+        if: env.GIT_DIFF
         run: make barretenberg-build-wrapper
 
       - name: Test with coverage
-        if: steps.changes.outputs.go == 'true'
+        if: env.GIT_DIFF
         run: make test-cover-ci
 
   test-race:
     name: Race detection
     runs-on: ubicloud-standard-8
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v5
 
-      - uses: dorny/paths-filter@v4
-        id: changes
+      - uses: technote-space/get-diff-action@v6
         with:
-          filters: |
-            go:
-              - '**/*.go'
-              - 'go.mod'
-              - 'go.sum'
+          PATTERNS: |
+            **/**.go
+            go.mod
+            go.sum
 
       - name: Prepare Environment
         run: |
-          sed -En 's/^go (.*)$/GO_VERSION=\1/p' go.mod | tee -a "$GITHUB_ENV"
+          sed -En 's/^go (.*)$/GO_VERSION=\1/p' go.mod | tee -a $GITHUB_ENV
 
       - name: Set up Go
-        uses: actions/setup-go@v7
+        uses: actions/setup-go@v5
         with:
           go-version: ${{ env.GO_VERSION }}
           cache: false
 
-      - name: Configure access to private Go modules
-        uses: ./.github/actions/private-go-modules
-        with:
-          token: ${{ secrets.PRIVATE_MODULES_TOKEN }}
-
       - name: Install clang and libc++
-        if: steps.changes.outputs.go == 'true'
+        if: env.GIT_DIFF
         run: |
           sudo rm -f /etc/apt/sources.list.d/google-chrome*.list
           sudo apt-get update && sudo apt-get install -y --no-install-recommends clang libc++-dev libc++abi-dev
 
       - name: Build Barretenberg wrapper
-        if: steps.changes.outputs.go == 'true'
+        if: env.GIT_DIFF
         run: make barretenberg-build-wrapper
 
       - name: Test with race detector
-        if: steps.changes.outputs.go == 'true'
+        if: env.GIT_DIFF
         run: go test ./... -race -timeout=30m -tags='ledger test_ledger_mock' -ldflags="-w"
