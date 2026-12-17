@@ -21,6 +21,7 @@ import (
 	"github.com/burnt-labs/xion/x/jwk/types"
 )
 
+// Deprecated: Use DecodeJWT instead, which returns all claims (standard and private).
 func (k Keeper) ValidateJWT(goCtx context.Context, req *types.QueryValidateJWTRequest) (*types.QueryValidateJWTResponse, error) {
 	if req == nil {
 		return nil, status.Error(codes.InvalidArgument, "invalid request")
@@ -37,6 +38,20 @@ func (k Keeper) ValidateJWT(goCtx context.Context, req *types.QueryValidateJWTRe
 	if err != nil {
 		return nil, err
 	}
+
+	// Validate key size to prevent DoS attacks from oversized keys
+	// that might have been stored before validation was implemented
+	if err := types.ValidateJWKKeySize(key); err != nil {
+		return nil, status.Error(codes.FailedPrecondition, fmt.Sprintf("stored key validation failed: %s", err))
+	}
+
+	// NOTE: No explicit gas charge here.
+	// ValidateJWT is Stargate-whitelisted and called by CosmWasm abstract-account
+	// contracts in their sudo handler. Charging 50 k+ gas per call would push
+	// those contracts over their existing gas budgets and break them post-upgrade.
+	// DoS protection is handled structurally: audience keys are bounded to
+	// MaxJWKKeySize bytes at registration time (ValidateJWKKeySize above), so
+	// the cryptographic work per call is already capped.
 
 	// basic sanity check
 	if len(req.SigBytes) == 0 {
@@ -59,10 +74,8 @@ func (k Keeper) ValidateJWT(goCtx context.Context, req *types.QueryValidateJWTRe
 	//    predicate to ensure exact parity.
 	//
 	// 2. jwt.Settings(jwt.WithCompactOnly(true)) (backstop): the global setting
-	//    is safe here because ValidateJWT is the only jwt.Parse() call site in
-	//    this binary. It uses atomic operations so concurrent calls are fine.
-	//    This guards against future code paths that might call jwt.Parse()
-	//    without the byte check above.
+	//    applies to all jwt.Parse() call sites (ValidateJWT and DecodeJWT).
+	//    It uses atomic operations so concurrent calls are fine.
 	jwt.Settings(jwt.WithCompactOnly(true))
 
 	trimmed := strings.TrimLeftFunc(req.SigBytes, unicode.IsSpace)

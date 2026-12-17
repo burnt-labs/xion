@@ -60,3 +60,9 @@ go.work.sum
 /integration_tests/integration_tests.test
 release
 .testnode/
+
+# Barretenberg
+x/zk/barretenberg/lib/
+
+# Build cache
+.cache/
