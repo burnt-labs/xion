@@ -1,6 +1,7 @@
 package jwk_test
 
 import (
+	"crypto/sha256"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -91,7 +92,7 @@ func TestAppModule(t *testing.T) {
 	appModule, ctx, k := setupModuleTest(t)
 
 	// Test ConsensusVersion
-	require.Equal(t, uint64(4), appModule.ConsensusVersion())
+	require.Equal(t, uint64(5), appModule.ConsensusVersion())
 
 	// Test IsOnePerModuleType and IsAppModule (these just need to not panic)
 	require.NotPanics(t, func() {
@@ -154,7 +155,7 @@ func TestJWKAppModule(t *testing.T) {
 
 	// Test ConsensusVersion
 	version := appModule.ConsensusVersion()
-	require.Equal(t, uint64(4), version)
+	require.Equal(t, uint64(5), version)
 
 	// Note: RegisterServices requires a proper configurator to work,
 	// so we skip testing it with nil to avoid panics
@@ -209,7 +210,7 @@ func TestAppModuleProperties(t *testing.T) {
 	appModule, _, _ := setupModuleTest(t)
 
 	// Test module functions
-	require.Equal(t, uint64(4), appModule.ConsensusVersion())
+	require.Equal(t, uint64(5), appModule.ConsensusVersion())
 
 	// Test that these don't panic
 	require.NotPanics(t, func() {
@@ -219,4 +220,69 @@ func TestAppModuleProperties(t *testing.T) {
 	require.NotPanics(t, func() {
 		appModule.IsAppModule()
 	})
+}
+
+// Audience claims and retired names survive a JSON genesis export and import
+// through the module's own entry points, and still restrict who can claim.
+func TestAppModuleGenesisRoundTripClaimsAndRetired(t *testing.T) {
+	cdc := codec.NewProtoCodec(codectypes.NewInterfaceRegistry())
+
+	src, srcCtx, srcKeeper := setupModuleTest(t)
+
+	signerOne := authtypes.NewModuleAddress("admin-one")
+	signerTwo := authtypes.NewModuleAddress("admin-two")
+	formerAdmin := authtypes.NewModuleAddress("former-admin")
+	appOneHash := sha256.Sum256([]byte("app-one"))
+	appTwoHash := sha256.Sum256([]byte("app-two"))
+	retiredHash := sha256.Sum256([]byte("app-three"))
+
+	params := types.DefaultParams()
+	params.AllowPublicClaims = true
+	require.NoError(t, srcKeeper.SetParams(srcCtx, params))
+	srcKeeper.SetAudienceClaim(srcCtx, appOneHash[:], signerOne)
+	srcKeeper.SetAudienceClaim(srcCtx, appTwoHash[:], signerTwo)
+	srcKeeper.SetRetiredAudience(srcCtx, retiredHash[:], formerAdmin)
+
+	exported := src.ExportGenesis(srcCtx, cdc)
+	require.NoError(t, jwk.AppModuleBasic{}.ValidateGenesis(cdc, nil, exported))
+
+	var decoded types.GenesisState
+	require.NoError(t, cdc.UnmarshalJSON(exported, &decoded))
+	require.Len(t, decoded.AudienceClaimList, 2)
+	require.Equal(t, []types.AudienceClaimEntry{{AudHash: retiredHash[:], Signer: formerAdmin.String()}}, decoded.RetiredAudienceList)
+
+	dst, dstCtx, dstKeeper := setupModuleTest(t)
+	require.NotPanics(t, func() { dst.InitGenesis(dstCtx, cdc, exported) })
+
+	claim, found := dstKeeper.GetAudienceClaim(dstCtx, appOneHash[:])
+	require.True(t, found)
+	require.Equal(t, signerOne.String(), claim.Signer)
+	claim, found = dstKeeper.GetAudienceClaim(dstCtx, appTwoHash[:])
+	require.True(t, found)
+	require.Equal(t, signerTwo.String(), claim.Signer)
+	require.True(t, dstKeeper.IsRetiredAudience(dstCtx, retiredHash[:]))
+	require.False(t, dstKeeper.IsRetiredAudience(dstCtx, appOneHash[:]))
+	require.True(t, dstKeeper.GetParams(dstCtx).AllowPublicClaims)
+
+	msgServer := keeper.NewMsgServerImpl(dstKeeper)
+
+	// A claimed name stays with its holder.
+	_, err := msgServer.CreateAudienceClaim(dstCtx, &types.MsgCreateAudienceClaim{Admin: signerTwo.String(), AudHash: appOneHash[:]})
+	require.ErrorContains(t, err, "audience already claimed")
+
+	// A retired name stays closed to ordinary accounts, public claims or not.
+	_, err = msgServer.CreateAudienceClaim(dstCtx, &types.MsgCreateAudienceClaim{Admin: formerAdmin.String(), AudHash: retiredHash[:]})
+	require.ErrorContains(t, err, "audience name is retired")
+
+	// The module authority can still claim a retired name.
+	authority := authtypes.NewModuleAddress(govtypes.ModuleName).String()
+	_, err = msgServer.CreateAudienceClaim(dstCtx, &types.MsgCreateAudienceClaim{Admin: authority, AudHash: retiredHash[:]})
+	require.NoError(t, err)
+
+	// A second export carries the same entries.
+	reexported := dst.ExportGenesis(dstCtx, cdc)
+	var again types.GenesisState
+	require.NoError(t, cdc.UnmarshalJSON(reexported, &again))
+	require.Len(t, again.AudienceClaimList, 3)
+	require.Equal(t, decoded.RetiredAudienceList, again.RetiredAudienceList)
 }

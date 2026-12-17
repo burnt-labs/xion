@@ -121,8 +121,10 @@ func (mfd FeeDecorator) AnteHandle(ctx sdk.Context, tx sdk.Tx, simulate bool, ne
 }
 
 // GetTxFeeRequired returns the required fees for the given FeeTx.
-// In case the FeeTx's mode is CheckTx, it returns the combined requirements
-// of local min gas prices and global fees. Otherwise, in DeliverTx, it returns the global fee.
+// In CheckTx it returns the combined requirements of the local min gas prices
+// and the global fee; otherwise it returns the global fee alone. The caller
+// passes the result on as the context's min gas prices, which the SDK's default
+// fee checker reads only in CheckTx, so the fee is enforced in CheckTx only.
 func (mfd FeeDecorator) GetTxFeeRequired(ctx sdk.Context, tx sdk.FeeTx) (sdk.DecCoins, error) {
 	// Get required global fee min gas prices
 	// Note that it should never be empty since its default value is set to coin={"StakingBondDenom", 0}
@@ -131,7 +133,9 @@ func (mfd FeeDecorator) GetTxFeeRequired(ctx sdk.Context, tx sdk.FeeTx) (sdk.Dec
 		return sdk.DecCoins{}, err
 	}
 
-	// In DeliverTx, the global fee min gas prices are the only tx fee requirements.
+	// Outside CheckTx, return the global fee alone. The SDK's default fee
+	// checker does not read min gas prices there, so the global fee is not
+	// enforced in DeliverTx.
 	if !ctx.IsCheckTx() {
 		return globalFees, nil
 	}

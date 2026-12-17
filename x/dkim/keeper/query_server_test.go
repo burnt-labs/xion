@@ -229,6 +229,7 @@ func TestParams(t *testing.T) {
 	})
 
 	t.Run("returns updated params after UpdateParams", func(t *testing.T) {
+		f.setVKey(t, 42, f.govModAddr)
 		newParams := types.DefaultParams()
 		newParams.VkeyIdentifier = 42
 
@@ -248,6 +249,7 @@ func TestParams(t *testing.T) {
 	})
 
 	t.Run("returns params with empty dkim pubkeys", func(t *testing.T) {
+		f.setVKey(t, 99, f.govModAddr)
 		newParams := types.DefaultParams()
 		newParams.VkeyIdentifier = 99
 
@@ -553,6 +555,46 @@ func TestAuthenticate(t *testing.T) {
 			}
 		})
 	}
+
+	// The proof is only checked against a verification key that the module
+	// authority controls; a record with an empty authority counts as such.
+	validReq := func() *types.QueryAuthenticateRequest {
+		return &types.QueryAuthenticateRequest{
+			TxBytes:           []byte(txBytes),
+			EmailHash:         emailHashStr,
+			Proof:             proofJSON,
+			PublicInputs:      basePublicInputs,
+			AllowedEmailHosts: []string{"kushal@burnt.com"},
+		}
+	}
+	setVKeyAuthority := func(authority string) {
+		vk, err := f.zkeeper.GetVKeyByID(f.ctx, 1)
+		require.NoError(err)
+		vk.Authority = authority
+		require.NoError(f.zkeeper.VKeys.Set(f.ctx, 1, vk))
+	}
+	t.Cleanup(func() { setVKeyAuthority(f.govModAddr) })
+
+	t.Run("success - vkey with empty authority", func(t *testing.T) {
+		setVKeyAuthority("")
+		res, err := f.queryServer.Authenticate(f.ctx, validReq())
+		require.NoError(err)
+		require.True(res.Verified)
+	})
+
+	t.Run("fail - vkey controlled by another account", func(t *testing.T) {
+		setVKeyAuthority(f.addrs[0].String())
+		res, err := f.queryServer.Authenticate(f.ctx, validReq())
+		require.ErrorIs(err, types.ErrVKeyAuthority)
+		require.Nil(res)
+	})
+
+	t.Run("success - vkey controlled by the module authority", func(t *testing.T) {
+		setVKeyAuthority(f.govModAddr)
+		res, err := f.queryServer.Authenticate(f.ctx, validReq())
+		require.NoError(err)
+		require.True(res.Verified)
+	})
 }
 
 func TestAuthenticateEdgeCases(t *testing.T) {
@@ -1316,6 +1358,9 @@ func TestParamsExtended(t *testing.T) {
 		f := SetupTest(t)
 		require := require.New(t)
 
+		f.setVKey(t, 10, f.govModAddr)
+		f.setVKey(t, 20, f.govModAddr)
+
 		// First update
 		newParams1 := types.DefaultParams()
 		newParams1.VkeyIdentifier = 10
@@ -1347,6 +1392,7 @@ func TestParamsExtended(t *testing.T) {
 		f := SetupTest(t)
 		require := require.New(t)
 
+		f.setVKey(t, 18446744073709551615, f.govModAddr)
 		newParams := types.DefaultParams()
 		newParams.VkeyIdentifier = 18446744073709551615 // max uint64
 		_, err := f.msgServer.UpdateParams(f.ctx, &types.MsgUpdateParams{
@@ -1364,6 +1410,7 @@ func TestParamsExtended(t *testing.T) {
 		f := SetupTest(t)
 		require := require.New(t)
 
+		f.setVKey(t, 5, f.govModAddr)
 		newParams := types.DefaultParams()
 		newParams.VkeyIdentifier = 5
 		_, err := f.msgServer.UpdateParams(f.ctx, &types.MsgUpdateParams{

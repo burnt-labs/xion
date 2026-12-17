@@ -2,6 +2,7 @@ package app
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"os"
 	"testing"
 
@@ -24,6 +25,7 @@ import (
 	"github.com/cosmos/cosmos-sdk/server/config"
 	simtestutil "github.com/cosmos/cosmos-sdk/testutil/sims"
 	sdk "github.com/cosmos/cosmos-sdk/types"
+	authtypes "github.com/cosmos/cosmos-sdk/x/auth/types"
 	banktypes "github.com/cosmos/cosmos-sdk/x/bank/types"
 	upgradetypes "github.com/cosmos/cosmos-sdk/x/upgrade/types"
 
@@ -431,11 +433,33 @@ func TestNextUpgradeHandler(t *testing.T) {
 		vm, err := gapp.NextUpgradeHandler(ctx, upgradetypes.Plan{Name: UpgradeName, Height: 100}, fromVM)
 		require.NoError(t, err)
 		require.Equal(t, uint64(3), vm[globalfeetypes.ModuleName])
-		require.Equal(t, uint64(4), vm[jwktypes.ModuleName])
+		require.Equal(t, uint64(5), vm[jwktypes.ModuleName])
 		migratedGlobalFeeParams, err := gapp.GlobalFeeKeeper.GetParams(ctx)
 		require.NoError(t, err)
 		require.Equal(t, globalFeeParams, migratedGlobalFeeParams)
 		require.Equal(t, jwkParams, gapp.JwkKeeper.GetParams(ctx))
+	})
+
+	t.Run("removes audience claims with no audience from v34 state", func(t *testing.T) {
+		gapp := Setup(t)
+		ctx := gapp.NewContext(false).WithChainID("xion-testnet-2")
+		fromVM := gapp.ModuleManager.GetVersionMap()
+		fromVM[jwktypes.ModuleName] = 4
+
+		user := authtypes.NewModuleAddress("ordinary-user")
+		unused := sha256.Sum256([]byte("unused-claim"))
+		live := sha256.Sum256([]byte("live-aud"))
+		gapp.JwkKeeper.SetAudienceClaim(ctx, unused[:], user)
+		gapp.JwkKeeper.SetAudienceClaim(ctx, live[:], user)
+		gapp.JwkKeeper.SetAudience(ctx, jwktypes.Audience{Admin: user.String(), Aud: "live-aud", Key: "{}"})
+
+		vm, err := gapp.NextUpgradeHandler(ctx, upgradetypes.Plan{Name: UpgradeName, Height: 100}, fromVM)
+		require.NoError(t, err)
+		require.Equal(t, uint64(5), vm[jwktypes.ModuleName])
+		_, found := gapp.JwkKeeper.GetAudienceClaim(ctx, unused[:])
+		require.False(t, found, "an unused claim from before the upgrade is removed")
+		_, found = gapp.JwkKeeper.GetAudienceClaim(ctx, live[:])
+		require.True(t, found, "a claim behind an audience is kept")
 	})
 
 	t.Run("runs migrations successfully", func(t *testing.T) {

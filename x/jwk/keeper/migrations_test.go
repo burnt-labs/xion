@@ -1,6 +1,8 @@
 package keeper_test
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"math"
 	"testing"
 
@@ -11,6 +13,8 @@ import (
 	"github.com/cosmos/cosmos-sdk/runtime"
 	storetypes "github.com/cosmos/cosmos-sdk/store/v2/types"
 	"github.com/cosmos/cosmos-sdk/testutil"
+	sdk "github.com/cosmos/cosmos-sdk/types"
+	sdkerrors "github.com/cosmos/cosmos-sdk/types/errors"
 	authtypes "github.com/cosmos/cosmos-sdk/x/auth/types"
 	govtypes "github.com/cosmos/cosmos-sdk/x/gov/types"
 
@@ -112,4 +116,93 @@ func TestMigrate3To4(t *testing.T) {
 			require.Equal(t, tt.want, k.GetParams(ctx))
 		})
 	}
+}
+
+func TestMigrate4To5(t *testing.T) {
+	const key = `{"kty":"RSA","use":"sig","alg":"RS256","n":"x","e":"AQAB","kid":"k"}`
+	authority := authtypes.NewModuleAddress(govtypes.ModuleName)
+	user := authtypes.NewModuleAddress("ordinary-user")
+	owner := authtypes.NewModuleAddress("audience-owner")
+	hashOf := func(aud string) []byte {
+		h := sha256.Sum256([]byte(aud))
+		return h[:]
+	}
+	claimHashes := func(k keeper.Keeper, ctx sdk.Context) map[string]string {
+		out := map[string]string{}
+		for _, c := range k.GetAllAudienceClaims(ctx) {
+			out[hex.EncodeToString(c.AudHash)] = c.Signer
+		}
+		return out
+	}
+	removedEvents := func(ctx sdk.Context) []string {
+		var out []string
+		for _, ev := range ctx.EventManager().Events() {
+			if ev.Type != keeper.EventTypeUnbackedClaimRemoved {
+				continue
+			}
+			attrs := map[string]string{}
+			for _, a := range ev.Attributes {
+				attrs[a.Key] = a.Value
+			}
+			out = append(out, attrs[keeper.AttributeKeyAudHash]+"/"+attrs[keeper.AttributeKeySigner])
+		}
+		return out
+	}
+	// v34 state: claims were open to any account.
+	seed := func(t *testing.T, k keeper.Keeper, ctx sdk.Context) {
+		t.Helper()
+		k.SetAudienceClaim(ctx, hashOf("unused-claim"), user) // never used
+		k.SetAudienceClaim(ctx, hashOf("live-aud"), owner)    // backs an audience
+		k.SetAudience(ctx, types.Audience{Admin: owner.String(), Aud: "live-aud", Key: key})
+		k.SetAudience(ctx, types.Audience{Admin: owner.String(), Aud: "claimless-aud", Key: key}) // predates claims
+		k.SetAudienceClaim(ctx, hashOf("gov-pending"), authority)                                 // issued by governance, not yet used
+		k.SetRetiredAudience(ctx, hashOf("old-name"), owner)
+	}
+
+	t.Run("removes only unused claims held by ordinary accounts", func(t *testing.T) {
+		k, ctx := setupKeeperWithDefaultParams(t)
+		seed(t, k, ctx)
+		require.NoError(t, keeper.NewMigrator(k, nil, nil).Migrate4To5(ctx))
+
+		require.Equal(t, map[string]string{
+			hex.EncodeToString(hashOf("live-aud")):    owner.String(),
+			hex.EncodeToString(hashOf("gov-pending")): authority.String(),
+		}, claimHashes(k, ctx))
+		require.Equal(t, []string{hex.EncodeToString(hashOf("unused-claim")) + "/" + user.String()}, removedEvents(ctx))
+		require.Len(t, k.GetAllAudience(ctx), 2)
+		require.True(t, k.IsRetiredAudience(ctx, hashOf("old-name")))
+
+		srv := keeper.NewMsgServerImpl(k)
+		// The former holder can no longer turn the claim into an audience.
+		_, err := srv.CreateAudience(ctx, &types.MsgCreateAudience{Admin: user.String(), Aud: "unused-claim", Key: key})
+		require.ErrorIs(t, err, sdkerrors.ErrNotFound)
+		_, err = srv.CreateAudienceClaim(ctx, &types.MsgCreateAudienceClaim{Admin: user.String(), AudHash: hashOf("unused-claim")})
+		require.ErrorIs(t, err, sdkerrors.ErrUnauthorized)
+		// Governance's pending claim still works, and an owner still manages its audience.
+		_, err = srv.CreateAudience(ctx, &types.MsgCreateAudience{Admin: authority.String(), Aud: "gov-pending", Key: key})
+		require.NoError(t, err)
+		_, err = srv.UpdateAudience(ctx, &types.MsgUpdateAudience{Admin: owner.String(), NewAdmin: owner.String(), Aud: "live-aud", Key: key})
+		require.NoError(t, err)
+	})
+
+	t.Run("a second run changes nothing", func(t *testing.T) {
+		k, ctx := setupKeeperWithDefaultParams(t)
+		seed(t, k, ctx)
+		m := keeper.NewMigrator(k, nil, nil)
+		require.NoError(t, m.Migrate4To5(ctx))
+		before := claimHashes(k, ctx)
+		ctx = ctx.WithEventManager(sdk.NewEventManager())
+		require.NoError(t, m.Migrate4To5(ctx))
+		require.Equal(t, before, claimHashes(k, ctx))
+		require.Empty(t, removedEvents(ctx))
+	})
+
+	t.Run("keeps every claim while public claims are allowed", func(t *testing.T) {
+		k, ctx := setupKeeper(t)
+		seed(t, k, ctx)
+		before := claimHashes(k, ctx)
+		require.NoError(t, keeper.NewMigrator(k, nil, nil).Migrate4To5(ctx))
+		require.Equal(t, before, claimHashes(k, ctx))
+		require.Empty(t, removedEvents(ctx))
+	})
 }

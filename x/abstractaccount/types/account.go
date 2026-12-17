@@ -15,11 +15,13 @@ import (
 
 	cryptotypes "github.com/cosmos/cosmos-sdk/crypto/types"
 	sdk "github.com/cosmos/cosmos-sdk/types"
+	authtypes "github.com/cosmos/cosmos-sdk/x/auth/types"
 )
 
 var (
-	_ sdk.AccountI       = (*AbstractAccount)(nil)
-	_ cryptotypes.PubKey = (*NilPubKey)(nil)
+	_ sdk.AccountI             = (*AbstractAccount)(nil)
+	_ authtypes.GenesisAccount = (*AbstractAccount)(nil)
+	_ cryptotypes.PubKey       = (*NilPubKey)(nil)
 )
 
 // ------------------------------ AbstractAccount ------------------------------

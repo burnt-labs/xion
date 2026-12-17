@@ -53,10 +53,10 @@ func (c *stubConfigurator) RegisterMigration(_ string, fromVersion uint64, _ mod
 func TestAppModule_RegisterServicesMigrations(t *testing.T) {
 	appModule := setupModule(t)
 
-	t.Run("registers the v1 to v2 migration", func(t *testing.T) {
+	t.Run("registers the v1 to v2 and v2 to v3 migrations", func(t *testing.T) {
 		cfg := &stubConfigurator{}
 		require.NotPanics(t, func() { appModule.RegisterServices(cfg) })
-		require.Equal(t, []uint64{1}, cfg.registered)
+		require.Equal(t, []uint64{1, 2}, cfg.registered)
 	})
 
 	t.Run("panics when the migration cannot be registered", func(t *testing.T) {

@@ -7,7 +7,7 @@ Xion is a Cosmos SDK-based blockchain optimized for consumer applications with a
 ## Project Architecture
 
 ### Core Technology Stack
-- **Language**: Go 1.26.10
+- **Language**: Go 1.26.12
 - **Framework**: Cosmos SDK v0.55 (no x/params, x/group, x/nft, x/circuit, x/crisis; module params are keeper-owned with `MsgUpdateParams`)
 - **Smart Contracts**: CosmWasm v3.0+ (wasmvm/v3)
 - **Consensus**: CometBFT v0.40
@@ -279,7 +279,7 @@ jws.WithCompact()
 **Files**: `x/jwk/keeper/query_validate_jwt.go:47-76`, `x/jwk/keeper/query_verify_jws.go:40-60`
 
 ### 3. RSA Key Size Validation (x/dkim)
-**Context**: DKIM keys need minimum 2048-bit RSA, but genesis has legacy 1024-bit keys.
+**Context**: DKIM keys added by message need minimum 2048-bit RSA. The x/dkim v2 -> v3 migration removes stored keys below that minimum, so live networks hold none after it runs; an exported state from before it may still contain them.
 
 ```go
 const MinRSAKeyBits = 2048
@@ -289,7 +289,7 @@ const MinRSAKeyBits = 2048
 // ValidateDkimPubKeysWithRevocation(enforceMinKeySize=true) is strict (for messages)
 ```
 
-**Why**: Legacy keys (yahoo.com s1024) exist in genesis. New keys via governance must meet modern standards.
+**Why**: Exported state from before the migration must stay valid, so genesis loading accepts shorter keys. New keys via governance must meet modern standards.
 
 **Files**: `x/dkim/types/pubkey.go:12-52`, `x/dkim/types/genesis.go:90-92`
 
@@ -522,7 +522,7 @@ make test-jwk-all
 
 Before asking for help, verify:
 
-1. **Go version**: `go version` should show `1.26.10` or newer
+1. **Go version**: `go version` should show `1.26.12` or newer
 2. **Docker running**: `docker ps` succeeds
 3. **Dependencies updated**: `go mod download`
 4. **Clean build**: `make clean && make install`

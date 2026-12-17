@@ -45,9 +45,11 @@ func DefaultDkimPubKeys() []DkimPubKey {
 			KeyType:  KeyType_KEY_TYPE_RSA_UNSPECIFIED,
 		},
 		{
+			// Yahoo's 2048-bit key, published at s2048._domainkey.yahoo.com.
+			// Existing networks get it from the x/dkim v2 -> v3 migration.
 			Domain:   "yahoo.com",
-			Selector: "s1024",
-			PubKey:   "MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQDrEee0Ri4Juz+QfiWYui/E9UGSXau/2P8LjnTD8V4Unn+2FAZVGE3kL23bzeoULYv4PeleB3gfmJiDJOKU3Ns5L4KJAUUHjFwDebt0NP+sBK0VKeTATL2Yr/S3bT/xhy+1xtj4RkdV7fVxTn56Lb4udUnwuxK4V5b5PdOKj/+XcwIDAQAB",
+			Selector: "s2048",
+			PubKey:   "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAuoWufgbWw58MczUGbMv176RaxdZGOMkQmn8OOJ/HGoQ6dalSMWiLaj8IMcHC1cubJx2gziAPQHVPtFYayyLA4ayJUSNk10/uqfByiU8qiPCE4JSFrpxflhMIKV4bt+g1uHw7wLzguCf4YAoR6XxUKRsAoHuoF7M+v6bMZ/X1G+viWHkBl4UfgJQ6O8F1ckKKoZ5KqUkJH5pDaqbgs+F3PpyiAUQfB6EEzOA1KMPRWJGpzgPtKoukDcQuKUw9GAul7kSIyEcizqrbaUKNLGAmz0elkqRnzIsVpz6jdT1/YV5Ri6YUOQ5sN5bqNzZ8TxoQlkbVRy6eKOjUnoSSTmSAhwIDAQAB",
 			Version:  Version_VERSION_DKIM1_UNSPECIFIED,
 			KeyType:  KeyType_KEY_TYPE_RSA_UNSPECIFIED,
 		},
@@ -94,26 +96,43 @@ func (gs GenesisState) Validate() error {
 		return err
 	}
 	for _, revoked := range gs.RevokedPubkeys {
-		pubKeyBytes, err := DecodePubKeyWithLimit(revoked, params.MaxPubkeySizeBytes)
-		if err != nil {
+		if _, err := CanonicalRevokedPubKey(revoked, params.MaxPubkeySizeBytes); err != nil {
 			return err
-		}
-		// RevokedPubkeys entries may be either:
-		//   - a 32-byte SHA-256 hash (produced by CanonicalizeRSAPublicKey), or
-		//   - a full DER-encoded RSA public key (legacy direct-storage entries).
-		// Attempting to ParseRSAPublicKey on a 32-byte hash always fails because
-		// 32 bytes is not valid ASN.1, causing ValidateGenesis to reject any chain
-		// export that contains revoked keys (SEC-653). Accept 32-byte entries as
-		// valid SHA-256 hashes and only attempt RSA parsing for longer byte slices.
-		if len(pubKeyBytes) == 32 {
-			// Valid SHA-256 hash from CanonicalizeRSAPublicKey; no further parsing needed.
-			continue
-		}
-		if _, err := ParseRSAPublicKey(pubKeyBytes); err != nil {
-			return fmt.Errorf("invalid revoked pubkey: not a 32-byte sha256 hash and not a valid RSA public key: %w", err)
 		}
 	}
 	return nil
+}
+
+// CanonicalRevokedPubKey returns the form in which a RevokedPubkeys genesis
+// entry is stored in the revocation registry.
+//
+// An entry is either:
+//   - a base64 32-byte SHA-256 hash, as produced by CanonicalizeRSAPublicKey
+//     and written by RevokeDkimPubKey and ExportGenesis. It is returned
+//     unchanged.
+//   - a base64 DER-encoded RSA public key (PKIX or PKCS#1), the legacy form.
+//     It is returned as CanonicalizeRSAPublicKey of that key, because the
+//     message path looks revocations up by that hash only. Stored as given,
+//     such an entry would never match and the key could be registered again.
+//
+// Anything else is an error.
+func CanonicalRevokedPubKey(entry string, maxPubKeySizeBytes uint64) (string, error) {
+	if maxPubKeySizeBytes == 0 {
+		maxPubKeySizeBytes = DefaultMaxPubKeySizeBytes
+	}
+	pubKeyBytes, err := DecodePubKeyWithLimit(entry, maxPubKeySizeBytes)
+	if err != nil {
+		return "", err
+	}
+	// 32 bytes is not valid ASN.1, so a 32-byte entry can only be a hash.
+	if len(pubKeyBytes) == 32 {
+		return entry, nil
+	}
+	rsaPubKey, err := ParseRSAPublicKey(pubKeyBytes)
+	if err != nil {
+		return "", fmt.Errorf("invalid revoked pubkey: not a 32-byte sha256 hash and not a valid RSA public key: %w", err)
+	}
+	return CanonicalizeRSAPublicKey(rsaPubKey)
 }
 
 //nolint:staticcheck // ST1016

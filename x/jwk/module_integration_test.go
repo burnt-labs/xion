@@ -93,6 +93,16 @@ func TestRegisterServices(t *testing.T) {
 		appModule.RegisterServices(mockCfgSecondError)
 	})
 
+	// The v4->v5 registration names its versions in the panic
+	mockCfgThirdError := &testConfigurator{
+		msgServer:       &mockGrpcServer{},
+		queryServer:     &mockGrpcServer{},
+		failFromVersion: 4,
+	}
+	require.PanicsWithValue(t, "failed to migrate x/jwk from v4 to v5: mock migration error from version 4", func() {
+		appModule.RegisterServices(mockCfgThirdError)
+	})
+
 	// Also test the panic case with nil configurator for extra coverage
 	appModuleEmpty := jwk.AppModule{}
 	require.Panics(t, func() {
