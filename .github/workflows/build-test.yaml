@@ -80,6 +80,8 @@ jobs:
 
   build-docker-arm64:
     name: Build Docker Images
+    needs: mode
+    if: needs.mode.outputs.historical != 'true'
     uses: ./.github/workflows/docker-build.yaml
     with:
       arch: '["arm64"]'

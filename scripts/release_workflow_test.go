@@ -200,8 +200,15 @@ func TestHistoricalModeMarker(t *testing.T) {
 		}
 	}
 	// Build and Test on a historical line builds the release binaries
-	// instead of running the checks.
-	for _, name := range []string{"lint", "vulncheck", "update-swagger", "unit-tests", "build-docker"} {
+	// instead of running the checks. Every docker build call skips too,
+	// whichever architecture it builds.
+	skip := []string{"lint", "vulncheck", "update-swagger", "unit-tests", "build-docker", "build-docker-arm64"}
+	for name, j := range bt {
+		if j.Uses == "./.github/workflows/docker-build.yaml" && !slices.Contains(skip, name) {
+			skip = append(skip, name)
+		}
+	}
+	for _, name := range skip {
 		if j := bt[name]; j.If != "needs.mode.outputs.historical != 'true'" || !slices.Contains(releaseNeeds(t, j), "mode") {
 			t.Errorf("build-test %s does not skip on a historical line: if=%q", name, j.If)
 		}
