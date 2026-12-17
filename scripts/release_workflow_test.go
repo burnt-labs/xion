@@ -374,6 +374,77 @@ func TestHistoricalGoproxyFallback(t *testing.T) {
 	}
 }
 
+// barretenberg-go v0.4.0 (v29, v30) publishes no musl archives, so those lines
+// set RELEASE_BARRETENBERG_GNU and make passes XION_BARRETENBERG_GNU into the
+// goreleaser container. Nothing else gets it.
+func TestHistoricalBarretenbergGnu(t *testing.T) {
+	if _, err := exec.LookPath("make"); err != nil {
+		t.Skip("make not installed")
+	}
+	mk, err := filepath.Abs(filepath.Join("..", "make", "build.mk"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		name, env string
+		want      bool
+	}{
+		{"gnu barretenberg", "RELEASE_HISTORICAL=true\nRELEASE_GOTOOLCHAIN=go1.25.4\nRELEASE_BARRETENBERG_GNU=true\n", true},
+		{"historical musl barretenberg", "RELEASE_HISTORICAL=true\nRELEASE_GOTOOLCHAIN=go1.25.4\n", false},
+		{"current line", "", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module example.com/line\n"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			if tc.env != "" {
+				if err := os.MkdirAll(filepath.Join(dir, ".github"), 0o755); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(filepath.Join(dir, ".github", "release-line.env"), []byte(tc.env), 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			for _, target := range []string{"build-all", "build-local"} {
+				out, err := exec.Command("make", "-s", "-n", "-C", dir, "-f", mk, target, "GOOS=linux", "GOARCH=amd64").Output()
+				if err != nil {
+					t.Fatalf("make -n %s: %v", target, err)
+				}
+				if got := strings.Contains(string(out), "--env XION_BARRETENBERG_GNU=true "); got != tc.want {
+					t.Errorf("%s passes XION_BARRETENBERG_GNU = %v, want %v:\n%s", target, got, tc.want, out)
+				}
+			}
+		})
+	}
+
+	build, err := os.ReadFile(filepath.Join("..", ".goreleaser", "build.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		`{{ if and (eq .Os "linux") (ne (index .Env "XION_BARRETENBERG_GNU") "true") }}musl{{ else }}gnu{{ end }}`,
+		`{{- if eq (index .Env "XION_BARRETENBERG_GNU") "true" }}CC=x86_64-linux-gnu-gcc`,
+		`{{- if eq (index .Env "XION_BARRETENBERG_GNU") "true" }}CXX=x86_64-linux-gnu-g++`,
+		`{{- if eq .Arch "arm64" }}CC=/opt/zig-0.14.1/bin/aarch64-linux-musl-zig-cc{{- end }}`,
+		`-lxion_res_init`,
+	} {
+		if !strings.Contains(string(build), want) {
+			t.Errorf(".goreleaser/build.yaml lacks %q", want)
+		}
+	}
+
+	sums, err := os.ReadFile("barretenberg-checksums.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, asset := range []string{"darwin_amd64", "darwin_arm64", "linux_amd64", "linux_arm64"} {
+		if !regexp.MustCompile(`(?m)^v0\.4\.0 [0-9a-f]{64} libbarretenberg_` + asset + `\.a$`).Match(sums) {
+			t.Errorf("barretenberg-checksums.txt has no v0.4.0 entry for %s", asset)
+		}
+	}
+}
+
 // The release-line marker checkouts run in jobs holding a write token, so they
 // use a reviewed commit rather than a movable tag.
 func TestHistoricalMarkerCheckoutPinned(t *testing.T) {

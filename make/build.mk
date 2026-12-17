@@ -42,6 +42,15 @@ HISTORICAL_BUILD_ENV := $(if $(filter true,$(RELEASE_HISTORICAL)),--env XION_EXT
 # was deleted upstream) names a fallback proxy as RELEASE_GOPROXY in the same
 # file. go.sum still verifies every module the fallback serves.
 GOPROXY_ENV := $(if $(RELEASE_GOPROXY),--env GOPROXY=$(RELEASE_GOPROXY),)
+# barretenberg-go v0.4.0 (historical lines v29 and v30) publishes no musl
+# archives. Its linux/amd64 archive is built against glibc and libstdc++, which
+# the Zig musl toolchain can't link, so such a line sets
+# RELEASE_BARRETENBERG_GNU=true: Linux takes the gnu archives, and linux/amd64
+# links statically against glibc with goreleaser-cross's GNU toolchain, as the
+# line's original release did (.goreleaser/build.yaml). linux/arm64's archive
+# uses libc++ and stays on Zig musl; its one glibc-only symbol, __res_init,
+# gets an alias to musl's res_init.
+BARRETENBERG_GNU_ENV := $(if $(filter true,$(RELEASE_BARRETENBERG_GNU)),--env XION_BARRETENBERG_GNU=true,)
 
 # wasmvm v1 (historical lines v4 to v9) links one archive name,
 # libwasmvm_muslc.a, on both Linux architectures, so the build hook in
@@ -149,6 +158,7 @@ build-all:
 		$(GOTOOLCHAIN_ENV) \
 		$(HISTORICAL_BUILD_ENV) \
 		$(GOPROXY_ENV) \
+		$(BARRETENBERG_GNU_ENV) \
 		--env GOPRIVATE=$(GOPRIVATE) \
 		$(NETRC_MOUNT) \
 		--env GORELEASER_CURRENT_TAG \
@@ -166,6 +176,7 @@ build-local:
 		$(GOTOOLCHAIN_ENV) \
 		$(HISTORICAL_BUILD_ENV) \
 		$(GOPROXY_ENV) \
+		$(BARRETENBERG_GNU_ENV) \
 		--env GORELEASER_KEY=$(GORELEASER_KEY) \
 		--env GORELEASER_CURRENT_TAG \
 		--env GOPRIVATE=$(GOPRIVATE) \
