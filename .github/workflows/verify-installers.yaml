@@ -3,20 +3,11 @@ name: Verify Installers
 # reusable workflow, do not add triggers
 on:
   workflow_call:
-    inputs:
-      release_tag:
-        required: false
-        type: string
   workflow_dispatch:
-    inputs:
-      release_tag:
-        description: "Release tag (e.g. v29.0.1). Defaults to github.ref_name."
-        required: false
-        type: string
 
 jobs:
   apt-install:
-    runs-on: ${{ matrix.arch == 'arm64' && 'ubicloud-standard-2-arm' || 'ubicloud-standard-2' }}
+    runs-on: ${{ format('github-{0}', matrix.arch) }}
 
     strategy:
       fail-fast: false
@@ -24,7 +15,7 @@ jobs:
         arch:
           - amd64
           - arm64
-
+          
     steps:
       - name: Download the repository key
         run: |
@@ -40,17 +31,14 @@ jobs:
 
       - name: Install xiond
         run: |
-          # Convert version: strip 'v' prefix, convert '-rc' to '~rc' for deb
-          TAG="${{ inputs.release_tag || github.ref_name }}"
-          VERSION=$(echo "$TAG" | sed 's/^v//' | sed 's/-rc/~rc/')
-          sudo apt install -y xiond=${VERSION}
+          sudo apt install -y xiond=$( echo ${{ github.ref_name }} | sed 's/^v//')
 
       - name: Verify xiond installation
         run: |
           xiond version --long
 
   rpm-install:
-    runs-on: ${{ matrix.arch == 'arm64' && 'ubicloud-standard-2-arm' || 'ubicloud-standard-2' }}
+    runs-on: ${{ format('github-{0}', matrix.arch) }}
 
     strategy:
       fail-fast: false
@@ -73,17 +61,14 @@ jobs:
 
       - name: Install xiond
         run: |
-          # Convert version: strip 'v' prefix, convert '-rc' to '~rc', append '-1' for rpm
-          TAG="${{ inputs.release_tag || github.ref_name }}"
-          VERSION=$(echo "$TAG" | sed 's/^v//' | sed 's/-rc/~rc/')
-          yum install xiond-${VERSION}-1 -y
+          yum install xiond-$( echo ${{ github.ref_name }} | sed 's/^v//')-1 -y
 
       - name: Verify xiond installation
         run: |
           xiond version --long
 
   apk-install:
-    runs-on: ${{ matrix.arch == 'arm64' && 'ubicloud-standard-2-arm' || 'ubicloud-standard-2' }}
+    runs-on: ${{ format('github-{0}', matrix.arch) }}
 
     strategy:
       fail-fast: false
@@ -98,7 +83,7 @@ jobs:
     steps:
       - name: Download the repository key
         run: |
-          wget -qO - https://alpine.fury.io/burnt/burnt@fury.io-b8abd990.rsa.pub | tee /etc/apk/keys/burnt@fury.io-b8abd990.rsa.pub
+          wget -qO - https://alpine.fury.io/burnt/burnt@fury.io-b8abd990.rsa.pub | tee /etc/apk/keys/burnt@fury.io-b8abd990.rsa.pub 
 
       - name: Add to apk repos list
         run: |
@@ -106,10 +91,7 @@ jobs:
 
       - name: Install xiond
         run: |
-          # Convert version: strip 'v' prefix, convert '-rc' to '_rc' for alpine
-          TAG="${{ inputs.release_tag || github.ref_name }}"
-          VERSION=$(echo "$TAG" | sed 's/^v//' | sed 's/-rc/_rc/')
-          apk update && apk add xiond=${VERSION}
+          apk update && apk add xiond=$( echo ${{ github.ref_name }} | sed 's/^v//')
 
       - name: Verify xiond installation
         run: |
