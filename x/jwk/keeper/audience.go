@@ -40,6 +40,52 @@ func (k Keeper) RemoveAudienceClaim(
 	))
 }
 
+// GetAllAudienceClaims returns every audience claim.
+func (k Keeper) GetAllAudienceClaims(ctx sdk.Context) []types.AudienceClaimEntry {
+	return k.getAllClaimEntries(ctx, types.AudienceClaimKeyPrefix)
+}
+
+// SetRetiredAudience records that the audience name with this hash was deleted
+// or renamed, with its last admin. Only the module authority can claim a
+// retired name again.
+func (k Keeper) SetRetiredAudience(ctx sdk.Context, hash []byte, formerAdmin sdk.AccAddress) {
+	store := prefix.NewStore(ctx.KVStore(k.storeKey), types.KeyPrefix(types.RetiredAudienceKeyPrefix))
+	entry := types.AudienceClaim{Signer: formerAdmin.String()}
+	store.Set(types.AudienceClaimKey(hash), k.cdc.MustMarshal(&entry))
+}
+
+// IsRetiredAudience reports whether the audience name with this hash was
+// deleted or renamed.
+func (k Keeper) IsRetiredAudience(ctx sdk.Context, hash []byte) bool {
+	store := prefix.NewStore(ctx.KVStore(k.storeKey), types.KeyPrefix(types.RetiredAudienceKeyPrefix))
+	return store.Has(types.AudienceClaimKey(hash))
+}
+
+// GetAllRetiredAudiences returns every retired audience name hash with its
+// last admin.
+func (k Keeper) GetAllRetiredAudiences(ctx sdk.Context) []types.AudienceClaimEntry {
+	return k.getAllClaimEntries(ctx, types.RetiredAudienceKeyPrefix)
+}
+
+// getAllClaimEntries reads AudienceClaim values stored under keyPrefix with
+// AudienceClaimKey keys.
+func (k Keeper) getAllClaimEntries(ctx sdk.Context, keyPrefix string) []types.AudienceClaimEntry {
+	store := prefix.NewStore(ctx.KVStore(k.storeKey), types.KeyPrefix(keyPrefix))
+	iterator := storetypes.KVStorePrefixIterator(store, []byte{})
+	defer iterator.Close()
+
+	list := []types.AudienceClaimEntry{}
+	for ; iterator.Valid(); iterator.Next() {
+		var claim types.AudienceClaim
+		k.cdc.MustUnmarshal(iterator.Value(), &claim)
+		key := iterator.Key()
+		// AudienceClaimKey appends a "/" separator to the hash.
+		hash := append([]byte{}, key[:len(key)-1]...)
+		list = append(list, types.AudienceClaimEntry{AudHash: hash, Signer: claim.Signer})
+	}
+	return list
+}
+
 // SetAudience set a specific audience in the store from its index
 func (k Keeper) SetAudience(ctx sdk.Context, audience types.Audience) {
 	store := prefix.NewStore(ctx.KVStore(k.storeKey), types.KeyPrefix(types.AudienceKeyPrefix))

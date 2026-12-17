@@ -21,14 +21,15 @@ type releaseStep struct {
 }
 
 type releaseJob struct {
+	Name            string         `json:"name"`
 	Uses            string         `json:"uses"`
+	With            map[string]any `json:"with"`
 	Needs           any            `json:"needs"`
 	If              string         `json:"if"`
 	ContinueOnError any            `json:"continue-on-error"`
 	Steps           []releaseStep  `json:"steps"`
 	Secrets         any            `json:"secrets"`
 	Permissions     map[string]any `json:"permissions"`
-	With            map[string]any `json:"with"`
 }
 
 func readReleaseWorkflow(t *testing.T, name string) map[string]releaseJob {
@@ -200,9 +201,15 @@ func TestHistoricalModeMarker(t *testing.T) {
 	}
 	// Build and Test on a historical line builds the release binaries
 	// instead of running the checks.
-	for _, name := range []string{"lint", "vulncheck", "update-swagger", "unit-tests", "build-docker"} {
+	for _, name := range []string{"lint", "vulncheck", "update-swagger", "unit-tests", "build-docker", "build-docker-arm64"} {
 		if j := bt[name]; j.If != "needs.mode.outputs.historical != 'true'" || !slices.Contains(releaseNeeds(t, j), "mode") {
 			t.Errorf("build-test %s does not skip on a historical line: if=%q", name, j.If)
+		}
+	}
+	// Every Docker build call skips too, however many per-architecture callers there are.
+	for name, j := range bt {
+		if j.Uses == "./.github/workflows/docker-build.yaml" && (j.If != "needs.mode.outputs.historical != 'true'" || !slices.Contains(releaseNeeds(t, j), "mode")) {
+			t.Errorf("build-test %s builds Docker images on a historical line: if=%q", name, j.If)
 		}
 	}
 	for name, uses := range map[string]string{"build-linux-historical": "./.github/workflows/binaries-linux.yaml", "build-darwin-historical": "./.github/workflows/binaries-darwin.yaml"} {
@@ -1089,6 +1096,103 @@ func TestPrivateModuleActionKeepsPreexistingHostNetrc(t *testing.T) {
 			}
 		})
 	}
+}
+
+// The e2e tests load only the amd64 image. build-test.yaml builds each
+// architecture in its own docker-build.yaml call so they start once that image
+// exists instead of waiting for the slower arm64 build, and every caller that
+// names no architecture (create-release.yaml, which pushes and scans both)
+// still builds both.
+func TestE2EWaitsOnlyForTheImageItLoads(t *testing.T) {
+	const dockerBuild = "./.github/workflows/docker-build.yaml"
+	readRaw := func(name string) map[string]any {
+		t.Helper()
+		b, err := os.ReadFile(filepath.Join("..", ".github", "workflows", name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var w map[string]any
+		if err := yaml.Unmarshal(b, &w); err != nil {
+			t.Fatal(err)
+		}
+		return w
+	}
+	dig := func(v any, path ...string) any {
+		for _, k := range path {
+			m, ok := v.(map[string]any)
+			if !ok {
+				return nil
+			}
+			v = m[k]
+		}
+		return v
+	}
+
+	e2e := readRaw("e2e-tests.yaml")
+	if got := dig(e2e, "jobs", "e2e-tests", "strategy", "matrix", "arch"); !slices.Equal(anyStrings(got), []string{"amd64"}) {
+		t.Fatalf("e2e tests load %v; build-test.yaml's split assumes amd64 only", got)
+	}
+
+	db := readRaw("docker-build.yaml")
+	on := dig(db, "on")
+	if on == nil {
+		// YAML 1.1 reads a bare `on` key as the boolean true.
+		on = dig(db, "true")
+	}
+	if def := dig(on, "workflow_call", "inputs", "arch", "default"); def != `["amd64","arm64"]` {
+		t.Errorf("docker-build.yaml arch input defaults to %v, want both architectures", def)
+	}
+	if req, _ := dig(on, "workflow_call", "inputs", "arch", "required").(bool); req {
+		t.Error("docker-build.yaml arch input must stay optional")
+	}
+	if m := dig(db, "jobs", "build-docker-images", "strategy", "matrix", "arch"); m != `${{ fromJSON(inputs.arch || '["amd64","arm64"]') }}` {
+		t.Errorf("docker-build.yaml matrix arch is %v, want inputs.arch with a both-architecture fallback", m)
+	}
+
+	jobs := readReleaseWorkflow(t, "build-test.yaml")
+	byArch := map[string]string{}
+	for name, j := range jobs {
+		if j.Uses != dockerBuild {
+			continue
+		}
+		arch, _ := j.With["arch"].(string)
+		byArch[arch] = name
+		if j.Name != "Build Docker Images" || j.Secrets != "inherit" {
+			t.Errorf("%s must keep the \"Build Docker Images\" check names and inherit secrets", name)
+		}
+	}
+	amd, arm := byArch[`["amd64"]`], byArch[`["arm64"]`]
+	if len(byArch) != 2 || amd == "" || arm == "" {
+		t.Fatalf("build-test.yaml must build amd64 and arm64 in separate docker-build calls, got %v", byArch)
+	}
+	deps := releaseNeeds(t, jobs["e2e-tests"])
+	if !slices.Contains(deps, amd) {
+		t.Error("e2e tests can start before the amd64 image exists")
+	}
+	if slices.Contains(deps, arm) {
+		t.Error("e2e tests wait for the arm64 image they never load")
+	}
+	for _, gate := range []string{"lint", "vulncheck", "update-swagger", "unit-tests"} {
+		if !slices.Contains(deps, gate) {
+			t.Errorf("e2e tests no longer wait for %s", gate)
+		}
+	}
+
+	for name, j := range readReleaseWorkflow(t, "create-release.yaml") {
+		if j.Uses == dockerBuild && j.With["arch"] != nil {
+			t.Errorf("create-release.yaml %s narrows the docker build to %v; the release pushes and scans both", name, j.With["arch"])
+		}
+	}
+}
+
+func anyStrings(v any) []string {
+	l, _ := v.([]any)
+	out := make([]string, 0, len(l))
+	for _, s := range l {
+		str, _ := s.(string)
+		out = append(out, str)
+	}
+	return out
 }
 
 // A historical release (the tag's tree carries the release-line marker, or a
