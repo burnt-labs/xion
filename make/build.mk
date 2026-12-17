@@ -18,12 +18,51 @@ SDK_PACK := $(shell go list -m github.com/cosmos/cosmos-sdk | sed  's/ /\@/g')
 
 # Docker and goreleaser configuration
 GORELEASER_CROSS_IMAGE := $(if $(GORELEASER_KEY),ghcr.io/goreleaser/goreleaser-cross-pro,ghcr.io/goreleaser/goreleaser-cross)
-GORELEASER_CROSS_VERSION ?= v1.25.3
+GORELEASER_CROSS_VERSION ?= v1.26.5
 GORELEASER_IMAGE ?= $(GORELEASER_CROSS_IMAGE)
 GORELEASER_VERSION ?= $(GORELEASER_CROSS_VERSION)
 GORELEASER_RELEASE ?= false
 GORELEASER_SKIP_FLAGS ?= ""
 XION_IMAGE ?= xiond:local
+
+# A historical release line (ENG-2238) carries .github/release-line.env, which
+# pins the Go toolchain that line was originally released with. The
+# goreleaser-cross image's go command downloads and runs that toolchain when
+# GOTOOLCHAIN names it. Without the file (every current line) nothing changes.
+-include .github/release-line.env
+GOTOOLCHAIN_ENV := $(if $(RELEASE_GOTOOLCHAIN),--env GOTOOLCHAIN=$(RELEASE_GOTOOLCHAIN),)
+# wasmvm's musl archives leave the Rust unwinder undefined (_Unwind_*,
+# __register_frame). The original Alpine builds of the historical lines took it
+# from libgcc; current lines get Zig's LLVM libunwind through barretenberg's
+# -lc++. A historical line asks the Zig link for libunwind directly
+# (.goreleaser/build.yaml appends XION_EXTRA_EXTLDFLAGS to -extldflags).
+HISTORICAL_BUILD_ENV := $(if $(filter true,$(RELEASE_HISTORICAL)),--env XION_EXTRA_EXTLDFLAGS=-lunwind,)
+# A historical line whose go.sum pins a module version that no longer resolves
+# through proxy.golang.org or its repository (v9.0.2's abstract-account commit
+# was deleted upstream) names a fallback proxy as RELEASE_GOPROXY in the same
+# file. go.sum still verifies every module the fallback serves.
+GOPROXY_ENV := $(if $(RELEASE_GOPROXY),--env GOPROXY=$(RELEASE_GOPROXY),)
+
+# wasmvm v1 (historical lines v4 to v9) links one archive name,
+# libwasmvm_muslc.a, on both Linux architectures, so the build hook in
+# .goreleaser/build.yaml stages each target's archive under that one name.
+# Targets built in parallel would overwrite each other's archive before
+# linking, so build-all builds them one at a time on such a line.
+WASMVM_V1 := $(shell awk '$$1 == "github.com/CosmWasm/wasmvm" && $$2 ~ /^v1\./ { print $$2; exit }' go.mod 2>/dev/null)
+GORELEASER_PARALLELISM := $(if $(WASMVM_V1),--parallelism 1,)
+
+# A go.mod that pulls the private security forks (modules named *_priv or
+# *_private) needs GOPRIVATE and credentials inside the goreleaser container.
+# Both stay empty for a public build, so these targets are identical in xion
+# and xion_private. Put a netrc-style file for github.com at ./.netrc
+# (gitignored), or point PRIVATE_NETRC at one; it is mounted read-only. Your
+# own ~/.netrc is never used, because it may hold credentials for other hosts.
+# In CI the private-go-modules action sets GOPRIVATE and PRIVATE_NETRC.
+GOPRIVATE ?= $(shell cat $(CURDIR)/go.mod $(CURDIR)/e2e_tests/go.mod 2>/dev/null | grep -oE 'github\.com/burnt-labs/[A-Za-z0-9._-]*(_priv|_private)\b' | sort -u | paste -sd, -)
+NETRC_FILE ?= $(if $(GOPRIVATE),$(firstword $(wildcard $(PRIVATE_NETRC) $(CURDIR)/.netrc)))
+NETRC_MOUNT := $(if $(NETRC_FILE),--volume $(NETRC_FILE):/root/.netrc:ro,)
+COMMA := ,
+NETRC_SECRET := $(if $(NETRC_FILE),--secret id=netrc$(COMMA)src=$(NETRC_FILE),)
 
 # Build tags processing
 build_tags = netgo
@@ -68,17 +107,35 @@ ifeq ($(WITH_CLEVELDB),yes)
   ldflags += -X github.com/cosmos/cosmos-sdk/types.DBBackend=cleveldb
 endif
 ifeq ($(LINK_STATICALLY),true)
-	ldflags += -linkmode=external -extldflags "-Wl,-z,muldefs -static"
+	ldflags += -linkmode=external -extldflags "-static"
 endif
 ldflags += $(LDFLAGS)
 ldflags := $(strip $(ldflags))
 
 BUILD_FLAGS := -tags "$(build_tags_comma_sep)" -ldflags '$(ldflags)' -trimpath
 
+.PHONY: barretenberg-build-wrapper
+barretenberg-build-wrapper:
+	@BB_VERSION=$$(grep 'github.com/burnt-labs/barretenberg-go' go.mod | awk '{print $$2}'); \
+	if [ -z "$$BB_VERSION" ]; then \
+		echo "--> barretenberg-go not in go.mod, skipping"; \
+		exit 0; \
+	fi; \
+	BB_MOD_DIR=$$(go mod download -json "github.com/burnt-labs/barretenberg-go@$$BB_VERSION" | grep '"Dir"' | cut -d'"' -f4); \
+	if [ -z "$$BB_MOD_DIR" ]; then \
+		echo "--> failed to resolve the barretenberg-go module directory" >&2; \
+		exit 1; \
+	fi; \
+	BB_LIB_DIR="$$BB_MOD_DIR/lib/$(GOOS)_$(GOARCH)"; \
+	BB_LIB_FILE="$$BB_LIB_DIR/libbarretenberg.a"; \
+	BB_LIBC=gnu; \
+	case " $(BUILD_TAGS) " in *" muslc "*) BB_LIBC=musl ;; esac; \
+	./scripts/download-barretenberg.sh "$(GOOS)" "$(GOARCH)" "$$BB_LIB_FILE" "$$BB_LIBC"
+
 install: go.sum
 	go install -mod=readonly $(BUILD_FLAGS) ./cmd/xiond
 
-build: guard-VERSION guard-COMMIT
+build: barretenberg-build-wrapper guard-VERSION guard-COMMIT
 ifeq ($(OS),Windows_NT)
 	$(error wasmd server not supported. Use "make build-windows-client" for client)
 	exit 1
@@ -89,22 +146,34 @@ endif
 build-all:
 	$(DOCKER) run --rm \
 		--env NODISTDIR=false \
+		$(GOTOOLCHAIN_ENV) \
+		$(HISTORICAL_BUILD_ENV) \
+		$(GOPROXY_ENV) \
+		--env GOPRIVATE=$(GOPRIVATE) \
+		$(NETRC_MOUNT) \
+		--env GORELEASER_CURRENT_TAG \
 		--platform linux/amd64 \
 		--volume $(CURDIR):/root/go/src/github.com/burnt-network/xion \
 		--workdir /root/go/src/github.com/burnt-network/xion \
 		$(GORELEASER_CROSS_IMAGE):$(GORELEASER_CROSS_VERSION) \
-		build --config .goreleaser/build.yaml --clean --skip validate
+		build --config .goreleaser/build.yaml --clean --skip validate $(GORELEASER_PARALLELISM)
 
 build-local:
 	$(DOCKER) run --rm \
 		--env GOOS=$(GOOS) \
 		--env GOARCH=$(GOARCH) \
 		--env NODISTDIR=true \
+		$(GOTOOLCHAIN_ENV) \
+		$(HISTORICAL_BUILD_ENV) \
+		$(GOPROXY_ENV) \
 		--env GORELEASER_KEY=$(GORELEASER_KEY) \
+		--env GORELEASER_CURRENT_TAG \
+		--env GOPRIVATE=$(GOPRIVATE) \
+		$(NETRC_MOUNT) \
 		--volume $(CURDIR):/root/go/src/github.com/burnt-network/xion \
 		--workdir /root/go/src/github.com/burnt-network/xion \
 		$(GORELEASER_CROSS_IMAGE):$(GORELEASER_CROSS_VERSION) \
-		build --config .goreleaser/build.yaml --clean --skip validate --single-target
+		build --config .goreleaser/build.yaml --skip validate --single-target
 
 build-linux-arm64 build-linux-amd64 build-darwin-amd64 build-darwin-arm64 build-windows-amd64:
 	$(MAKE) build-local \
@@ -118,6 +187,8 @@ build-docker:
 	  --progress=plain \
 	  --build-arg=GORELEASER_IMAGE=$(GORELEASER_IMAGE) \
 	  --build-arg=GORELEASER_VERSION=$(GORELEASER_VERSION) \
+	  --build-arg=GOPRIVATE=$(GOPRIVATE) \
+	  $(NETRC_SECRET) \
 	  --tag $(XION_IMAGE) .
 
 build-docker-arm64 build-docker-amd64:
@@ -133,6 +204,7 @@ build-heighliner build-heighliner-amd64 build-heighliner-arm64:
 release-snapshot:
 	$(DOCKER) run --rm \
 		--env "GORELEASER_KEY=$(GORELEASER_KEY)" \
+		$(GOTOOLCHAIN_ENV) \
 		--volume $(CURDIR):/root/go/src/github.com/burnt-network/xion \
 		--workdir /root/go/src/github.com/burnt-network/xion \
 		$(GORELEASER_CROSS_IMAGE):$(GORELEASER_CROSS_VERSION) \
@@ -141,6 +213,7 @@ release-snapshot:
 release:
 	$(DOCKER) run --rm \
 		--env "GORELEASER_KEY=$(GORELEASER_KEY)" \
+		$(GOTOOLCHAIN_ENV) \
 		--volume $(CURDIR):/root/go/src/github.com/burnt-network/xion \
 		--workdir /root/go/src/github.com/burnt-network/xion \
 		$(GORELEASER_CROSS_IMAGE):$(GORELEASER_CROSS_VERSION) \
