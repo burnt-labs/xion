@@ -34,10 +34,11 @@ permissions:
 jobs:
   rollover:
     if: >-
-      github.event_name == 'workflow_dispatch' ||
+      github.repository == 'burnt-labs/xion' &&
+      (github.event_name == 'workflow_dispatch' ||
       (github.event.pull_request.merged == true &&
        github.event.pull_request.head.repo.full_name == github.repository &&
-       startsWith(github.event.pull_request.head.ref, 'release/v'))
+       startsWith(github.event.pull_request.head.ref, 'release/v')))
     runs-on: ubicloud-standard-2
     steps:
       - uses: actions/checkout@v7
