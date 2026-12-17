@@ -79,11 +79,10 @@ gen_swagger() {
     buf generate --template $proto_dir/buf.gen.swagger.yaml $query_file
   done
   # find ./ -type f
+
   # combine swagger files
   # uses nodejs package `swagger-combine`.
   # all the individual swagger files need to be configured in `config.json` for merging
-  version=$(git describe --tags --abbrev=0)
-  sed -i "s/version: .*/version: ${version}/g" ${docs_dir}/config.yaml
   swagger-combine ${docs_dir}/config.yaml \
     --format "json" \
     --output ${docs_dir}/static/swagger.json \
