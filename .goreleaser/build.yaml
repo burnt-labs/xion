@@ -4,11 +4,8 @@ project_name: xiond
 
 # Docs: https://goreleaser.com/customization/hooks/
 before:
-  hooks:
-    # All Linux CGo compilation and final linking (amd64 and arm64) use the same
-    # pinned Zig musl toolchain, so both Linux binaries are fully static musl
-    # builds with the C++ runtime Zig bundles. Darwin uses osxcross.
-    - ./scripts/install-zig.sh /opt/zig-0.14.1
+  # hooks:
+  #   - apt update && apt install -y musl-dev
 
 # Docs: https://goreleaser.com/customization/build/
 builds:
@@ -29,24 +26,7 @@ builds:
     hooks:
       pre:
         - cmd: mkdir -p {{ .Env.LIB_PATH }}
-        # A wasmvm module that ships libwasmvm itself (the private security forks, as
-        # <lib>.xz) is staged straight from the module; exit 3 means it does not.
-        - cmd: sh -c '[ "{{ .Os }}" = "windows" ] || ./scripts/stage-private-libwasmvm.sh {{ .Env.WASM_LIB }} {{ .Env.LIB_PATH }} || [ $? -eq 3 ]'
-        # Download pre-built libwasmvm from CosmWasm releases.
-        # Try pre-downloaded copy first (from Dockerfile), fall back to download.
-        # Also copy into the wasmvm module cache so the linker finds it via the module's own -L path.
-        - cmd: sh -c '[ "{{ .Os }}" = "windows" ] || { [ -e {{ .Env.LIB_PATH }}/.libwasmvm-from-module ] || cp /tmp/wasmvm/{{ .Env.WASM_LIB }} {{ .Env.LIB_PATH }}/{{ .Env.WASM_LIB }} 2>/dev/null || { WASMVM_VERSION=$(grep "github.com/CosmWasm/wasmvm" go.mod | cut -d " " -f 2) && curl -sSfL -o {{ .Env.LIB_PATH }}/{{ .Env.WASM_LIB }} https://github.com/CosmWasm/wasmvm/releases/download/${WASMVM_VERSION}/{{ .Env.WASM_LIB }}; }; WASM_MODPATH=$(grep "github.com/CosmWasm/wasmvm" go.mod | awk "{print \$1}"); WASM_VER=$(grep "github.com/CosmWasm/wasmvm" go.mod | cut -d " " -f 2); WASM_DIR=$(go mod download -json "${WASM_MODPATH}@${WASM_VER}" 2>/dev/null | grep "\"Dir\"" | cut -d"\"" -f4); if [ -n "$WASM_DIR" ]; then chmod -R u+w "$WASM_DIR" 2>/dev/null || true; cp {{ .Env.LIB_PATH }}/{{ .Env.WASM_LIB }} "$WASM_DIR/internal/api/{{ .Env.WASM_LIB }}" 2>/dev/null || true; fi; }'
-        # wasmvm v1 (historical release lines v4 to v9) links one archive name,
-        # libwasmvm_muslc.a, on both Linux architectures, while its releases
-        # publish arch-suffixed files. Give the downloaded archive that name in
-        # the library path and in the module's own -L directory. Both names are
-        # shared by the Linux targets, so make build-all runs one target at a
-        # time on such a line (make/build.mk). No-op for wasmvm v2 and later,
-        # whose module path has a /vN suffix.
-        - cmd: sh -c '[ "{{ .Os }}" = "linux" ] || exit 0; WASM_V1=$(awk '\''$1 == "github.com/CosmWasm/wasmvm" && $2 ~ /^v1\./ { print $2; exit }'\'' go.mod); [ -n "$WASM_V1" ] || exit 0; cp {{ .Env.LIB_PATH }}/{{ .Env.WASM_LIB }} {{ .Env.LIB_PATH }}/libwasmvm_muslc.a; WASM_DIR=$(go mod download -json "github.com/CosmWasm/wasmvm@$WASM_V1" | awk -F'\''"'\'' '\''/"Dir"/ { print $4; exit }'\''); [ -n "$WASM_DIR" ] || { echo "failed to resolve the wasmvm v1 module directory" >&2; exit 1; }; chmod -R u+w "$WASM_DIR"; cp {{ .Env.LIB_PATH }}/{{ .Env.WASM_LIB }} "$WASM_DIR/internal/api/libwasmvm_muslc.a"'
-        # Replace the module's LFS pointer with a checksum-verified release
-        # archive. Linux selects the separately published musl archive.
-        - cmd: sh -c 'BB_VER=$(awk '\''$1 == "github.com/burnt-labs/barretenberg-go" { print $2; exit }'\'' go.mod); [ -n "$BB_VER" ] || { echo "barretenberg-go not in go.mod, skipping"; exit 0; }; BB_DIR=$(go mod download -json "github.com/burnt-labs/barretenberg-go@$BB_VER" | awk -F'\''"'\'' '\''/"Dir"/ { print $4; exit }'\''); [ -n "$BB_DIR" ] || { echo "failed to resolve the barretenberg-go module directory" >&2; exit 1; }; ./scripts/download-barretenberg.sh {{ .Os }} {{ .Arch }} "$BB_DIR/lib/{{ .Os }}_{{ .Arch }}/libbarretenberg.a" {{ if eq .Os "linux" }}musl{{ else }}gnu{{ end }}'
+        - cmd: sh -c '[ "{{ .Os }}" = "windows" ] || grep "github.com/CosmWasm/wasmvm" go.mod | cut -d " " -f 1 | xargs -I {} go list -m {} | cut -d " " -f 2 | xargs -I {} wget https://github.com/CosmWasm/wasmvm/releases/download/{}/{{ .Env.WASM_LIB }} -O {{ .Env.LIB_PATH }}/{{ .Env.WASM_LIB }}'
         - cmd: echo Starting build...
     ldflags:
       - -X main.Date={{ .CommitDate }}
@@ -59,42 +39,46 @@ builds:
       - -linkmode=external
       - >-
         {{- if eq .Os "linux" -}}
-          -extldflags '-static -lm -Wl,-z,stack-size=8388608{{ with index .Env "XION_EXTRA_EXTLDFLAGS" }} {{ . }}{{ end }}'
+          -extldflags '-Wl,-z,muldefs -static -lm'
         {{- end }}
     mod_timestamp: "{{ .CommitTimestamp }}"
     tags:
       - netgo
       - ledger
-      - static_wasm
-      - muslc
       - >-
         {{- if eq .Os "linux" -}}
           osusergo
+        {{- end }}
+      - >-
+        {{- if eq .Os "darwin" -}}
+          static_wasm
+        {{- else if eq .Os "linux" -}}
+          muslc
         {{- end }}
     flags:
       - -mod=readonly
       - -trimpath
     env:
       - CGO_ENABLED=1
-      - CGO_LDFLAGS='-L./dist/lib'
-      - LIB_PATH=./dist/lib
-      - >-
-        {{- if eq .Os "darwin" }}MACOSX_DEPLOYMENT_TARGET=10.12{{- end }}
+      - CGO_LDFLAGS='-L./dist/lib_{{ .Arch }}'
+      - LIB_PATH=./dist/lib_{{ .Arch }}
       - >-
         {{- if eq .Os "darwin" }}WASM_LIB=libwasmvmstatic_darwin.a{{- end }}
         {{- if eq .Os "linux" }}
           {{- if eq .Arch "amd64" }}WASM_LIB=libwasmvm_muslc.x86_64.a{{- end }}
           {{- if eq .Arch "arm64" }}WASM_LIB=libwasmvm_muslc.aarch64.a{{- end }}
         {{- end }}
+      - >-
+        {{- if eq .Os "darwin" }}MACOSX_DEPLOYMENT_TARGET=10.12{{- end }}
         {{- if eq .Os "windows" }}WASM_LIB=​wasmvm.dll{{- end }}
       - >-
         {{- if eq .Os "darwin" }}
-          {{- if eq .Arch "amd64" }}CC=o64-clang{{- end }}
-          {{- if eq .Arch "arm64" }}CC=oa64-clang{{- end }}
+          {{- if eq .Arch "amd64"}}CC=o64-clang{{- end }}
+          {{- if eq .Arch "arm64"}}CC=oa64-clang{{- end }}
         {{- end }}
         {{- if eq .Os "linux" }}
-          {{- if eq .Arch "amd64" }}CC=/opt/zig-0.14.1/bin/x86_64-linux-musl-zig-cc{{- end }}
-          {{- if eq .Arch "arm64" }}CC=/opt/zig-0.14.1/bin/aarch64-linux-musl-zig-cc{{- end }}
+          {{- if eq .Arch "amd64" }}CC=x86_64-linux-gnu-gcc{{- end }}
+          {{- if eq .Arch "arm64" }}CC=aarch64-linux-gnu-gcc{{- end }}
         {{- end }}
         {{- if eq .Os "windows" }}
           {{- if eq .Arch "amd64" }}CC=x86_64-w64-mingw32-gcc{{- end }}
@@ -102,14 +86,17 @@ builds:
         {{- end }}
       - >-
         {{- if eq .Os "darwin" }}
-          {{- if eq .Arch "amd64" }}CXX=o64-clang++{{- end }}
-          {{- if eq .Arch "arm64" }}CXX=oa64-clang++{{- end }}
+          {{- if eq .Arch "amd64"}}CXX=o64-clang++{{- end }}
+          {{- if eq .Arch "arm64"}}CXX=oa64-clang++{{- end }}
         {{- end }}
         {{- if eq .Os "linux" }}
-          {{- if eq .Arch "amd64" }}CXX=/opt/zig-0.14.1/bin/x86_64-linux-musl-zig-c++{{- end }}
-          {{- if eq .Arch "arm64" }}CXX=/opt/zig-0.14.1/bin/aarch64-linux-musl-zig-c++{{- end }}
+          {{- if eq .Arch "amd64" }}CXX=x86_64-linux-gnu-g++{{- end }}
+          {{- if eq .Arch "arm64" }}CXX=aarch64-linux-gnu-g++{{- end }}
         {{- end }}
         {{- if eq .Os "windows" }}
           {{- if eq .Arch "amd64" }}CXX=x86_64-w64-mingw32-g++{{- end }}
           {{- if eq .Arch "arm64" }}CXX=/llvm-mingw/bin/aarch64-w64-mingw32-g++{{- end }}
         {{- end }}
+
+
+
