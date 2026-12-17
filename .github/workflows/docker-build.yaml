@@ -8,7 +8,7 @@ on:
 jobs:
   build-docker-images:
     name: Build ${{ matrix.os }}/${{ matrix.arch }}
-    runs-on: ${{ format('github-{0}', matrix.arch) }}
+    runs-on: ${{ matrix.arch == 'arm64' && 'ubicloud-standard-4-arm' || 'ubicloud-standard-4' }}
 
     strategy:
       fail-fast: false
@@ -20,25 +20,24 @@ jobs:
           - arm64
 
     permissions:
-      id-token: write
       contents: read
-      packages: write
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
 
-      - name: Set up QEMU
-        uses: docker/setup-qemu-action@v3
-
-      - name: Set up docker buildx for push
-        uses: docker/setup-buildx-action@v3
+      - name: Configure access to private Go modules
+        uses: ./.github/actions/private-go-modules
         with:
-          driver: docker
-          platforms: ${{ matrix.os }}/${{ matrix.arch }}
+          token: ${{ secrets.PRIVATE_MODULES_TOKEN }}
+          download: false
+          keep-credentials: true
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
 
       - name: Download artifacts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           path: dist
           pattern: xiond-${{ matrix.os }}-${{ matrix.arch }}
@@ -52,19 +51,25 @@ jobs:
 
       - name: Build Docker Image
         id: build-docker
-        uses: docker/build-push-action@v5
+        uses: docker/build-push-action@v7
         with:
-          context: . # important
+          context: .
           target: release
           push: false
           load: true
-          labels: ${{ steps.meta.outputs.labels }}
           platforms: ${{ matrix.os }}/${{ matrix.arch }}
           tags: xion:${{ matrix.os }}-${{ matrix.arch }}
           build-args: |
             COMMIT=${{ github.sha }}
             VERSION=${{ github.ref_name }}
             PREBUILT_BINARY=${{ env.PREBUILT_BINARY }}
+            GOPRIVATE=${{ env.GOPRIVATE }}
+          # Empty for a public build; the Dockerfile mounts it only for the build step.
+          secret-files: ${{ env.PRIVATE_NETRC && format('netrc={0}', env.PRIVATE_NETRC) || '' }}
+
+      - name: Remove private module credentials
+        if: always()
+        run: rm -f "${PRIVATE_NETRC:-}"
 
       - name: Save Docker Image
         working-directory: ${{ runner.temp }}
@@ -72,9 +77,9 @@ jobs:
           docker save xion:${{ matrix.os }}-${{ matrix.arch }} > ${{ env.DOCKER_FN }}
 
       - name: Upload Docker Image
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ${{ env.DOCKER_FN }}
           path: ${{ runner.temp }}/${{ env.DOCKER_FN }}
           if-no-files-found: error
-          retention-days: 3
+          retention-days: 30
