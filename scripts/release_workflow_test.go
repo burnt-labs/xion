@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -20,11 +21,13 @@ type releaseStep struct {
 }
 
 type releaseJob struct {
-	Uses            string        `json:"uses"`
-	Needs           any           `json:"needs"`
-	If              string        `json:"if"`
-	ContinueOnError any           `json:"continue-on-error"`
-	Steps           []releaseStep `json:"steps"`
+	Uses            string         `json:"uses"`
+	Needs           any            `json:"needs"`
+	If              string         `json:"if"`
+	ContinueOnError any            `json:"continue-on-error"`
+	Steps           []releaseStep  `json:"steps"`
+	Secrets         any            `json:"secrets"`
+	Permissions     map[string]any `json:"permissions"`
 }
 
 func readReleaseWorkflow(t *testing.T, name string) map[string]releaseJob {
@@ -96,6 +99,10 @@ func TestReleasePublicationGates(t *testing.T) {
 		if !ok {
 			t.Fatalf("missing job %s", name)
 		}
+		// No condition of its own: a private build skips the jobs that
+		// publish because the docker and e2e jobs they wait for are skipped
+		// (they need the Darwin build, which a private build does not make),
+		// and a skipped dependency skips them too.
 		if j.If != "" || (j.ContinueOnError != nil && j.ContinueOnError != false) {
 			t.Fatalf("%s overrides the successful-dependency gate", name)
 		}
@@ -427,5 +434,307 @@ func TestPublishPackagesOnlySkipsDownstream(t *testing.T) {
 	args, _ := goreleaser.With["args"].(string)
 	if !strings.HasSuffix(args, "--skip=announce,validate,homebrew") {
 		t.Fatalf("GoReleaser in publish-fury does not always skip Homebrew: %q", args)
+	}
+}
+
+// A private build hands its binaries to validators through the shared
+// distribution flow. The job must be pinned, fail closed outside xion_private,
+// wait for the draft release, and nothing else may wait for it.
+func TestReleasePublishesToValidators(t *testing.T) {
+	jobs := readReleaseWorkflow(t, "create-release.yaml")
+	job, ok := jobs["publish-validators"]
+	if !ok {
+		t.Fatal("create-release.yaml has no publish-validators job")
+	}
+	if !regexp.MustCompile(`^burnt-labs/github-workflows/\.github/workflows/validator-dist\.yml@[0-9a-f]{40}$`).MatchString(job.Uses) {
+		t.Fatalf("publish-validators is not pinned to a full commit: %q", job.Uses)
+	}
+	if job.Secrets != "inherit" {
+		t.Fatalf("publish-validators secrets = %v, want inherit", job.Secrets)
+	}
+	if job.Permissions["contents"] != "read" || len(job.Permissions) != 1 {
+		t.Fatalf("publish-validators permissions = %v, want contents: read only", job.Permissions)
+	}
+	needs := releaseNeeds(t, job)
+	for _, dep := range []string{"check-ref", "create-private-release"} {
+		if !slices.Contains(needs, dep) {
+			t.Errorf("publish-validators does not wait for %s", dep)
+		}
+	}
+	for _, want := range []string{"needs.check-ref.outputs.private == 'true'", "github.repository == 'burnt-labs/xion_private'", "'-sec'"} {
+		if !strings.Contains(job.If, want) {
+			t.Errorf("publish-validators condition %q lacks %s", job.If, want)
+		}
+	}
+	for name, other := range jobs {
+		if slices.Contains(releaseNeeds(t, other), "publish-validators") {
+			t.Errorf("%s waits for publish-validators; nothing may depend on it", name)
+		}
+	}
+
+	// The policy downloads exactly the artifacts the draft release collects,
+	// and only xion_private may publish.
+	download, _ := releaseStepByName(t, jobs["create-private-release"], "Download binaries")
+	pattern, _ := download.With["pattern"].(string)
+	b, err := os.ReadFile(filepath.Join("..", ".github", "dist-policy.jsonc"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	policy := string(b)
+	for _, want := range []string{
+		`"artifactPattern": "` + pattern + `"`,
+		`"repository": "burnt-labs/xion_private"`,
+		`"githubEnvironment": "validator-release"`,
+		`"source": "xiond-linux-amd64"`,
+		`"source": "xiond-linux-arm64"`,
+	} {
+		if !strings.Contains(policy, want) {
+			t.Errorf("dist-policy.jsonc lacks %s", want)
+		}
+	}
+}
+
+// A private build (a -sec tag, or any run outside burnt-labs/xion) attaches
+// binaries to a draft release and publishes nothing, but it must not skip the
+// checks a public release passes. Lint, swagger, unit tests and the
+// vulnerability scan run in both modes and gate the private release, and the
+// private release also demands a passing Build and Test run (which includes
+// e2e) on the tagged commit, run by workflow_dispatch so it tests that commit and
+// not a pull request's merge commit.
+func TestPrivateReleaseKeepsGates(t *testing.T) {
+	jobs := readReleaseWorkflow(t, "create-release.yaml")
+	gates := []string{"lint", "update-swagger", "unit-tests", "vulncheck"}
+	for _, name := range gates {
+		j, ok := jobs[name]
+		if !ok {
+			t.Fatalf("missing job %s", name)
+		}
+		if j.If != "" {
+			t.Errorf("%s is skipped for a private build: if=%q", name, j.If)
+		}
+	}
+	priv, ok := jobs["create-private-release"]
+	if !ok {
+		t.Fatal("missing create-private-release job")
+	}
+	deps := releaseNeeds(t, priv)
+	for _, gate := range append([]string{"check-ref", "build-linux"}, gates...) {
+		if !slices.Contains(deps, gate) {
+			t.Errorf("the private release can be created without %s succeeding", gate)
+		}
+	}
+	if _, i := releaseStepByName(t, priv, "Require a passing Build and Test run on this commit"); i != 0 {
+		t.Errorf("the Build and Test check is step %d, want the first step", i)
+	}
+	// A pull-request run tests the synthetic merge commit, not the tagged
+	// head, so only a manual run on the branch proves the tagged tree.
+	if step, _ := releaseStepByName(t, priv, "Require a passing Build and Test run on this commit"); !strings.Contains(step.Run, "event=workflow_dispatch") || !strings.Contains(step.Run, "head_sha=${GITHUB_SHA}") {
+		t.Errorf("the Build and Test check must match head_sha=${GITHUB_SHA} and event=workflow_dispatch: %q", step.Run)
+	}
+}
+
+// Nothing in the private repository may publish to a registry, a package
+// feed, Homebrew or a downstream repository. The workflows are identical in
+// xion and xion_private, so every job that publishes carries the repository
+// guard itself, or waits (without always()) for a job that does.
+func TestPublishingJobsAreGuardedToXion(t *testing.T) {
+	const guard = "github.repository == 'burnt-labs/xion'"
+	for _, wf := range []string{"heighliner.yaml", "docker-push.yaml", "exec-goreleaser.yaml", "trigger-types.yaml", "publish-release.yaml"} {
+		jobs := readReleaseWorkflow(t, wf)
+		var guarded func(name string, seen map[string]bool) bool
+		guarded = func(name string, seen map[string]bool) bool {
+			if seen[name] {
+				return false
+			}
+			seen[name] = true
+			j := jobs[name]
+			if strings.Contains(j.If, guard) {
+				return true
+			}
+			if strings.Contains(j.If, "always()") {
+				return false
+			}
+			for _, dep := range releaseNeeds(t, j) {
+				if guarded(dep, seen) {
+					return true
+				}
+			}
+			return false
+		}
+		for name := range jobs {
+			if !guarded(name, map[string]bool{}) {
+				t.Errorf("%s: job %s can run in a repository other than burnt-labs/xion", wf, name)
+			}
+		}
+	}
+	// publish-fury is the package publisher, so it states the guard itself.
+	if fury := readReleaseWorkflow(t, "publish-release.yaml")["publish-fury"]; !strings.Contains(fury.If, guard) {
+		t.Errorf("publish-fury has no explicit repository guard: if=%q", fury.If)
+	}
+}
+
+// The private-module credentials are read-only, but they must not sit on disk
+// while branch code runs. Every job that keeps them for a container build
+// removes them in an always() step, and no workflow falls back to another
+// secret.
+func TestPrivateModuleCredentialsAreRemoved(t *testing.T) {
+	const action = "./.github/actions/private-go-modules"
+	files, err := filepath.Glob(filepath.Join("..", ".github", "workflows", "*.yaml"))
+	if err != nil || len(files) == 0 {
+		t.Fatalf("no workflows: %v", err)
+	}
+	for _, f := range files {
+		raw, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(string(raw), "BURNT_PAT_GITHUB_ACTIONS_TOKEN") {
+			t.Errorf("%s falls back to the broad automation token", filepath.Base(f))
+		}
+		var w struct {
+			Jobs map[string]struct {
+				Steps []struct {
+					Uses string         `json:"uses"`
+					If   string         `json:"if"`
+					Run  string         `json:"run"`
+					With map[string]any `json:"with"`
+				} `json:"steps"`
+			} `json:"jobs"`
+		}
+		if err := yaml.Unmarshal(raw, &w); err != nil {
+			t.Fatalf("%s: %v", f, err)
+		}
+		for name, job := range w.Jobs {
+			var uses, keep bool
+			var cleanup int
+			for _, step := range job.Steps {
+				if step.Uses == action {
+					uses = true
+					if tok, _ := step.With["token"].(string); tok != "${{ secrets.PRIVATE_MODULES_TOKEN }}" {
+						t.Errorf("%s/%s: private modules token is %q", filepath.Base(f), name, tok)
+					}
+					if k, _ := step.With["keep-credentials"].(bool); k {
+						keep = true
+					}
+				}
+				if step.If == "always()" && strings.TrimSpace(step.Run) == `rm -f "${PRIVATE_NETRC:-}"` {
+					cleanup++
+				}
+			}
+			if uses && keep && cleanup != 1 {
+				t.Errorf("%s/%s keeps the private credentials but has %d cleanup steps, want 1", filepath.Base(f), name, cleanup)
+			}
+			if uses && !keep && cleanup != 0 {
+				t.Errorf("%s/%s removes credentials it never keeps", filepath.Base(f), name)
+			}
+		}
+	}
+}
+
+// verify-private-build.sh must reject a binary built against the right private
+// module at the wrong version, not just one built without the module.
+func TestVerifyPrivateBuildChecksExactVersions(t *testing.T) {
+	gomod := "module example.com/x\n\ngo 1.26\n\nreplace (\n" +
+		"\tgithub.com/CosmWasm/wasmd => github.com/burnt-labs/wasmd_private v0.70.6-rc.4-xion.1\n" +
+		"\tgithub.com/CosmWasm/wasmvm/v3 => github.com/burnt-labs/wasmvm_priv/v3 v3.0.10-rc.4\n)\n" +
+		"replace github.com/cometbft/cometbft => github.com/burnt-labs/cometbft_private v0.40.1-rc2\n"
+	deps := func(wasmd string) string {
+		return "build_deps:\n" +
+			"- github.com/CosmWasm/wasmd@v0.70.5 => github.com/burnt-labs/wasmd_private@" + wasmd + "\n" +
+			"- github.com/CosmWasm/wasmvm/v3@v3.0.10 => github.com/burnt-labs/wasmvm_priv/v3@v3.0.10-rc.4\n" +
+			"- github.com/cometbft/cometbft@v0.40.0 => github.com/burnt-labs/cometbft_private@v0.40.1-rc2\n"
+	}
+	script, err := filepath.Abs("verify-private-build.sh")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		name, wasmd string
+		pass        bool
+	}{
+		{"exact versions", "v0.70.6-rc.4-xion.1", true},
+		{"older private wasmd", "v0.70.6-rc.3-xion.1", false},
+		{"version prefix only", "v0.70.6-rc.4-xion.10", false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			dir := t.TempDir()
+			if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte(gomod), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			bin := filepath.Join(dir, "xiond")
+			if err := os.WriteFile(bin, []byte("#!/bin/sh\ncat <<'EOF'\n"+deps(c.wasmd)+"\nEOF\n"), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			cmd := exec.Command("bash", script, bin)
+			cmd.Dir = dir
+			out, err := cmd.CombinedOutput()
+			if (err == nil) != c.pass {
+				t.Fatalf("pass=%v, err=%v: %s", c.pass, err, out)
+			}
+		})
+	}
+}
+
+// The action must delete ~/.netrc only when this invocation wrote it: a
+// download:false call never touches the host file, so a pre-existing one
+// survives, while a download:true call that created it removes it again.
+func TestPrivateModuleActionKeepsPreexistingHostNetrc(t *testing.T) {
+	raw, err := os.ReadFile(filepath.Join("..", ".github", "actions", "private-go-modules", "action.yml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var a struct {
+		Runs struct {
+			Steps []releaseStep `json:"steps"`
+		} `json:"runs"`
+	}
+	if err := yaml.Unmarshal(raw, &a); err != nil {
+		t.Fatal(err)
+	}
+	var run string
+	for _, s := range a.Runs.Steps {
+		if strings.Contains(s.Run, "PRIVATE_MODULES_TOKEN") {
+			run = s.Run
+		}
+	}
+	if run == "" {
+		t.Fatal("no credentials step in the action")
+	}
+	const existing = "machine example.com login other password keep\n"
+	for _, c := range []struct {
+		name, download string
+		preexisting    bool
+		wantHostNetrc  bool
+	}{
+		{"container-only call keeps an existing host netrc", "false", true, true},
+		{"container-only call creates no host netrc", "false", false, false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			dir, home, tmp := t.TempDir(), t.TempDir(), t.TempDir()
+			if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module x\n\nrequire github.com/burnt-labs/wasmd_private v1.0.0\n"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			hostNetrc := filepath.Join(home, ".netrc")
+			if c.preexisting {
+				if err := os.WriteFile(hostNetrc, []byte(existing), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			cmd := exec.Command("bash", "-e", "-c", run)
+			cmd.Dir = dir
+			cmd.Env = append(os.Environ(),
+				"HOME="+home, "RUNNER_TEMP="+tmp, "GITHUB_ENV="+filepath.Join(tmp, "env"),
+				"PRIVATE_MODULES_TOKEN=tok", "DOWNLOAD_MODULES="+c.download, "KEEP_CREDENTIALS=false")
+			if out, err := cmd.CombinedOutput(); err != nil {
+				t.Fatalf("%v: %s", err, out)
+			}
+			got, err := os.ReadFile(hostNetrc)
+			if c.wantHostNetrc && (err != nil || string(got) != existing) {
+				t.Fatalf("host netrc = %q, %v; want it untouched", got, err)
+			}
+			if !c.wantHostNetrc && err == nil {
+				t.Fatalf("host netrc was created: %q", got)
+			}
+		})
 	}
 }

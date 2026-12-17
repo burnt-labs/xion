@@ -1,0 +1,30 @@
+// What a private security build hands to validators. Read by
+// burnt-labs/github-workflows validator-dist.yml (docs/validator-dist.md there).
+// Identical in xion and xion_private; only xion_private may publish.
+{
+  "schemaVersion": 1,
+  "repository": "burnt-labs/xion_private",
+  "baseUrl": "https://validators.xion.burnt.com",
+  "adminId": "ci",
+  // Held as a secret of the validator-release environment in xion_private,
+  // which only v*-sec* tags can use.
+  "adminTokenSecret": "VALIDATOR_DIST_ADMIN_TOKEN",
+  "githubEnvironment": "validator-release",
+  "tagPattern": "^v[0-9]+\\.[0-9]+\\.[0-9]+-sec(-rc[0-9]+)?$",
+  // The Linux binaries build-linux uploads (same pattern as the draft release).
+  "artifactPattern": "xiond-linux-*",
+  "files": [
+    {
+      "source": "xiond-linux-amd64",
+      "name": "xiond_{tag}_linux_amd64.tar.gz",
+      "archive": "tar.gz",
+      "member": "xiond",
+    },
+    {
+      "source": "xiond-linux-arm64",
+      "name": "xiond_{tag}_linux_arm64.tar.gz",
+      "archive": "tar.gz",
+      "member": "xiond",
+    },
+  ],
+}
