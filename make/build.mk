@@ -25,6 +25,27 @@ GORELEASER_RELEASE ?= false
 GORELEASER_SKIP_FLAGS ?= ""
 XION_IMAGE ?= xiond:local
 
+# A historical release line (ENG-2238) carries .github/release-line.env, which
+# pins the Go toolchain that line was originally released with. The
+# goreleaser-cross image's go command downloads and runs that toolchain when
+# GOTOOLCHAIN names it. Without the file (every current line) nothing changes.
+-include .github/release-line.env
+GOTOOLCHAIN_ENV := $(if $(RELEASE_GOTOOLCHAIN),--env GOTOOLCHAIN=$(RELEASE_GOTOOLCHAIN),)
+# wasmvm's musl archives leave the Rust unwinder undefined (_Unwind_*,
+# __register_frame). The original Alpine builds of the historical lines took it
+# from libgcc; current lines get Zig's LLVM libunwind through barretenberg's
+# -lc++. A historical line asks the Zig link for libunwind directly
+# (.goreleaser/build.yaml appends XION_EXTRA_EXTLDFLAGS to -extldflags).
+HISTORICAL_BUILD_ENV := $(if $(filter true,$(RELEASE_HISTORICAL)),--env XION_EXTRA_EXTLDFLAGS=-lunwind,)
+
+# wasmvm v1 (historical lines v4 to v9) links one archive name,
+# libwasmvm_muslc.a, on both Linux architectures, so the build hook in
+# .goreleaser/build.yaml stages each target's archive under that one name.
+# Targets built in parallel would overwrite each other's archive before
+# linking, so build-all builds them one at a time on such a line.
+WASMVM_V1 := $(shell awk '$$1 == "github.com/CosmWasm/wasmvm" && $$2 ~ /^v1\./ { print $$2; exit }' go.mod 2>/dev/null)
+GORELEASER_PARALLELISM := $(if $(WASMVM_V1),--parallelism 1,)
+
 # A go.mod that pulls the private security forks (modules named *_priv or
 # *_private) needs GOPRIVATE and credentials inside the goreleaser container.
 # Both stay empty for a public build, so these targets are identical in xion
@@ -120,6 +141,8 @@ endif
 build-all:
 	$(DOCKER) run --rm \
 		--env NODISTDIR=false \
+		$(GOTOOLCHAIN_ENV) \
+		$(HISTORICAL_BUILD_ENV) \
 		--env GOPRIVATE=$(GOPRIVATE) \
 		$(NETRC_MOUNT) \
 		--env GORELEASER_CURRENT_TAG \
@@ -127,13 +150,15 @@ build-all:
 		--volume $(CURDIR):/root/go/src/github.com/burnt-network/xion \
 		--workdir /root/go/src/github.com/burnt-network/xion \
 		$(GORELEASER_CROSS_IMAGE):$(GORELEASER_CROSS_VERSION) \
-		build --config .goreleaser/build.yaml --clean --skip validate
+		build --config .goreleaser/build.yaml --clean --skip validate $(GORELEASER_PARALLELISM)
 
 build-local:
 	$(DOCKER) run --rm \
 		--env GOOS=$(GOOS) \
 		--env GOARCH=$(GOARCH) \
 		--env NODISTDIR=true \
+		$(GOTOOLCHAIN_ENV) \
+		$(HISTORICAL_BUILD_ENV) \
 		--env GORELEASER_KEY=$(GORELEASER_KEY) \
 		--env GORELEASER_CURRENT_TAG \
 		--env GOPRIVATE=$(GOPRIVATE) \
@@ -172,6 +197,7 @@ build-heighliner build-heighliner-amd64 build-heighliner-arm64:
 release-snapshot:
 	$(DOCKER) run --rm \
 		--env "GORELEASER_KEY=$(GORELEASER_KEY)" \
+		$(GOTOOLCHAIN_ENV) \
 		--volume $(CURDIR):/root/go/src/github.com/burnt-network/xion \
 		--workdir /root/go/src/github.com/burnt-network/xion \
 		$(GORELEASER_CROSS_IMAGE):$(GORELEASER_CROSS_VERSION) \
@@ -180,6 +206,7 @@ release-snapshot:
 release:
 	$(DOCKER) run --rm \
 		--env "GORELEASER_KEY=$(GORELEASER_KEY)" \
+		$(GOTOOLCHAIN_ENV) \
 		--volume $(CURDIR):/root/go/src/github.com/burnt-network/xion \
 		--workdir /root/go/src/github.com/burnt-network/xion \
 		$(GORELEASER_CROSS_IMAGE):$(GORELEASER_CROSS_VERSION) \
