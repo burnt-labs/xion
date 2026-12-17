@@ -76,6 +76,11 @@ jobs:
           go-version-file: "e2e_tests/go.mod"
           cache: false
 
+      - name: Configure access to private Go modules
+        uses: ./.github/actions/private-go-modules
+        with:
+          token: ${{ secrets.PRIVATE_MODULES_TOKEN }}
+
       - name: Install clang and libc++
         run: |
           sudo apt-get update && sudo apt-get install -y --no-install-recommends clang libc++-dev libc++abi-dev
