@@ -105,6 +105,14 @@ homebrew_casks:
     commit_msg_template: "Brew cask update for {{ .ProjectName }} version {{ .Tag }}"
     homepage: "https://xion.burnt.com/"
     description: "Xiond is the Cosmos SDK based blockchain cli/daemon for the Xion Network."
+    # xiond is not notarized, so macOS kills a quarantined copy on launch.
+    # Docs: https://goreleaser.com/customization/publish/homebrew_casks/#signing-and-notarizing
+    hooks:
+      post:
+        install: |
+          if OS.mac?
+            system_command "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "#{staged_path}/xiond"]
+          end
     skip_upload: auto
     repository:
       owner: burnt-labs
@@ -126,6 +134,10 @@ sboms:
 
 # Docs: https://goreleaser.com/customization/changelog/
 changelog:
+  # A historical release line (ENG-2238) is tagged on a spine commit whose
+  # history holds every older line, so a changelog against the previous tag
+  # would list thousands of commits. Its release notes are written at publish.
+  disable: '{{ if index .Env "RELEASE_HISTORICAL" }}{{ .Env.RELEASE_HISTORICAL }}{{ else }}false{{ end }}'
   groups:
     - title: Features
       regexp: '^.*?feat(\([[:word:]]+\))??!?:.+$'
