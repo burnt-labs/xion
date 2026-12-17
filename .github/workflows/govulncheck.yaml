@@ -26,6 +26,11 @@ jobs:
           go-version: ${{ env.GO_VERSION }}
           cache: false
 
+      - name: Configure access to private Go modules
+        uses: ./.github/actions/private-go-modules
+        with:
+          token: ${{ secrets.PRIVATE_MODULES_TOKEN }}
+
       - name: Install clang and libc++
         run: |
           sudo rm -f /etc/apt/sources.list.d/google-chrome*.list
