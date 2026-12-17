@@ -37,6 +37,11 @@ GOTOOLCHAIN_ENV := $(if $(RELEASE_GOTOOLCHAIN),--env GOTOOLCHAIN=$(RELEASE_GOTOO
 # -lc++. A historical line asks the Zig link for libunwind directly
 # (.goreleaser/build.yaml appends XION_EXTRA_EXTLDFLAGS to -extldflags).
 HISTORICAL_BUILD_ENV := $(if $(filter true,$(RELEASE_HISTORICAL)),--env XION_EXTRA_EXTLDFLAGS=-lunwind,)
+# A historical line whose go.sum pins a module version that no longer resolves
+# through proxy.golang.org or its repository (v9.0.2's abstract-account commit
+# was deleted upstream) names a fallback proxy as RELEASE_GOPROXY in the same
+# file. go.sum still verifies every module the fallback serves.
+GOPROXY_ENV := $(if $(RELEASE_GOPROXY),--env GOPROXY=$(RELEASE_GOPROXY),)
 
 # wasmvm v1 (historical lines v4 to v9) links one archive name,
 # libwasmvm_muslc.a, on both Linux architectures, so the build hook in
@@ -143,6 +148,7 @@ build-all:
 		--env NODISTDIR=false \
 		$(GOTOOLCHAIN_ENV) \
 		$(HISTORICAL_BUILD_ENV) \
+		$(GOPROXY_ENV) \
 		--env GOPRIVATE=$(GOPRIVATE) \
 		$(NETRC_MOUNT) \
 		--env GORELEASER_CURRENT_TAG \
@@ -159,6 +165,7 @@ build-local:
 		--env NODISTDIR=true \
 		$(GOTOOLCHAIN_ENV) \
 		$(HISTORICAL_BUILD_ENV) \
+		$(GOPROXY_ENV) \
 		--env GORELEASER_KEY=$(GORELEASER_KEY) \
 		--env GORELEASER_CURRENT_TAG \
 		--env GOPRIVATE=$(GOPRIVATE) \
