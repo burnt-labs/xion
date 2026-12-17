@@ -64,6 +64,7 @@ func TestJWTAbstractAccount(t *testing.T) {
 		&aatypes.MsgUpdateParams{},
 		&aatypes.MsgRegisterAccount{},
 		&jwktypes.MsgCreateAudience{},
+		&jwktypes.MsgCreateAudienceClaim{},
 	)
 	xion.Config().EncodingConfig.InterfaceRegistry.RegisterImplementations((*authtypes.AccountI)(nil), &aatypes.AbstractAccount{})
 	xion.Config().EncodingConfig.InterfaceRegistry.RegisterImplementations((*cryptotypes.PubKey)(nil), &aatypes.NilPubKey{})
@@ -96,6 +97,20 @@ func TestJWTAbstractAccount(t *testing.T) {
 
 	// deploy the key to the jwk module
 	aud := "integration-test-project"
+
+	createAudienceClaimHash, err := ExecTx(t, ctx, xion.FullNodes[0],
+		xionUser.KeyName(),
+		"jwk", "create-audience-claim",
+		aud,
+		"--chain-id", xion.Config().ChainID,
+	)
+	require.NoError(t, err)
+	t.Logf("create audience claim hash: %s", createAudienceClaimHash)
+
+	txDetails, err := ExecQuery(t, ctx, xion.FullNodes[0], "tx", createAudienceClaimHash)
+	require.NoError(t, err)
+	t.Logf("TxDetails: %s", txDetails)
+
 	createAudienceHash, err := ExecTx(t, ctx, xion.FullNodes[0],
 		xionUser.KeyName(),
 		"jwk", "create-audience",
@@ -112,6 +127,9 @@ func TestJWTAbstractAccount(t *testing.T) {
 	codeIDStr, err := xion.StoreContract(ctx, xionUser.FormattedAddress(),
 		path.Join(fp, "integration_tests", "testdata", "contracts", "account_updatable-aarch64.wasm"))
 	require.NoError(t, err)
+
+	audienceQuery, err := ExecQuery(t, ctx, xion.FullNodes[0], "jwk", "list-audience")
+	t.Logf("audiences: \n%s", audienceQuery)
 
 	// retrieve the hash
 	codeResp, err := ExecQuery(t, ctx, xion.FullNodes[0],
@@ -140,7 +158,7 @@ func TestJWTAbstractAccount(t *testing.T) {
 	predictedAddr := wasmkeeper.BuildContractAddressPredictable(codeHash, creatorAddr, []byte(salt), []byte{})
 	t.Logf("predicted address: %s", predictedAddr.String())
 
-	//b64 the contract address to use as the transaction hash
+	// b64 the contract address to use as the transaction hash
 	signature := base64.StdEncoding.EncodeToString([]byte(predictedAddr.String()))
 
 	now := time.Now()
