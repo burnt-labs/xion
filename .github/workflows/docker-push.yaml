@@ -14,6 +14,7 @@ env:
 jobs:
   merge:
     name: Create registry manifests
+    if: github.repository == 'burnt-labs/xion'
     runs-on: ubicloud-standard-2
     permissions:
       id-token: write
