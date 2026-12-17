@@ -18,7 +18,7 @@ type CustomConfig struct {
 }
 
 func CustomconfigTemplate(config wasmtypes.NodeConfig) string {
-	return serverconfig.DefaultConfigTemplate + wasmtypes.ConfigTemplate(config) + indexer.DefaultConfigTemplate()
+	return serverconfig.DefaultConfigTemplate + wasmtypes.ConfigTemplate(config)
 }
 
 func DefaultConfig() (string, any) {
