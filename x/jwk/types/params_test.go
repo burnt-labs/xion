@@ -16,11 +16,8 @@ func TestParamsValidation(t *testing.T) {
 		expectErr bool
 	}{
 		{
-			name: "valid params",
-			params: types.Params{
-				DeploymentGas: 10000,
-				TimeOffset:    30000,
-			},
+			name:      "valid params",
+			params:    types.NewParams(30000, 10000),
 			expectErr: false,
 		},
 		{

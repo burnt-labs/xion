@@ -8,6 +8,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/burnt-labs/xion/indexer"
+	jwkfetcher "github.com/burnt-labs/xion/x/jwk/fetcher"
 )
 
 func TestCustomconfigTemplate(t *testing.T) {
@@ -57,6 +58,11 @@ func TestDefaultConfig(t *testing.T) {
 
 	// Verify template contains wasm configuration
 	require.Contains(t, template, "wasm")
+
+	// Verify the jwk fetcher section is written with its defaults
+	require.Equal(t, jwkfetcher.DefaultConfig(), customConfig.JWKFetcher)
+	require.Contains(t, template, "\n[jwk-fetcher]\n")
+	require.Contains(t, template, jwkfetcher.DefaultConfigTemplate())
 }
 
 func TestCustomConfig(t *testing.T) {

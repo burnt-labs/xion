@@ -7,6 +7,7 @@ import "google/api/annotations.proto";
 import "cosmos/base/query/v1beta1/pagination.proto";
 import "xion/jwk/v1/params.proto";
 import "xion/jwk/v1/audience.proto";
+import "xion/jwk/v1/tracked.proto";
 
 option go_package = "github.com/burnt-labs/xion/x/jwk/types";
 
@@ -49,6 +50,26 @@ service Query {
   rpc DecodeJWT(QueryDecodeJWTRequest) returns (QueryDecodeJWTResponse) {
     option (google.api.http).get =
         "/xion/jwk/decode_jwt/{aud}/{sub}/{sig_bytes}";
+  }
+
+  // TrustedIssuers lists the trusted JWT issuers.
+  rpc TrustedIssuers(QueryTrustedIssuersRequest)
+      returns (QueryTrustedIssuersResponse) {
+    option (google.api.http).get = "/xion/jwk/trusted_issuers";
+  }
+
+  // TrackedJWKS returns a trusted issuer and its committed key set, including
+  // retiring keys.
+  rpc TrackedJWKS(QueryTrackedJWKSRequest) returns (QueryTrackedJWKSResponse) {
+    option (google.api.http).get = "/xion/jwk/tracked_jwks/{issuer_id}";
+  }
+
+  // ValidatorObservations returns the latest recorded snapshot of each
+  // validator's reported key set hash for an issuer.
+  rpc ValidatorObservations(QueryValidatorObservationsRequest)
+      returns (QueryValidatorObservationsResponse) {
+    option (google.api.http).get =
+        "/xion/jwk/validator_observations/{issuer_id}";
   }
 }
 // QueryParamsRequest is request type for the Query/Params RPC method.
@@ -203,4 +224,49 @@ message JWTClaim {
 message QueryDecodeJWTResponse {
   // All claims from the JWT (standard and private), sorted by key
   repeated JWTClaim claims = 1;
+}
+
+// QueryTrustedIssuersRequest is the request type for Query/TrustedIssuers.
+message QueryTrustedIssuersRequest {
+  // Pagination parameters
+  cosmos.base.query.v1beta1.PageRequest pagination = 1;
+}
+
+// QueryTrustedIssuersResponse is the response type for Query/TrustedIssuers.
+message QueryTrustedIssuersResponse {
+  // Trusted issuers in store key order.
+  repeated TrustedIssuer issuers = 1 [ (gogoproto.nullable) = false ];
+  // Pagination response
+  cosmos.base.query.v1beta1.PageResponse pagination = 2;
+}
+
+// QueryTrackedJWKSRequest is the request type for Query/TrackedJWKS.
+message QueryTrackedJWKSRequest {
+  // The trusted issuer id.
+  string issuer_id = 1;
+}
+
+// QueryTrackedJWKSResponse is the response type for Query/TrackedJWKS.
+message QueryTrackedJWKSResponse {
+  // The trusted issuer.
+  TrustedIssuer issuer = 1 [ (gogoproto.nullable) = false ];
+  // Its committed key set; empty until validators agree on one.
+  TrackedJWKS tracked = 2 [ (gogoproto.nullable) = false ];
+}
+
+// QueryValidatorObservationsRequest is the request type for
+// Query/ValidatorObservations.
+message QueryValidatorObservationsRequest {
+  // The trusted issuer id.
+  string issuer_id = 1;
+}
+
+// QueryValidatorObservationsResponse is the response type for
+// Query/ValidatorObservations.
+message QueryValidatorObservationsResponse {
+  // One entry per validator in the recorded commit.
+  repeated ValidatorObservation observations = 1
+      [ (gogoproto.nullable) = false ];
+  // Height at which the snapshot was recorded; 0 if none.
+  int64 recorded_height = 2;
 }
