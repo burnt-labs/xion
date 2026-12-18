@@ -90,6 +90,9 @@ jobs:
           # This allows interchaintest's UpgradeVersion to find it without pulling from registry
           docker tag xion:${{ matrix.os }}-${{ matrix.arch }} local/xion:${{ matrix.os }}-${{ matrix.arch }}
 
+      - name: Install clang and libc++
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends clang libc++-dev libc++abi-dev
+
       - name: Download libbarretenberg
         run: make barretenberg-build-wrapper
 
