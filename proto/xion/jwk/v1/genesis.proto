@@ -5,6 +5,7 @@ package xion.jwk.v1;
 import "gogoproto/gogo.proto";
 import "xion/jwk/v1/params.proto";
 import "xion/jwk/v1/audience.proto";
+import "xion/jwk/v1/tracked.proto";
 
 option go_package = "github.com/burnt-labs/xion/x/jwk/types";
 
@@ -21,6 +22,10 @@ message GenesisState {
   // authority can claim them again.
   repeated AudienceClaimEntry retired_audience_list = 4
       [ (gogoproto.nullable) = false ];
+  // Trusted JWT issuers whose key sets validators track.
+  repeated TrustedIssuer trusted_issuers = 5 [ (gogoproto.nullable) = false ];
+  // The committed key set of each trusted issuer.
+  repeated TrackedJWKS tracked_jwks = 6 [ (gogoproto.nullable) = false ];
 }
 
 // AudienceClaimEntry is an audience name hash and the account recorded for it:
