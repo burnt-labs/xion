@@ -117,11 +117,11 @@ func (k Keeper) InitGenesis(ctx sdk.Context, gs *types.GenesisState) {
 
 	// Import all vkeys
 	for _, vkeyWithID := range gs.Vkeys {
-		if err := types.ValidateVKeyBytes(vkeyWithID.Vkey.KeyBytes, params.MaxVkeySizeBytes); err != nil {
+		vkey := vkeyWithID.Vkey
+		if err := types.ValidateVKeyForProofSystem(vkey.KeyBytes, params.MaxVkeySizeBytes, vkey.ProofSystem); err != nil {
 			panic(err)
 		}
 
-		vkey := vkeyWithID.Vkey
 		if vkey.Authority == "" {
 			vkey.Authority = k.authority
 		}
