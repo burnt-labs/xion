@@ -294,7 +294,7 @@ func TestAppModule(t *testing.T) {
 
 	// Test ConsensusVersion
 	version := appModule.ConsensusVersion()
-	require.Equal(t, uint64(3), version)
+	require.Equal(t, uint64(4), version)
 
 	// Test InitGenesis with valid genesis
 	jsonCodec := app.AppCodec()

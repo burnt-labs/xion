@@ -2,6 +2,7 @@ package keeper_test
 
 import (
 	"bytes"
+	"encoding/json"
 	"testing"
 	"time"
 
@@ -9,7 +10,9 @@ import (
 	"github.com/stretchr/testify/require"
 
 	abci "github.com/cometbft/cometbft/abci/types"
+	cmtproto "github.com/cometbft/cometbft/proto/tendermint/types"
 
+	"github.com/cosmos/cosmos-sdk/crypto/keys/secp256k1"
 	storetypes "github.com/cosmos/cosmos-sdk/store/v2/types"
 	sdk "github.com/cosmos/cosmos-sdk/types"
 
@@ -66,7 +69,7 @@ func TestExportGenesisPanic(t *testing.T) {
 	transientStoreKey := storetypes.NewTransientStoreKey("test-abstractaccount-panic_transient")
 	contractKeeper := wasmkeeper.NewGovPermissionKeeperWithAddressHash(app.WasmKeeper)
 
-	freshKeeper := abstractaccountkeeper.NewKeeper(cdc, storeKey, transientStoreKey, app.AccountKeeper, contractKeeper, &app.WasmKeeper, "authority")
+	freshKeeper := abstractaccountkeeper.NewKeeper(cdc, storeKey, transientStoreKey, app.AccountKeeper, contractKeeper, &app.WasmKeeper, "authority", app.JwkKeeper)
 
 	// This should panic because no params are set
 	require.Panics(t, func() {
@@ -698,4 +701,73 @@ func TestCompleteErrorCoverage(t *testing.T) {
 			app.AbstractAccountKeeper.InitGenesis(ctx, gs)
 		})
 	})
+}
+
+// TestGenesisRoundTripRebuildsTheAuthenticatorIndex exports a chain whose
+// accounts are indexed through ExportAppStateAndValidators (every module's
+// AppModule.ExportGenesis) and imports it into a fresh app through InitChain
+// (every module's AppModule.InitGenesis). The index is not exported: the
+// import starts a sweep, and once it completes every lookup answers as before.
+func TestGenesisRoundTripRebuildsTheAuthenticatorIndex(t *testing.T) {
+	app1 := xionapp.Setup(t)
+	_, err := app1.Commit()
+	require.NoError(t, err)
+	// Writes between blocks go straight to the committed stores, and the
+	// next block commits them.
+	ctx1 := app1.NewUncachedContext(false, cmtproto.Header{Height: app1.LastBlockHeight(), Time: time.Unix(1_700_000_000, 0)})
+	r := newCode55Registrar(t, app1, ctx1)
+	shared := secp256k1.GenPrivKeyFromSecret([]byte("round trip shared"))
+	own := secp256k1.GenPrivKeyFromSecret([]byte("round trip own"))
+	r.register(t, ctx1, user, "one", shared)
+	r.register(t, ctx1, user, "two", shared)
+	r.register(t, ctx1, user, "three", own)
+
+	lookups := []string{
+		secp256k1Authenticator(shared.PubKey().Bytes()),
+		secp256k1Authenticator(own.PubKey().Bytes()),
+	}
+	_, err = app1.FinalizeBlock(&abci.RequestFinalizeBlock{Height: app1.LastBlockHeight() + 1, Time: time.Unix(1_700_000_001, 0)})
+	require.NoError(t, err)
+	_, err = app1.Commit()
+	require.NoError(t, err)
+	before := map[string][]types.AccountAuthenticatorRef{}
+	for _, raw := range lookups {
+		before[raw] = accountsByAuthenticator(t, app1.AbstractAccountKeeper, app1.NewContext(true), raw)
+		require.NotEmpty(t, before[raw])
+	}
+	require.Len(t, before[lookups[0]], 2)
+
+	exported, err := app1.ExportAppStateAndValidators(false, nil, nil)
+	require.NoError(t, err)
+	var genState map[string]json.RawMessage
+	require.NoError(t, json.Unmarshal(exported.AppState, &genState))
+	require.NotContains(t, string(genState[types.ModuleName]), "authenticator_index", "the index is derived state")
+
+	app2 := xionapp.SetupWithEmptyStore(t)
+	_, err = app2.InitChain(&abci.RequestInitChain{
+		ChainId:         "testing",
+		Time:            time.Unix(1_700_000_100, 0),
+		ConsensusParams: &exported.ConsensusParams,
+		InitialHeight:   exported.Height,
+		AppStateBytes:   exported.AppState,
+	})
+	require.NoError(t, err)
+	ctx2 := app2.NewContext(false)
+	require.Equal(t, types.AuthenticatorIndexState_STATUS_RUNNING, app2.AbstractAccountKeeper.GetAuthenticatorIndexState(ctx2).Status)
+	for _, raw := range lookups {
+		require.Empty(t, accountsByAuthenticator(t, app2.AbstractAccountKeeper, ctx2, raw), "nothing is indexed before the sweep")
+	}
+
+	_, err = app2.FinalizeBlock(&abci.RequestFinalizeBlock{Height: exported.Height, Time: time.Unix(1_700_000_101, 0)})
+	require.NoError(t, err)
+	_, err = app2.Commit()
+	require.NoError(t, err)
+
+	ctx2 = app2.NewContext(true)
+	state := app2.AbstractAccountKeeper.GetAuthenticatorIndexState(ctx2)
+	require.Equal(t, types.AuthenticatorIndexState_STATUS_COMPLETE, state.Status)
+	require.Equal(t, uint64(3), state.IndexedAccounts)
+	for _, raw := range lookups {
+		require.ElementsMatch(t, before[raw], accountsByAuthenticator(t, app2.AbstractAccountKeeper, ctx2, raw), raw)
+	}
 }
