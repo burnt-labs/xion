@@ -3,13 +3,6 @@ name: GoReleaser
 
 on:
   workflow_call:
-    inputs:
-      # A historical release line (ENG-2238; see create-release.yaml) gets the
-      # draft release and its assets only: no Homebrew cask, no changelog.
-      historical:
-        type: boolean
-        required: false
-        default: false
   workflow_dispatch:
 
 permissions:
@@ -17,7 +10,6 @@ permissions:
 
 jobs:
   build-release:
-    if: github.repository == 'burnt-labs/xion'
     runs-on: ubicloud-standard-2
 
     steps:
@@ -83,14 +75,11 @@ jobs:
 
       - name: Determine goreleaser skip flags
         id: skip-flags
-        env:
-          HISTORICAL: ${{ inputs.historical && 'true' || 'false' }}
         run: |
           SKIP="fury"
           # When the GitHub release is disabled (non-tag runs), homebrew formula
           # generation fails because it cannot resolve download URLs.
-          # A historical line never moves the Homebrew cask.
-          if [ "${SKIP_GITHUB_RELEASE:-}" = "true" ] || [ "$HISTORICAL" = "true" ]; then
+          if [ "${SKIP_GITHUB_RELEASE:-}" = "true" ]; then
             SKIP="fury,homebrew"
           fi
           echo "flags=$SKIP" >> "$GITHUB_OUTPUT"
@@ -109,7 +98,6 @@ jobs:
           GORELEASER_KEY: ${{ secrets.GORELEASER_KEY }}
           NFPM_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
           PEM_KEY_PATH: /home/runner/.gnupg/sign.pem
-          RELEASE_HISTORICAL: ${{ inputs.historical && 'true' || '' }}
         with:
           distribution: goreleaser-pro
           version: "~> v2"
