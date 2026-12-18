@@ -238,9 +238,26 @@ func TestDKIMRevokedKeyCannotBeReadded(t *testing.T) {
 	err = testlib.SubmitAndPassProposal(t, ctx, xion, chainUser, []cosmos.ProtoMessage{addMsg}, "Add DKIM key", "Add DKIM key", "Add DKIM key", addProposalID)
 	require.NoError(t, err)
 
-	// Revoke the key using the private key.
+	// A direct revoke from an ordinary account is rejected: revocation is
+	// governance-only. The record stays registered.
 	_, err = testlib.ExecTx(t, ctx, xion.GetNode(), chainUser.KeyName(), "dkim", "revoke-dkim", "revoked.com", privKey)
+	require.Error(t, err, "revoke from a non-authority signer must be rejected")
+	t.Logf("direct revoke rejected: %v", err)
+	_, err = testlib.ExecQuery(t, ctx, xion.GetNode(), "dkim", "dkim-pubkey", "revoked.com", "dkim1")
+	require.NoError(t, err, "record must remain after a rejected revoke")
+
+	// Governance revokes the key.
+	revokeMsg := &dkimTypes.MsgRevokeDkimPubKey{
+		Signer:  govModAddress,
+		Domain:  "revoked.com",
+		PrivKey: privKeyPEM,
+	}
+	require.NoError(t, revokeMsg.ValidateBasic())
+	revokeProposalID := proposalTracker.NextID()
+	err = testlib.SubmitAndPassProposal(t, ctx, xion, chainUser, []cosmos.ProtoMessage{revokeMsg}, "Revoke DKIM key", "Revoke DKIM key", "Revoke DKIM key", revokeProposalID)
 	require.NoError(t, err)
+	_, err = testlib.ExecQuery(t, ctx, xion.GetNode(), "dkim", "dkim-pubkey", "revoked.com", "dkim1")
+	require.Error(t, err, "record must be removed by the revoke proposal")
 
 	// Attempt to re-add the same pubkey under a different domain/selector; should fail.
 	readdMsg := &dkimTypes.MsgAddDkimPubKeys{
@@ -262,6 +279,18 @@ func TestDKIMRevokedKeyCannotBeReadded(t *testing.T) {
 	propInfo, err := xion.GovQueryProposalV1(ctx, readdProposalID)
 	require.NoError(t, err)
 	require.Equal(t, govv1.StatusFailed, propInfo.Status, "proposal should be rejected due to revoked key")
+
+	// A second proposal unrevokes the key and registers the record again.
+	unrevokeMsg := &dkimTypes.MsgUnrevokeDkimPubKey{
+		Authority: govModAddress,
+		PubKey:    pubKey,
+	}
+	require.NoError(t, unrevokeMsg.ValidateBasic())
+	restoreProposalID := proposalTracker.NextID()
+	err = testlib.SubmitAndPassProposal(t, ctx, xion, chainUser, []cosmos.ProtoMessage{unrevokeMsg, addMsg}, "Restore DKIM key", "Restore DKIM key", "Restore DKIM key", restoreProposalID)
+	require.NoError(t, err)
+	_, err = testlib.ExecQuery(t, ctx, xion.GetNode(), "dkim", "dkim-pubkey", "revoked.com", "dkim1")
+	require.NoError(t, err, "record must be registered again after the restore proposal")
 }
 
 // submitAndPassProposalWithGas submits a proposal,
