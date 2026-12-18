@@ -1,6 +1,7 @@
 syntax = "proto3";
 package abstractaccount.v1;
 
+import "abstractaccount/v1/classical.proto";
 import "gogoproto/gogo.proto";
 
 option go_package = "github.com/burnt-labs/xion/x/abstractaccount/types";
@@ -19,4 +20,34 @@ message EventAccountRegistered {
   // address_derivation_hash is the fixed hash used to derive the account's
   // address.
   bytes address_derivation_hash = 6 [(gogoproto.customname) = "AddressDerivationHash"];
+}
+
+// EventClassicalPolicyChanged is emitted when the classical signature policy
+// changes.
+message EventClassicalPolicyChanged {
+  // previous is the policy before the change.
+  ClassicalPolicy previous = 1 [ (gogoproto.nullable) = false ];
+  // current is the policy after the change.
+  ClassicalPolicy current = 2 [ (gogoproto.nullable) = false ];
+  // source is "governance" or "guardians".
+  string source = 3;
+}
+
+// EventGuardianApproval is emitted when a guardian approves a stricter
+// classical policy.
+message EventGuardianApproval {
+  // guardian is the approving guardian's address.
+  string guardian = 1;
+  // target is the approved policy.
+  ClassicalPolicy target = 2 [ (gogoproto.nullable) = false ];
+  // matching_approvals is the number of unexpired approvals for the target.
+  uint32 matching_approvals = 3;
+}
+
+// EventGuardianSetUpdated is emitted when governance replaces the guardian set.
+message EventGuardianSetUpdated {
+  // guardians are the new guardian addresses.
+  repeated string guardians = 1;
+  // threshold is the new approval threshold.
+  uint32 threshold = 2;
 }

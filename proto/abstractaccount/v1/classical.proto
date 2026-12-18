@@ -1,0 +1,55 @@
+syntax = "proto3";
+package abstractaccount.v1;
+
+import "gogoproto/gogo.proto";
+import "google/protobuf/duration.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/burnt-labs/xion/x/abstractaccount/types";
+
+// ClassicalMode is how the chain treats signatures that rest on elliptic
+// curves, RSA or pairings. Numeric order is strictness order.
+enum ClassicalMode {
+  option (gogoproto.goproto_enum_prefix) = false;
+
+  // CLASSICAL_MODE_UNSPECIFIED is never valid in stored state.
+  CLASSICAL_MODE_UNSPECIFIED = 0;
+  // CLASSICAL_MODE_ALLOWED accepts classical signatures.
+  CLASSICAL_MODE_ALLOWED = 1;
+  // CLASSICAL_MODE_ENROLL_ONLY is reserved: a classical signature may only
+  // enroll a post-quantum key. It cannot be set until enrollment exists.
+  CLASSICAL_MODE_ENROLL_ONLY = 2;
+  // CLASSICAL_MODE_FROZEN rejects every classical signature.
+  CLASSICAL_MODE_FROZEN = 3;
+}
+
+// ClassicalPolicy holds the classical mode for each account class.
+message ClassicalPolicy {
+  // smart_accounts applies to AbstractAccount signers.
+  ClassicalMode smart_accounts = 1;
+  // base_accounts applies to every other signer.
+  ClassicalMode base_accounts = 2;
+}
+
+// GuardianSet is the set of accounts that can tighten the classical policy.
+message GuardianSet {
+  // guardians are bech32 addresses, unique and sorted ascending. Empty means
+  // no guardians.
+  repeated string guardians = 1;
+  // threshold is the number of matching approvals that applies a target.
+  uint32 threshold = 2;
+  // approval_ttl is how long an approval counts after it was submitted.
+  google.protobuf.Duration approval_ttl = 3
+      [ (gogoproto.nullable) = false, (gogoproto.stdduration) = true ];
+}
+
+// GuardianApproval is one guardian's pending approval of a stricter policy.
+message GuardianApproval {
+  // guardian is the approving guardian's address.
+  string guardian = 1;
+  // target is the policy the guardian approves.
+  ClassicalPolicy target = 2 [ (gogoproto.nullable) = false ];
+  // submitted_at is the block time of the approval.
+  google.protobuf.Timestamp submitted_at = 3
+      [ (gogoproto.nullable) = false, (gogoproto.stdtime) = true ];
+}
