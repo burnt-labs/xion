@@ -186,8 +186,8 @@ github.com/btcsuite/btcd/btcec/v2 v2.3.6 h1:IzlsEr9olcSRKB/n7c4351F3xHKxS2lma+1U
 github.com/btcsuite/btcd/btcec/v2 v2.3.6/go.mod h1:m22FrOAiuxl/tht9wIqAoGHcbnCCaPWyauO8y2LGGtQ=
 github.com/btcsuite/btcd/btcutil v1.2.0 h1:p3+S2g3Q+7G5NOh4Ji+2UrBOrg5Z0Q4ykzShWG1Dhgs=
 github.com/btcsuite/btcd/btcutil v1.2.0/go.mod h1:/Taflm113pYjUpbWKKQEfa6XOtI/+WS8awxeMZpY75k=
-github.com/burnt-labs/barretenberg-go v0.6.1 h1:iwoubycqlvq/H3nnJmeXATDakWF+eOWEup63gHdG6pI=
-github.com/burnt-labs/barretenberg-go v0.6.1/go.mod h1:2SJlaxo5WVRzoaT+Di/VlSmIzrvPriLklpXqZXvSusI=
+github.com/burnt-labs/barretenberg-go v0.6.2 h1:ypimulninIOhM7oCY54URr8MZNWjONhAoVbrczoZeJM=
+github.com/burnt-labs/barretenberg-go v0.6.2/go.mod h1:2SJlaxo5WVRzoaT+Di/VlSmIzrvPriLklpXqZXvSusI=
 github.com/burnt-labs/tokenfactory v0.55.0-xion.1 h1:4UisIRfHZSMf8BcT5KYHdjKr9ComUZjOOUJPRcL0CA4=
 github.com/burnt-labs/tokenfactory v0.55.0-xion.1/go.mod h1:PwujgS+49yYvynXTsK5WJuYLtRrGlTR/gQAHF3fRyTw=
 github.com/burnt-labs/wasmd v0.70.5-xion.4 h1:sHhWvPyLlPiP64oEDvyy3O3i+Knj7LlqPG4HwyUhvOY=

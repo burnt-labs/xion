@@ -36,7 +36,7 @@ require (
 	github.com/CosmWasm/wasmd v0.70.4
 	github.com/CosmWasm/wasmvm/v3 v3.0.9
 	github.com/btcsuite/btcd/btcutil v1.2.0
-	github.com/burnt-labs/barretenberg-go v0.6.1
+	github.com/burnt-labs/barretenberg-go v0.6.2
 	github.com/cometbft/cometbft v0.40.0
 	github.com/cosmos/cosmos-db v1.1.3
 	github.com/cosmos/cosmos-proto v1.0.0-beta.5
