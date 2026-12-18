@@ -1118,7 +1118,7 @@ func CosmosChainUpgradeTest(t *testing.T, xion *cosmos.CosmosChain, upgradeConta
 		"jwk", "params")
 	require.NoError(t, err)
 	t.Logf("jwk params response: %v", jwkParams)
-	requireJWKParamsSurvive(t, jwkBefore, jwkParams)
+	requireJWKParamsUpgraded(t, jwkBefore, jwkParams)
 
 	tokenFactoryParams, err := ExecQuery(t, ctx, chain.GetNode(),
 		"tokenfactory", "params")
@@ -1126,21 +1126,33 @@ func CosmosChainUpgradeTest(t *testing.T, xion *cosmos.CosmosChain, upgradeConta
 	t.Logf("tokenfactory params response: %v", tokenFactoryParams)
 }
 
-// requireJWKParamsSurvive checks that every jwk param present before the
-// upgrade has the same value after it. allow_public_claims is new in v35: when
-// the old binary did not report it, the new one must report false.
-func requireJWKParamsSurvive(t *testing.T, before, after map[string]interface{}) {
+// requireJWKParamsUpgraded checks that every x/jwk param present before the
+// upgrade is unchanged, that the trusted-issuer tracking params the
+// jwk 5 -> 6 migration adds are at their defaults, and that
+// allow_public_claims (new in v35) is false when the old binary did not
+// report it.
+func requireJWKParamsUpgraded(t *testing.T, before, after map[string]interface{}) {
 	t.Helper()
-	beforeParams, ok := before["params"].(map[string]interface{})
+	b, ok := before["params"].(map[string]interface{})
 	require.True(t, ok, "jwk params before the upgrade: %v", before)
-	afterParams, ok := after["params"].(map[string]interface{})
+	a, ok := after["params"].(map[string]interface{})
 	require.True(t, ok, "jwk params after the upgrade: %v", after)
-
-	for key, value := range beforeParams {
-		require.Equal(t, value, afterParams[key], "jwk param %s must survive the upgrade", key)
+	for key, value := range b {
+		require.Equal(t, value, a[key], "jwk param %s must survive the upgrade", key)
 	}
-	for key, value := range afterParams {
-		if _, existed := beforeParams[key]; existed {
+	trackingDefaults := map[string]string{
+		"jwks_key_grace_period_seconds": "3600",
+		"max_keys_per_issuer":           "4",
+		"observation_record_interval":   "100",
+	}
+	for key, want := range trackingDefaults {
+		require.Equal(t, want, fmt.Sprint(a[key]), "jwk param %s after the upgrade", key)
+	}
+	for key, value := range a {
+		if _, existed := b[key]; existed {
+			continue
+		}
+		if _, tracking := trackingDefaults[key]; tracking {
 			continue
 		}
 		require.Equal(t, "allow_public_claims", key, "unexpected new jwk param %s", key)

@@ -19,13 +19,16 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	Query_Params_FullMethodName        = "/xion.jwk.v1.Query/Params"
-	Query_AudienceClaim_FullMethodName = "/xion.jwk.v1.Query/AudienceClaim"
-	Query_Audience_FullMethodName      = "/xion.jwk.v1.Query/Audience"
-	Query_AudienceAll_FullMethodName   = "/xion.jwk.v1.Query/AudienceAll"
-	Query_ValidateJWT_FullMethodName   = "/xion.jwk.v1.Query/ValidateJWT"
-	Query_VerifyJWS_FullMethodName     = "/xion.jwk.v1.Query/VerifyJWS"
-	Query_DecodeJWT_FullMethodName     = "/xion.jwk.v1.Query/DecodeJWT"
+	Query_Params_FullMethodName                = "/xion.jwk.v1.Query/Params"
+	Query_AudienceClaim_FullMethodName         = "/xion.jwk.v1.Query/AudienceClaim"
+	Query_Audience_FullMethodName              = "/xion.jwk.v1.Query/Audience"
+	Query_AudienceAll_FullMethodName           = "/xion.jwk.v1.Query/AudienceAll"
+	Query_ValidateJWT_FullMethodName           = "/xion.jwk.v1.Query/ValidateJWT"
+	Query_VerifyJWS_FullMethodName             = "/xion.jwk.v1.Query/VerifyJWS"
+	Query_DecodeJWT_FullMethodName             = "/xion.jwk.v1.Query/DecodeJWT"
+	Query_TrustedIssuers_FullMethodName        = "/xion.jwk.v1.Query/TrustedIssuers"
+	Query_TrackedJWKS_FullMethodName           = "/xion.jwk.v1.Query/TrackedJWKS"
+	Query_ValidatorObservations_FullMethodName = "/xion.jwk.v1.Query/ValidatorObservations"
 )
 
 // QueryClient is the client API for Query service.
@@ -49,6 +52,14 @@ type QueryClient interface {
 	VerifyJWS(ctx context.Context, in *QueryVerifyJWSRequest, opts ...grpc.CallOption) (*QueryVerifyJWSResponse, error)
 	// DecodeJWT validates a JWT and returns all claims (standard and private).
 	DecodeJWT(ctx context.Context, in *QueryDecodeJWTRequest, opts ...grpc.CallOption) (*QueryDecodeJWTResponse, error)
+	// TrustedIssuers lists the trusted JWT issuers.
+	TrustedIssuers(ctx context.Context, in *QueryTrustedIssuersRequest, opts ...grpc.CallOption) (*QueryTrustedIssuersResponse, error)
+	// TrackedJWKS returns a trusted issuer and its committed key set, including
+	// retiring keys.
+	TrackedJWKS(ctx context.Context, in *QueryTrackedJWKSRequest, opts ...grpc.CallOption) (*QueryTrackedJWKSResponse, error)
+	// ValidatorObservations returns the latest recorded snapshot of each
+	// validator's reported key set hash for an issuer.
+	ValidatorObservations(ctx context.Context, in *QueryValidatorObservationsRequest, opts ...grpc.CallOption) (*QueryValidatorObservationsResponse, error)
 }
 
 type queryClient struct {
@@ -130,6 +141,36 @@ func (c *queryClient) DecodeJWT(ctx context.Context, in *QueryDecodeJWTRequest, 
 	return out, nil
 }
 
+func (c *queryClient) TrustedIssuers(ctx context.Context, in *QueryTrustedIssuersRequest, opts ...grpc.CallOption) (*QueryTrustedIssuersResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(QueryTrustedIssuersResponse)
+	err := c.cc.Invoke(ctx, Query_TrustedIssuers_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *queryClient) TrackedJWKS(ctx context.Context, in *QueryTrackedJWKSRequest, opts ...grpc.CallOption) (*QueryTrackedJWKSResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(QueryTrackedJWKSResponse)
+	err := c.cc.Invoke(ctx, Query_TrackedJWKS_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *queryClient) ValidatorObservations(ctx context.Context, in *QueryValidatorObservationsRequest, opts ...grpc.CallOption) (*QueryValidatorObservationsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(QueryValidatorObservationsResponse)
+	err := c.cc.Invoke(ctx, Query_ValidatorObservations_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // QueryServer is the server API for Query service.
 // All implementations must embed UnimplementedQueryServer
 // for forward compatibility.
@@ -151,6 +192,14 @@ type QueryServer interface {
 	VerifyJWS(context.Context, *QueryVerifyJWSRequest) (*QueryVerifyJWSResponse, error)
 	// DecodeJWT validates a JWT and returns all claims (standard and private).
 	DecodeJWT(context.Context, *QueryDecodeJWTRequest) (*QueryDecodeJWTResponse, error)
+	// TrustedIssuers lists the trusted JWT issuers.
+	TrustedIssuers(context.Context, *QueryTrustedIssuersRequest) (*QueryTrustedIssuersResponse, error)
+	// TrackedJWKS returns a trusted issuer and its committed key set, including
+	// retiring keys.
+	TrackedJWKS(context.Context, *QueryTrackedJWKSRequest) (*QueryTrackedJWKSResponse, error)
+	// ValidatorObservations returns the latest recorded snapshot of each
+	// validator's reported key set hash for an issuer.
+	ValidatorObservations(context.Context, *QueryValidatorObservationsRequest) (*QueryValidatorObservationsResponse, error)
 	mustEmbedUnimplementedQueryServer()
 }
 
@@ -181,6 +230,15 @@ func (UnimplementedQueryServer) VerifyJWS(context.Context, *QueryVerifyJWSReques
 }
 func (UnimplementedQueryServer) DecodeJWT(context.Context, *QueryDecodeJWTRequest) (*QueryDecodeJWTResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method DecodeJWT not implemented")
+}
+func (UnimplementedQueryServer) TrustedIssuers(context.Context, *QueryTrustedIssuersRequest) (*QueryTrustedIssuersResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method TrustedIssuers not implemented")
+}
+func (UnimplementedQueryServer) TrackedJWKS(context.Context, *QueryTrackedJWKSRequest) (*QueryTrackedJWKSResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method TrackedJWKS not implemented")
+}
+func (UnimplementedQueryServer) ValidatorObservations(context.Context, *QueryValidatorObservationsRequest) (*QueryValidatorObservationsResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method ValidatorObservations not implemented")
 }
 func (UnimplementedQueryServer) mustEmbedUnimplementedQueryServer() {}
 func (UnimplementedQueryServer) testEmbeddedByValue()               {}
@@ -329,6 +387,60 @@ func _Query_DecodeJWT_Handler(srv interface{}, ctx context.Context, dec func(int
 	return interceptor(ctx, in, info, handler)
 }
 
+func _Query_TrustedIssuers_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(QueryTrustedIssuersRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(QueryServer).TrustedIssuers(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Query_TrustedIssuers_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(QueryServer).TrustedIssuers(ctx, req.(*QueryTrustedIssuersRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Query_TrackedJWKS_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(QueryTrackedJWKSRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(QueryServer).TrackedJWKS(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Query_TrackedJWKS_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(QueryServer).TrackedJWKS(ctx, req.(*QueryTrackedJWKSRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Query_ValidatorObservations_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(QueryValidatorObservationsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(QueryServer).ValidatorObservations(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Query_ValidatorObservations_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(QueryServer).ValidatorObservations(ctx, req.(*QueryValidatorObservationsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // Query_ServiceDesc is the grpc.ServiceDesc for Query service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -363,6 +475,18 @@ var Query_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "DecodeJWT",
 			Handler:    _Query_DecodeJWT_Handler,
+		},
+		{
+			MethodName: "TrustedIssuers",
+			Handler:    _Query_TrustedIssuers_Handler,
+		},
+		{
+			MethodName: "TrackedJWKS",
+			Handler:    _Query_TrackedJWKS_Handler,
+		},
+		{
+			MethodName: "ValidatorObservations",
+			Handler:    _Query_ValidatorObservations_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},
