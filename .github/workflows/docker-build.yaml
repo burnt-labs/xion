@@ -8,7 +8,7 @@ on:
 jobs:
   build-docker-images:
     name: Build ${{ matrix.os }}/${{ matrix.arch }}
-    runs-on: ${{ matrix.arch == 'arm64' && 'ubicloud-standard-4-arm' || 'ubicloud-standard-4' }}
+    runs-on: ${{ matrix.arch == 'arm64' && 'depot-ubuntu-24.04-arm' || 'depot-ubuntu-24.04' }}
 
     strategy:
       fail-fast: false
@@ -20,24 +20,19 @@ jobs:
           - arm64
 
     permissions:
+      id-token: write
       contents: read
+      packages: write
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@v5
 
-      - name: Configure access to private Go modules
-        uses: ./.github/actions/private-go-modules
-        with:
-          token: ${{ secrets.PRIVATE_MODULES_TOKEN }}
-          download: false
-          keep-credentials: true
-
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v4
+      - name: Set up Depot
+        uses: depot/setup-action@v1
 
       - name: Download artifacts
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@v4
         with:
           path: dist
           pattern: xiond-${{ matrix.os }}-${{ matrix.arch }}
@@ -51,8 +46,9 @@ jobs:
 
       - name: Build Docker Image
         id: build-docker
-        uses: docker/build-push-action@v7
+        uses: depot/build-push-action@v1
         with:
+          project: cp89wgwf7x
           context: .
           target: release
           push: false
@@ -63,13 +59,6 @@ jobs:
             COMMIT=${{ github.sha }}
             VERSION=${{ github.ref_name }}
             PREBUILT_BINARY=${{ env.PREBUILT_BINARY }}
-            GOPRIVATE=${{ env.GOPRIVATE }}
-          # Empty for a public build; the Dockerfile mounts it only for the build step.
-          secret-files: ${{ env.PRIVATE_NETRC && format('netrc={0}', env.PRIVATE_NETRC) || '' }}
-
-      - name: Remove private module credentials
-        if: always()
-        run: rm -f "${PRIVATE_NETRC:-}"
 
       - name: Save Docker Image
         working-directory: ${{ runner.temp }}
@@ -77,9 +66,9 @@ jobs:
           docker save xion:${{ matrix.os }}-${{ matrix.arch }} > ${{ env.DOCKER_FN }}
 
       - name: Upload Docker Image
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@v4
         with:
           name: ${{ env.DOCKER_FN }}
           path: ${{ runner.temp }}/${{ env.DOCKER_FN }}
           if-no-files-found: error
-          retention-days: 30
+          retention-days: 3
