@@ -5,12 +5,13 @@ import (
 	"fmt"
 	"os"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
 	sdk "github.com/cosmos/cosmos-sdk/types"
 	moduletestutil "github.com/cosmos/cosmos-sdk/types/module/testutil"
-	"github.com/docker/docker/client"
+	"github.com/moby/moby/client"
 
 	"cosmossdk.io/math"
 	interchaintest "github.com/cosmos/interchaintest/v10"
@@ -66,6 +67,15 @@ func BuildXionChain(t *testing.T) *cosmos.CosmosChain {
 	return BuildXionChainWithSpec(t, XionLocalChainSpec(t, 3, 1))
 }
 
+var dockerSetupMu sync.Mutex
+
+// Serialize subnet selection and network creation across parallel chain tests.
+func dockerSetup(t *testing.T) (*client.Client, string) {
+	dockerSetupMu.Lock()
+	defer dockerSetupMu.Unlock()
+	return interchaintest.DockerSetup(t)
+}
+
 // BuildXionChainWithSpec builds a Xion chain using a chain spec
 func BuildXionChainWithSpec(t *testing.T, spec *interchaintest.ChainSpec) *cosmos.CosmosChain {
 	ctx := t.Context()
@@ -74,7 +84,7 @@ func BuildXionChainWithSpec(t *testing.T, spec *interchaintest.ChainSpec) *cosmo
 
 	xion := chains[0].(*cosmos.CosmosChain)
 
-	client, network := interchaintest.DockerSetup(t)
+	client, network := dockerSetup(t)
 
 	// Prep Interchain
 	ic := interchaintest.NewInterchain().
@@ -222,8 +232,8 @@ func OsmosisChainSpec(numVals int, numFn int) *interchaintest.ChainSpec {
 			NoHostMount:    false,
 			Images: []ibc.DockerImage{
 				{
-					Repository: "ghcr.io/strangelove-ventures/heighliner/osmosis",
-					Version:    "latest",
+					Repository: "ghcr.io/amygdala-labs/heighliner/osmosis",
+					Version:    "v29.0.1",
 					UIDGID:     "1025:1025",
 				},
 			},
