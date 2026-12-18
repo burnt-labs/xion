@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"math/big"
 
-	"github.com/burnt-labs/barretenberg-go/barretenberg"
 	"github.com/consensys/gnark-crypto/ecc"
 	"github.com/consensys/gnark/backend/groth16"
 	"github.com/vocdoni/circom2gnark/parser"
@@ -43,15 +42,18 @@ func ValidateVKeyByteSize(data []byte, maxSizeBytes uint64) error {
 }
 
 // ValidateVKeyForProofSystem validates vkey bytes for the given proof system.
-// maxSizeBytes is the maximum allowed size (0 = no limit for Groth16; both systems use it when > 0).
-// Callers: msgs use DefaultMaxVKeySizeBytes; keeper uses params.MaxVkeySizeBytes.
+// Messages use the hard size ceiling and the keeper uses params.MaxVkeySizeBytes.
+// A zero limit disables the configurable size check, not the format checks.
 func ValidateVKeyForProofSystem(vkeyBytes []byte, maxSizeBytes uint64, proofSystem ProofSystem) error {
 	if proofSystem == ProofSystem_PROOF_SYSTEM_UNSPECIFIED {
 		proofSystem = ProofSystem_PROOF_SYSTEM_GROTH16
 	}
 	switch proofSystem {
 	case ProofSystem_PROOF_SYSTEM_ULTRA_HONK_ZK:
-		return barretenberg.ValidateVerificationKeyBytes(vkeyBytes, maxSizeBytes)
+		if err := ValidateVKeyByteSize(vkeyBytes, maxSizeBytes); err != nil {
+			return err
+		}
+		return ValidateUltraHonkVKey(vkeyBytes)
 	case ProofSystem_PROOF_SYSTEM_GROTH16:
 		return ValidateVKeyBytes(vkeyBytes, maxSizeBytes)
 	case ProofSystem_PROOF_SYSTEM_GROTH16_GNARK:
