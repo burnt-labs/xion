@@ -439,8 +439,9 @@ func VerifyMintModuleTestRandomBlocks(t *testing.T, xion *cosmos.CosmosChain, ct
 	currentBlockHeight, err := xion.Height(ctx)
 	require.NoError(t, err)
 	require.GreaterOrEqual(t, currentBlockHeight, int64(12))
-	// Get a random number from 1 to the (currentBlockHeight - 10)
-	randomHeight := rand.Intn(int(currentBlockHeight)-11) + 2 // we start from 2 because we need at least 2 blocks to run the test
+	// Height 2 sweeps the initial provision from the fee collector. Sample ten
+	// ordinary blocks so the harness does not count that sweep as transaction fees.
+	randomHeight := rand.Intn(int(currentBlockHeight)-11) + 3
 
 	for i := randomHeight; i < randomHeight+10; i++ {
 		t.Logf("Current random height: %d", i)
