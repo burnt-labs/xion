@@ -3,7 +3,7 @@
   "info": {
     "title": "XION - gRPC Gateway docs",
     "description": "A REST interface for state queries",
-    "version": "16.0.1"
+    "version": "v17.0.1"
   },
   "paths": {
     "/cosmos/auth/v1beta1/account_info/{address}": {
