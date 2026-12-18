@@ -27,13 +27,14 @@ type Keeper struct {
 	ak                authkeeper.AccountKeeperI
 	ck                wasmtypes.ContractOpsKeeperWithAddressHash
 	vk                wasmtypes.ViewKeeper
+	jwk               types.JwkKeeper
 	authority         string
 }
 
 func NewKeeper(
 	cdc codec.BinaryCodec, storeKey storetypes.StoreKey, transientStoreKey storetypes.StoreKey,
 	ak authkeeper.AccountKeeperI, ck wasmtypes.ContractOpsKeeperWithAddressHash, vk wasmtypes.ViewKeeper,
-	authority string,
+	authority string, jwkKeeper types.JwkKeeper,
 ) Keeper {
 	if ak == nil {
 		panic("AccountKeeperI cannot be nil")
@@ -47,6 +48,10 @@ func NewKeeper(
 		panic("ViewKeeper cannot be nil")
 	}
 
+	if jwkKeeper == nil {
+		panic("JwkKeeper cannot be nil")
+	}
+
 	return Keeper{
 		cdc:               cdc,
 		storeKey:          storeKey,
@@ -54,6 +59,7 @@ func NewKeeper(
 		ak:                ak,
 		ck:                ck,
 		vk:                vk,
+		jwk:               jwkKeeper,
 		authority:         authority,
 	}
 }

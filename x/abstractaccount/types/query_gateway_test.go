@@ -36,6 +36,25 @@ func (c *capturingQueryClient) AccountAddress(
 	return &types.QueryAccountAddressResponse{}, nil
 }
 
+func (c *capturingQueryClient) ClassicalPolicy(
+	context.Context,
+	*types.QueryClassicalPolicyRequest,
+	...grpc.CallOption,
+) (*types.QueryClassicalPolicyResponse, error) {
+	return &types.QueryClassicalPolicyResponse{Policy: types.DefaultClassicalPolicy()}, nil
+}
+
+func TestClassicalPolicyGatewayRoute(t *testing.T) {
+	mux := runtime.NewServeMux()
+	require.NoError(t, types.RegisterQueryHandlerClient(context.Background(), mux, &capturingQueryClient{}))
+
+	res := httptest.NewRecorder()
+	mux.ServeHTTP(res, httptest.NewRequest(http.MethodGet, "/abstractaccount/v1/classical_policy", nil))
+
+	require.Equal(t, 200, res.Code, res.Body.String())
+	require.Contains(t, res.Body.String(), "CLASSICAL_MODE_ALLOWED")
+}
+
 func TestAccountAddressGatewayPopulatesSaltQueryParameter(t *testing.T) {
 	mux := runtime.NewServeMux()
 	queryClient := &capturingQueryClient{}
