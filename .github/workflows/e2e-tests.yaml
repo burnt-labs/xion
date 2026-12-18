@@ -10,7 +10,7 @@ env:
 
 jobs:
   e2e-tests:
-    runs-on: ${{ matrix.arch == 'arm64' && 'depot-ubuntu-24.04-arm-4' || 'depot-ubuntu-24.04-4' }}
+    runs-on: ${{ matrix.arch == 'arm64' && 'ubicloud-standard-4-arm' || 'ubicloud-standard-4' }}
     strategy:
       fail-fast: false
       matrix:
@@ -89,6 +89,9 @@ jobs:
           # Also tag the local image with GHCR path for upgrade tests
           # This allows interchaintest's UpgradeVersion to find it without pulling from registry
           docker tag xion:${{ matrix.os }}-${{ matrix.arch }} local/xion:${{ matrix.os }}-${{ matrix.arch }}
+
+      - name: Install clang and libc++
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends clang libc++-dev libc++abi-dev
 
       - name: Download libbarretenberg
         run: make barretenberg-build-wrapper
