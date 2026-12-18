@@ -25,6 +25,10 @@ jobs:
           go-version: ${{ steps.go-version.outputs.version }}
           cache: false
 
+      # Go checks cgo archives during package loading. Replace the LFS pointer first.
+      - name: Download libbarretenberg
+        run: make barretenberg-build-wrapper
+
       - name: golangci-lint-xiond
         uses: golangci/golangci-lint-action@v9
         with:
