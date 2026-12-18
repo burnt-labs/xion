@@ -22,6 +22,7 @@ func GetQueryCmd() *cobra.Command {
 	cmd.AddCommand(
 		paramsCmd(),
 		accountAddressCmd(),
+		classicalPolicyCmd(),
 	)
 
 	return cmd
@@ -90,4 +91,31 @@ func queryParams(cmd *cobra.Command, _ []string) error {
 	}
 
 	return clientCtx.PrintProto(res.Params)
+}
+
+func classicalPolicyCmd() *cobra.Command {
+	cmd := &cobra.Command{
+		Use:   "classical-policy",
+		Short: "Query the classical signature policy, guardian set and pending approvals",
+		Args:  cobra.NoArgs,
+		RunE:  queryClassicalPolicy,
+	}
+
+	flags.AddQueryFlagsToCmd(cmd)
+
+	return cmd
+}
+
+func queryClassicalPolicy(cmd *cobra.Command, _ []string) error {
+	clientCtx, err := client.GetClientQueryContext(cmd)
+	if err != nil {
+		return err
+	}
+
+	res, err := types.NewQueryClient(clientCtx).ClassicalPolicy(cmd.Context(), &types.QueryClassicalPolicyRequest{})
+	if err != nil {
+		return err
+	}
+
+	return clientCtx.PrintProto(res)
 }

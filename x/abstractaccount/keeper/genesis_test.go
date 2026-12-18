@@ -66,7 +66,7 @@ func TestExportGenesisPanic(t *testing.T) {
 	transientStoreKey := storetypes.NewTransientStoreKey("test-abstractaccount-panic_transient")
 	contractKeeper := wasmkeeper.NewGovPermissionKeeperWithAddressHash(app.WasmKeeper)
 
-	freshKeeper := abstractaccountkeeper.NewKeeper(cdc, storeKey, transientStoreKey, app.AccountKeeper, contractKeeper, &app.WasmKeeper, "authority")
+	freshKeeper := abstractaccountkeeper.NewKeeper(cdc, storeKey, transientStoreKey, app.AccountKeeper, contractKeeper, &app.WasmKeeper, "authority", app.JwkKeeper)
 
 	// This should panic because no params are set
 	require.Panics(t, func() {

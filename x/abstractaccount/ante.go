@@ -56,6 +56,12 @@ func NewBeforeTxDecorator(aak keeper.Keeper, ak authante.AccountKeeper, signMode
 }
 
 func (d BeforeTxDecorator) AnteHandle(ctx sdk.Context, tx sdk.Tx, simulate bool, next sdk.AnteHandler) (newCtx sdk.Context, err error) {
+	ctx = recordTxSigners(ctx, tx)
+
+	if err := d.checkClassicalPolicy(ctx, tx, simulate); err != nil {
+		return ctx, err
+	}
+
 	// first we need to determine whether the rules of account abstraction should
 	// apply to this tx. there are two criteria:
 	//

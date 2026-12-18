@@ -48,7 +48,36 @@ func (k Keeper) InitGenesis(ctx sdk.Context, gs *types.GenesisState) []abci.Vali
 		k.SetAccountAddress(ctx, sender, entry.Salt, address)
 	}
 
+	k.initClassicalGenesis(ctx, gs)
+
 	return []abci.ValidatorUpdate{}
+}
+
+// initClassicalGenesis writes the classical policy, the guardian set and the
+// pending approvals. An unset policy or guardian set takes the default.
+func (k Keeper) initClassicalGenesis(ctx sdk.Context, gs *types.GenesisState) {
+	policy := types.DefaultClassicalPolicy()
+	if gs.ClassicalPolicy != nil {
+		policy = *gs.ClassicalPolicy
+	}
+	if err := k.SetClassicalPolicy(ctx, policy); err != nil {
+		panic(err)
+	}
+
+	guardians := types.EmptyGuardianSet()
+	if gs.GuardianSet != nil {
+		guardians = *gs.GuardianSet
+	}
+	if err := k.SetGuardianSet(ctx, guardians); err != nil {
+		panic(err)
+	}
+
+	for _, approval := range gs.GuardianApprovals {
+		if !guardians.Contains(approval.Guardian) {
+			panic(types.ErrNotGuardian.Wrapf("genesis approval from %s", approval.Guardian))
+		}
+		k.SetGuardianApproval(ctx, approval)
+	}
 }
 
 func (k Keeper) ExportGenesis(ctx sdk.Context) *types.GenesisState {
@@ -69,9 +98,15 @@ func (k Keeper) ExportGenesis(ctx sdk.Context) *types.GenesisState {
 		panic(err)
 	}
 
+	policy := k.GetClassicalPolicy(ctx)
+	guardians := k.GetGuardianSet(ctx)
+
 	return &types.GenesisState{
-		Params:           params,
-		NextAccountId:    k.GetNextAccountID(ctx),
-		AccountAddresses: accountAddresses,
+		Params:            params,
+		NextAccountId:     k.GetNextAccountID(ctx),
+		AccountAddresses:  accountAddresses,
+		ClassicalPolicy:   &policy,
+		GuardianSet:       &guardians,
+		GuardianApprovals: k.GetGuardianApprovals(ctx),
 	}
 }
