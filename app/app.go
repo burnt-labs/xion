@@ -704,6 +704,7 @@ func NewWasmApp(
 		wasmkeeper.NewGovPermissionKeeperWithAddressHash(app.WasmKeeper),
 		&app.WasmKeeper,
 		authtypes.NewModuleAddress(govtypes.ModuleName).String(),
+		app.JwkKeeper,
 	)
 
 	app.ContractKeeper = wasmkeeper.NewDefaultPermissionKeeper(app.WasmKeeper)
