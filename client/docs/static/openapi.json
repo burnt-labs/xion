@@ -3,7 +3,7 @@
     "info": {
         "title": "XION - gRPC Gateway docs",
         "description": "A REST interface for state queries",
-        "version": "4.0.1"
+        "version": "6.0.1"
     },
     "paths": {
         "/cosmos/auth/v1beta1/account_info/{address}": {
@@ -26683,7 +26683,85 @@
                 ]
             }
         },
-        "/jwk/jwk/audience": {
+        "/xion/jqk/audience_claim/{hash}": {
+            "get": {
+                "operationId": "AudienceClaim",
+                "responses": {
+                    "200": {
+                        "description": "A successful response.",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "claim": {
+                                            "type": "object",
+                                            "properties": {
+                                                "signer": {
+                                                    "type": "string"
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "An unexpected error response.",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "error": {
+                                            "type": "string"
+                                        },
+                                        "code": {
+                                            "type": "integer",
+                                            "format": "int32"
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "details": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "type_url": {
+                                                        "type": "string"
+                                                    },
+                                                    "value": {
+                                                        "type": "string",
+                                                        "format": "byte"
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "parameters": [
+                    {
+                        "name": "hash",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "format": "byte"
+                        }
+                    }
+                ],
+                "tags": [
+                    "XionJWK"
+                ]
+            }
+        },
+        "/xion/jwk/audience": {
             "get": {
                 "operationId": "AudienceAll",
                 "responses": {
@@ -26825,7 +26903,7 @@
                 ]
             }
         },
-        "/jwk/jwk/audience/{aud}": {
+        "/xion/jwk/audience/{aud}": {
             "get": {
                 "summary": "Queries a list of Audience items.",
                 "operationId": "Audience",
@@ -26909,7 +26987,7 @@
                 ]
             }
         },
-        "/jwk/jwk/params": {
+        "/xion/jwk/params": {
             "get": {
                 "summary": "Parameters queries the parameters of the module.",
                 "operationId": "JWKParams",
@@ -26984,7 +27062,7 @@
                 ]
             }
         },
-        "/jwk/jwk/validate_jwt/{aud}/{sub}/{sigBytes}": {
+        "/xion/jwk/validate_jwt/{aud}/{sub}/{sigBytes}": {
             "get": {
                 "summary": "Queries a list of ValidateJWT items.",
                 "operationId": "ValidateJWT",
@@ -26994,7 +27072,23 @@
                         "content": {
                             "*/*": {
                                 "schema": {
-                                    "type": "object"
+                                    "type": "object",
+                                    "properties": {
+                                        "privateClaims": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "key": {
+                                                        "type": "string"
+                                                    },
+                                                    "value": {
+                                                        "type": "string"
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -48207,6 +48301,14 @@
                     }
                 }
             },
+            "xion.jwk.v1.AudienceClaim": {
+                "type": "object",
+                "properties": {
+                    "signer": {
+                        "type": "string"
+                    }
+                }
+            },
             "xion.jwk.v1.Params": {
                 "type": "object",
                 "properties": {
@@ -48220,6 +48322,17 @@
                     }
                 },
                 "description": "Params defines the parameters for the module."
+            },
+            "xion.jwk.v1.PrivateClaim": {
+                "type": "object",
+                "properties": {
+                    "key": {
+                        "type": "string"
+                    },
+                    "value": {
+                        "type": "string"
+                    }
+                }
             },
             "xion.jwk.v1.QueryAllAudienceResponse": {
                 "type": "object",
@@ -48256,6 +48369,19 @@
                             }
                         },
                         "description": "PageResponse is to be embedded in gRPC response messages where the\ncorresponding request message has used PageRequest.\n\n message SomeResponse {\n         repeated Bar results = 1;\n         PageResponse page = 2;\n }"
+                    }
+                }
+            },
+            "xion.jwk.v1.QueryGetAudienceClaimResponse": {
+                "type": "object",
+                "properties": {
+                    "claim": {
+                        "type": "object",
+                        "properties": {
+                            "signer": {
+                                "type": "string"
+                            }
+                        }
                     }
                 }
             },
@@ -48299,7 +48425,23 @@
                 "description": "QueryParamsResponse is response type for the Query/Params RPC method."
             },
             "xion.jwk.v1.QueryValidateJWTResponse": {
-                "type": "object"
+                "type": "object",
+                "properties": {
+                    "privateClaims": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "key": {
+                                    "type": "string"
+                                },
+                                "value": {
+                                    "type": "string"
+                                }
+                            }
+                        }
+                    }
+                }
             },
             "xion.mint.v1.Params": {
                 "type": "object",

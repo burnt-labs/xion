@@ -8,17 +8,16 @@ import (
 )
 
 type SmartContractUser struct {
-	address    string
-	credential *webauthn.Credential
+	Address    string
+	Credential *webauthn.Credential
 }
 
 func (s SmartContractUser) WebAuthnID() []byte {
-
-	return []byte(s.address)
+	return []byte(s.Address)
 }
 
 func (s SmartContractUser) WebAuthnName() string {
-	return s.address
+	return s.Address
 }
 
 func (s SmartContractUser) WebAuthnDisplayName() string {
@@ -26,7 +25,7 @@ func (s SmartContractUser) WebAuthnDisplayName() string {
 }
 
 func (s SmartContractUser) WebAuthnCredentials() []webauthn.Credential {
-	return []webauthn.Credential{*s.credential}
+	return []webauthn.Credential{*s.Credential}
 }
 
 func (s SmartContractUser) WebAuthnIcon() string {
@@ -48,8 +47,8 @@ func VerifyRegistration(rp *url.URL, contractAddr string, challenge string, cred
 		return nil, err
 	}
 
-	var smartContractUser = SmartContractUser{address: contractAddr}
-	var session = webauthn.SessionData{
+	smartContractUser := SmartContractUser{Address: contractAddr}
+	session := webauthn.SessionData{
 		Challenge:        challenge,
 		UserID:           smartContractUser.WebAuthnID(),
 		UserVerification: protocol.VerificationPreferred,
@@ -71,11 +70,11 @@ func VerifyAuthentication(rp *url.URL, contractAddr string, challenge string, cr
 		return false, err
 	}
 
-	var smartContractUser = SmartContractUser{
-		address:    contractAddr,
-		credential: credential,
+	smartContractUser := SmartContractUser{
+		Address:    contractAddr,
+		Credential: credential,
 	}
-	var session = webauthn.SessionData{
+	session := webauthn.SessionData{
 		Challenge:            challenge,
 		UserID:               smartContractUser.WebAuthnID(),
 		UserVerification:     protocol.VerificationPreferred,

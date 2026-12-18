@@ -2,21 +2,34 @@ package integration_tests
 
 import (
 	"context"
+	"crypto"
+	cryptoRand "crypto/rand"
+	"crypto/rsa"
+	"crypto/sha256"
+	"embed"
+	"encoding/binary"
 	"encoding/json"
 	"fmt"
-	"path"
-
+	"math/big"
 	"math/rand"
 	"os"
+	"path"
 	"strconv"
 	"strings"
 	"testing"
 	"time"
 
 	"cosmossdk.io/math"
+	wasmbinding "github.com/burnt-labs/xion/wasmbindings"
+	"github.com/burnt-labs/xion/x/xion/types"
 	"github.com/cosmos/cosmos-sdk/crypto/keyring"
 	authTx "github.com/cosmos/cosmos-sdk/x/auth/tx"
+	"github.com/go-webauthn/webauthn/protocol"
+	"github.com/go-webauthn/webauthn/protocol/webauthncbor"
+	"github.com/go-webauthn/webauthn/protocol/webauthncose"
+	"github.com/go-webauthn/webauthn/webauthn"
 
+	tokenfactorytypes "github.com/CosmosContracts/juno/v21/x/tokenfactory/types"
 	sdk "github.com/cosmos/cosmos-sdk/types"
 	paramsutils "github.com/cosmos/cosmos-sdk/x/params/client/utils"
 	"github.com/docker/docker/client"
@@ -30,15 +43,16 @@ import (
 	"go.uber.org/zap/zaptest"
 )
 
+//go:embed configuredChains.yaml
+var configuredChainsFile embed.FS
+
 const (
 	votingPeriod     = "10s"
 	maxDepositPeriod = "10s"
 	packetforward    = "0.0"
 )
 
-var (
-	defaultMinGasPrices = sdk.DecCoins{sdk.NewDecCoin("uxion", sdk.ZeroInt())}
-)
+var defaultMinGasPrices = sdk.DecCoins{sdk.NewDecCoin("uxion", sdk.ZeroInt())}
 
 // Function type for any function that modify the genesis file
 type ModifyInterChainGenesisFn []func(ibc.ChainConfig, []byte, ...string) ([]byte, error)
@@ -88,7 +102,7 @@ func RawJSONMsgSend(t *testing.T, from, to, denom string) []byte {
 	return rawMsg
 }
 
-func RawJSONMsgExecContractNewPubKey(t *testing.T, sender, contract, pubkey string) []byte {
+func RawJSONMsgExecContractRemoveAuthenticator(sender string, contract string, index uint64) []byte {
 	msg := fmt.Sprintf(`
 {
   "body": {
@@ -98,9 +112,9 @@ func RawJSONMsgExecContractNewPubKey(t *testing.T, sender, contract, pubkey stri
         "sender": "%s",
         "contract": "%s",
         "msg": {
-          "update_pubkey": {
-            "new_pubkey": "%s"
-          }
+			"remove_auth_method": {
+				"id": %d
+			}
         },
         "funds": []
       }
@@ -122,7 +136,7 @@ func RawJSONMsgExecContractNewPubKey(t *testing.T, sender, contract, pubkey stri
   },
   "signatures": []
 }
-	`, sender, contract, pubkey)
+	`, sender, contract, index)
 	var rawMsg json.RawMessage = []byte(msg)
 	return rawMsg
 }
@@ -141,11 +155,12 @@ func ParamChangeProposal(t *testing.T, subspace, key, value, title, description,
 	}
 	return proposal
 }
+
 func BuildXionChain(t *testing.T, gas string, modifyGenesis func(ibc.ChainConfig, []byte) ([]byte, error)) TestData {
 	ctx := context.Background()
 
-	var numFullNodes = 1
-	var numValidators = 3
+	numFullNodes := 1
+	numValidators := 3
 
 	// pulling image from env to foster local dev
 	imageTag := os.Getenv("XION_IMAGE")
@@ -165,9 +180,9 @@ func BuildXionChain(t *testing.T, gas string, modifyGenesis func(ibc.ChainConfig
 						UidGid:     "1025:1025",
 					},
 				},
-				//GasPrices:              "0.1uxion",
+				// GasPrices:              "0.1uxion",
 				GasPrices:              gas,
-				GasAdjustment:          2.0,
+				GasAdjustment:          1.3,
 				Type:                   "cosmos",
 				ChainID:                "xion-1",
 				Bin:                    "xiond",
@@ -207,7 +222,8 @@ func BuildXionChain(t *testing.T, gas string, modifyGenesis func(ibc.ChainConfig
 		NetworkID:         network,
 		BlockDatabaseFile: interchaintest.DefaultBlockDatabaseFilepath(),
 
-		SkipPathCreation: false},
+		SkipPathCreation: false,
+	},
 	),
 	)
 	return TestData{xion, ctx, client}
@@ -257,6 +273,7 @@ func ModifyGenesisShortProposals(chainConfig ibc.ChainConfig, genbz []byte, para
 	}
 	return out, nil
 }
+
 func ModifyGenesispacketForwardMiddleware(chainConfig ibc.ChainConfig, genbz []byte, params ...string) ([]byte, error) {
 	g := make(map[string]interface{})
 	if err := json.Unmarshal(genbz, &g); err != nil {
@@ -422,7 +439,7 @@ func GetBlockAnnualProvision(t *testing.T, xion *cosmos.CosmosChain, ctx context
 	require.NoError(t, err)
 	require.NoError(t, json.Unmarshal(queryRes, &annualProvision))
 	// Query the block per year
-	var params = make(map[string]interface{})
+	params := make(map[string]interface{})
 	queryRes, _, err = xion.FullNodes[0].ExecQuery(ctx, "mint", "params")
 	require.NoError(t, err)
 	require.NoError(t, json.Unmarshal(queryRes, &params))
@@ -504,7 +521,6 @@ func MintModuleTestHarness(t *testing.T, xion *cosmos.CosmosChain, ctx context.C
 // Run Mint module test harness over some random block height
 // Chain must have at least 12 blocks
 func VerifyMintModuleTestRandomBlocks(t *testing.T, xion *cosmos.CosmosChain, ctx context.Context) {
-
 	currentBlockHeight, err := xion.Height(ctx)
 	require.NoError(t, err)
 	require.GreaterOrEqual(t, currentBlockHeight, uint64(12))
@@ -519,7 +535,6 @@ func VerifyMintModuleTestRandomBlocks(t *testing.T, xion *cosmos.CosmosChain, ct
 
 // Run Mint module test over some txHash
 func VerifyMintModuleTest(t *testing.T, xion *cosmos.CosmosChain, ctx context.Context, txHashes []string) {
-
 	for i, txHash := range txHashes {
 		txResp, err := authTx.QueryTx(xion.FullNodes[0].CliContext(), txHash)
 		require.NoError(t, err)
@@ -542,12 +557,14 @@ func TxCommandOverrideGas(t *testing.T, tn *cosmos.ChainNode, keyName, gas strin
 }
 
 func ExecTx(t *testing.T, ctx context.Context, tn *cosmos.ChainNode, keyName string, command ...string) (string, error) {
-	stdout, _, err := tn.Exec(ctx, TxCommandOverrideGas(t, tn, keyName, "0.1uxion", command...), nil)
+	cmd := TxCommandOverrideGas(t, tn, keyName, tn.Chain.Config().GasPrices, command...)
+	t.Logf("cmd: %s", cmd)
+	stdout, _, err := tn.Exec(ctx, cmd, nil)
 	if err != nil {
 		return "", err
 	}
 	output := cosmos.CosmosTx{}
-	err = json.Unmarshal([]byte(stdout), &output)
+	err = json.Unmarshal(stdout, &output)
 	if err != nil {
 		return "", err
 	}
@@ -558,6 +575,22 @@ func ExecTx(t *testing.T, ctx context.Context, tn *cosmos.ChainNode, keyName str
 		return "", err
 	}
 	return output.TxHash, nil
+}
+
+func GenerateTx(t *testing.T, ctx context.Context, tn *cosmos.ChainNode, keyName string, command ...string) (string, error) {
+	cmd := append([]string{"tx"}, command...)
+	cmd = tn.NodeCommand(append(cmd,
+		"--from", keyName,
+		"--keyring-backend", keyring.BackendTest,
+		"--output", "json",
+		"--generate-only",
+	)...)
+	t.Logf("cmd: %s", cmd)
+	stdout, _, err := tn.Exec(ctx, cmd, nil)
+	if err != nil {
+		return "", err
+	}
+	return string(stdout), nil
 }
 
 func ExecQuery(t *testing.T, ctx context.Context, tn *cosmos.ChainNode, command ...string) (map[string]interface{}, error) {
@@ -596,12 +629,374 @@ func ExecBroadcast(_ *testing.T, ctx context.Context, tn *cosmos.ChainNode, tx [
 	}
 	return string(stdout), err
 }
-func UploadFileToContainer(t *testing.T, ctx context.Context, tn *cosmos.ChainNode, file *os.File) error {
 
+func UploadFileToContainer(t *testing.T, ctx context.Context, tn *cosmos.ChainNode, file *os.File) error {
 	content, err := os.ReadFile(file.Name())
 	if err != nil {
 		return err
 	}
 	path := strings.Split(file.Name(), "/")
 	return tn.WriteFile(ctx, content, path[len(path)-1])
+}
+
+type signOpts struct{}
+
+func (*signOpts) HashFunc() crypto.Hash {
+	return crypto.SHA256
+}
+
+var (
+	credentialID = []byte("UWxY-yRdIls8IT-vyMS6la1ZiqESOAff7bWZ_LWV0Pg")
+	AAGUID       = []byte("AAGUIDAAGUIDAA==")
+)
+
+func getWebAuthNKeys(t *testing.T) (*rsa.PrivateKey, []byte, webauthncose.RSAPublicKeyData) {
+	privateKey, _, err := wasmbinding.SetupPublicKeys("./integration_tests/testdata/keys/jwtRS256.key")
+	require.NoError(t, err)
+	publicKey := privateKey.PublicKey
+	publicKeyModulus := publicKey.N.Bytes()
+	require.NoError(t, err)
+	pubKeyData := webauthncose.RSAPublicKeyData{
+		PublicKeyData: webauthncose.PublicKeyData{
+			KeyType:   int64(webauthncose.RSAKey),
+			Algorithm: int64(webauthncose.AlgRS256),
+		},
+		Modulus:  publicKeyModulus,
+		Exponent: big.NewInt(int64(publicKey.E)).Bytes(),
+	}
+	publicKeyBuf, err := webauthncbor.Marshal(pubKeyData)
+	require.NoError(t, err)
+	return privateKey, publicKeyBuf, pubKeyData
+}
+
+func CreateWebAuthn(t *testing.T) (webauthn.Config, *webauthn.WebAuthn, error) {
+	webAuthnConfig := webauthn.Config{
+		RPDisplayName:         "Xion",
+		RPID:                  "xion-dapp-example-git-feat-faceid-burntfinance.vercel.app",
+		RPOrigins:             []string{"https://xion-dapp-example-git-feat-faceid-burntfinance.vercel.app"},
+		AttestationPreference: "none",
+		AuthenticatorSelection: protocol.AuthenticatorSelection{
+			AuthenticatorAttachment: protocol.Platform,
+			UserVerification:        protocol.VerificationPreferred,
+		},
+	}
+	webAuthn, err := webauthn.New(&webAuthnConfig)
+	require.NoError(t, err)
+
+	return webAuthnConfig, webAuthn, nil
+}
+
+func CreateWebAuthNAttestationCred(t *testing.T, challenge string) []byte {
+	webAuthnConfig, _, err := CreateWebAuthn(t)
+	require.NoError(t, err)
+	clientData := protocol.CollectedClientData{
+		Type:      "webauthn.create",
+		Challenge: challenge,
+		Origin:    "https://xion-dapp-example-git-feat-faceid-burntfinance.vercel.app",
+	}
+
+	_, publicKeyBuf, _ := getWebAuthNKeys(t)
+
+	clientDataJSON, err := json.Marshal(clientData)
+	require.NoError(t, err)
+
+	RPIDHash := sha256.Sum256([]byte(webAuthnConfig.RPID))
+	authData := protocol.AuthenticatorData{
+		RPIDHash: RPIDHash[:],
+		Counter:  0,
+		AttData: protocol.AttestedCredentialData{
+			AAGUID:              AAGUID,
+			CredentialID:        credentialID,
+			CredentialPublicKey: publicKeyBuf,
+		},
+		Flags: 69,
+	}
+	authDataBz := append(RPIDHash[:], big.NewInt(69).Bytes()[:]...)
+	counterBytes := make([]byte, 4)
+	binary.LittleEndian.PutUint32(counterBytes, 0)
+	authDataBz = append(authDataBz, counterBytes...)
+
+	var attData []byte
+
+	// Concatenate AAGUID
+	attData = append(attData, AAGUID...)
+
+	// Add CredentialIDLength
+	credentialIDLengthBytes := make([]byte, 2)
+	credentialIDLength := uint16(len(credentialID))
+	binary.BigEndian.PutUint16(credentialIDLengthBytes, credentialIDLength)
+	attData = append(attData, credentialIDLengthBytes...)
+
+	// Add CredentialID
+	attData = append(attData, credentialID...)
+
+	// Add CredentialPublicKey
+	attData = append(attData, publicKeyBuf...)
+
+	authDataBz = append(authDataBz, attData...)
+
+	attestationObject := protocol.AttestationObject{
+		AuthData:    authData,
+		RawAuthData: authDataBz,
+		Format:      "none",
+	}
+	attestationObjectJSON, err := webauthncbor.Marshal(attestationObject)
+	require.NoError(t, err)
+
+	attestationResponse := protocol.AuthenticatorAttestationResponse{
+		AuthenticatorResponse: protocol.AuthenticatorResponse{
+			ClientDataJSON: protocol.URLEncodedBase64(clientDataJSON),
+		},
+		AttestationObject: attestationObjectJSON,
+	}
+	_, err = attestationResponse.Parse()
+	require.NoError(t, err)
+
+	credentialCreationResponse := protocol.CredentialCreationResponse{
+		PublicKeyCredential: protocol.PublicKeyCredential{
+			Credential: protocol.Credential{
+				ID:   string(credentialID),
+				Type: "public-key",
+			},
+			RawID:                   credentialID,
+			AuthenticatorAttachment: string(protocol.Platform),
+		},
+		AttestationResponse: attestationResponse,
+	}
+	_, err = credentialCreationResponse.Parse()
+	require.NoError(t, err)
+
+	credCreationRes, err := json.Marshal(credentialCreationResponse)
+	require.NoError(t, err)
+	return credCreationRes
+}
+
+func CreateWebAuthNSignature(t *testing.T, challenge string, address string) []byte {
+	webAuthnConfig, _, err := CreateWebAuthn(t)
+	require.NoError(t, err)
+	privateKey, publicKeyBuf, pubKeyData := getWebAuthNKeys(t)
+
+	webAuthnUser := types.SmartContractUser{
+		Address: address,
+		Credential: &webauthn.Credential{
+			ID:              credentialID,
+			AttestationType: "none",
+			PublicKey:       publicKeyBuf,
+			Transport:       []protocol.AuthenticatorTransport{protocol.Internal},
+			Flags: webauthn.CredentialFlags{
+				UserPresent:  false,
+				UserVerified: false,
+			},
+			Authenticator: webauthn.Authenticator{
+				AAGUID:     AAGUID,
+				SignCount:  0,
+				Attachment: protocol.Platform,
+			},
+		},
+	}
+
+	RPIDHash := sha256.Sum256([]byte(webAuthnConfig.RPID))
+	clientData := protocol.CollectedClientData{
+		Type:      "webauthn.get",
+		Challenge: challenge,
+		Origin:    "https://xion-dapp-example-git-feat-faceid-burntfinance.vercel.app",
+	}
+	clientDataJSON, err := json.Marshal(clientData)
+	require.NoError(t, err)
+	clientDataHash := sha256.Sum256(clientDataJSON)
+	authDataBz := append(RPIDHash[:], big.NewInt(69).Bytes()[:]...)
+	counterBytes := make([]byte, 4)
+	binary.LittleEndian.PutUint32(counterBytes, 0)
+	authDataBz = append(authDataBz, counterBytes...)
+
+	var attData []byte
+
+	// Concatenate AAGUID
+	attData = append(attData, AAGUID...)
+
+	// Add CredentialIDLength
+	credentialIDLengthBytes := make([]byte, 2)
+	credentialIDLength := uint16(len(credentialID))
+	binary.BigEndian.PutUint16(credentialIDLengthBytes, credentialIDLength)
+	attData = append(attData, credentialIDLengthBytes...)
+
+	// Add CredentialID
+	attData = append(attData, credentialID...)
+
+	// Add CredentialPublicKey
+	attData = append(attData, publicKeyBuf...)
+
+	authDataBz = append(authDataBz, attData...)
+	require.NoError(t, err)
+
+	signData := append(authDataBz[:], clientDataHash[:]...)
+	signHash := sha256.Sum256(signData)
+	signature, err := privateKey.Sign(cryptoRand.Reader, signHash[:], &signOpts{})
+	require.NoError(t, err)
+	verified, err := pubKeyData.Verify(signData[:], signature)
+	require.NoError(t, err)
+	require.True(t, verified)
+
+	credentialAssertionData := &protocol.CredentialAssertionResponse{
+		PublicKeyCredential: protocol.PublicKeyCredential{
+			Credential: protocol.Credential{
+				ID:   string(credentialID),
+				Type: "public-key",
+			},
+			RawID:                   credentialID,
+			AuthenticatorAttachment: string(protocol.Platform),
+		},
+		AssertionResponse: protocol.AuthenticatorAssertionResponse{
+			AuthenticatorResponse: protocol.AuthenticatorResponse{
+				ClientDataJSON: protocol.URLEncodedBase64(clientDataJSON),
+			},
+			AuthenticatorData: authDataBz,
+			Signature:         signature,
+			UserHandle:        webAuthnUser.WebAuthnID(),
+		},
+	}
+	// validate signature
+	assertionResponse, err := json.Marshal(credentialAssertionData)
+	require.NoError(t, err)
+	return assertionResponse
+}
+
+func CreateTokenFactoryDenom(t *testing.T, ctx context.Context, chain *cosmos.CosmosChain, user ibc.Wallet, subDenomName, feeCoin string) (fullDenom string) {
+	// TF gas to create cost 2mil, so we set to 2.5 to be safe
+	cmd := []string{
+		"xiond", "tx", "tokenfactory", "create-denom", subDenomName,
+		"--node", chain.GetRPCAddress(),
+		"--home", chain.HomeDir(),
+		"--chain-id", chain.Config().ChainID,
+		"--from", user.KeyName(),
+		"--gas", "2500000",
+		"--keyring-dir", chain.HomeDir(),
+		"--keyring-backend", keyring.BackendTest,
+		"-y",
+	}
+
+	if feeCoin != "" {
+		cmd = append(cmd, "--fees", feeCoin)
+	}
+
+	_, _, err := chain.Exec(ctx, cmd, nil)
+	require.NoError(t, err)
+
+	err = testutil.WaitForBlocks(ctx, 2, chain)
+	require.NoError(t, err)
+
+	return "factory/" + user.FormattedAddress() + "/" + subDenomName
+}
+
+func MintTokenFactoryDenom(t *testing.T, ctx context.Context, chain *cosmos.CosmosChain, admin ibc.Wallet, amount uint64, fullDenom string) {
+	denom := strconv.FormatUint(amount, 10) + fullDenom
+
+	// mint new tokens to the account
+	cmd := []string{
+		"xiond", "tx", "tokenfactory", "mint", denom,
+		"--node", chain.GetRPCAddress(),
+		"--home", chain.HomeDir(),
+		"--chain-id", chain.Config().ChainID,
+		"--from", admin.KeyName(),
+		"--keyring-dir", chain.HomeDir(),
+		"--keyring-backend", keyring.BackendTest,
+		"-y",
+	}
+	_, _, err := chain.Exec(ctx, cmd, nil)
+	require.NoError(t, err)
+
+	err = testutil.WaitForBlocks(ctx, 2, chain)
+	require.NoError(t, err)
+}
+
+func MintToTokenFactoryDenom(t *testing.T, ctx context.Context, chain *cosmos.CosmosChain, admin ibc.Wallet, toWallet ibc.Wallet, amount uint64, fullDenom string) {
+	denom := strconv.FormatUint(amount, 10) + fullDenom
+
+	receiver := toWallet.FormattedAddress()
+
+	t.Log("minting", denom, "to", receiver)
+
+	// mint new tokens to the account
+	cmd := []string{
+		"xiond", "tx", "tokenfactory", "mint-to", receiver, denom,
+		"--node", chain.GetRPCAddress(),
+		"--home", chain.HomeDir(),
+		"--chain-id", chain.Config().ChainID,
+		"--from", admin.KeyName(),
+		"--keyring-dir", chain.HomeDir(),
+		"--keyring-backend", keyring.BackendTest,
+		"-y",
+	}
+	_, _, err := chain.Exec(ctx, cmd, nil)
+	require.NoError(t, err)
+
+	err = testutil.WaitForBlocks(ctx, 2, chain)
+	require.NoError(t, err)
+}
+
+func TransferTokenFactoryAdmin(t *testing.T, ctx context.Context, chain *cosmos.CosmosChain, currentAdmin ibc.Wallet, newAdminBech32 string, fullDenom string) {
+	cmd := []string{
+		"xiond", "tx", "tokenfactory", "change-admin", fullDenom, newAdminBech32,
+		"--node", chain.GetRPCAddress(),
+		"--home", chain.HomeDir(),
+		"--chain-id", chain.Config().ChainID,
+		"--from", currentAdmin.KeyName(),
+		"--keyring-dir", chain.HomeDir(),
+		"--keyring-backend", keyring.BackendTest,
+		"-y",
+	}
+	_, _, err := chain.Exec(ctx, cmd, nil)
+	require.NoError(t, err)
+
+	err = testutil.WaitForBlocks(ctx, 2, chain)
+	require.NoError(t, err)
+}
+
+func GetTokenFactoryAdmin(t *testing.T, ctx context.Context, chain *cosmos.CosmosChain, fullDenom string) string {
+	cmd := []string{
+		"xiond", "query", "tokenfactory", "denom-authority-metadata", fullDenom,
+		"--node", chain.GetRPCAddress(),
+		//"--chain-id", chain.Config().ChainID,
+		"--output", "json",
+	}
+	stdout, _, err := chain.Exec(ctx, cmd, nil)
+	require.NoError(t, err)
+
+	results := &tokenfactorytypes.QueryDenomAuthorityMetadataResponse{}
+	err = json.Unmarshal(stdout, results)
+	require.NoError(t, err)
+
+	t.Log(results)
+
+	return results.AuthorityMetadata.Admin
+}
+
+// OverrideConfiguredChainsYaml overrides the interchaintests configuredChains.yaml file with an embedded tmpfile
+func OverrideConfiguredChainsYaml(t *testing.T) *os.File {
+	// Extract the embedded file to a temporary file
+	tempFile, err := os.CreateTemp("", "configuredChains-*.yaml")
+	if err != nil {
+		t.Errorf("error creating temporary file: %v", err)
+	}
+
+	content, err := configuredChainsFile.ReadFile("configuredChains.yaml")
+	if err != nil {
+		t.Errorf("error reading embedded file: %v", err)
+	}
+
+	if _, err := tempFile.Write(content); err != nil {
+		t.Errorf("error writing to temporary file: %v", err)
+	}
+	if err := tempFile.Close(); err != nil {
+		t.Errorf("error closing temporary file: %v", err)
+	}
+
+	// Set the environment variable to the path of the temporary file
+	err = os.Setenv("IBCTEST_CONFIGURED_CHAINS", tempFile.Name())
+	t.Logf("set env var IBCTEST_CONFIGURED_CHAINS to %s", tempFile.Name())
+	if err != nil {
+		t.Errorf("error setting env var: %v", err)
+	}
+
+	return tempFile
 }
