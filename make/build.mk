@@ -84,7 +84,7 @@ ifeq ($(LEDGER_ENABLED),true)
     else
       build_tags += ledger
     endif
-  else
+  else ifneq ($(GOOS),linux)
     UNAME_S = $(shell uname -s)
     ifeq ($(UNAME_S),OpenBSD)
       $(warning OpenBSD detected, disabling ledger support (https://github.com/cosmos/cosmos-sdk/issues/1988))
@@ -122,8 +122,6 @@ endif
 ldflags += $(LDFLAGS)
 ldflags := $(strip $(ldflags))
 
-BUILD_FLAGS := -tags "$(build_tags_comma_sep)" -ldflags '$(ldflags)' -trimpath
-
 .PHONY: barretenberg-build-wrapper
 barretenberg-build-wrapper:
 	@BB_VERSION=$$(grep 'github.com/burnt-labs/barretenberg-go' go.mod | awk '{print $$2}'); \
@@ -142,6 +140,33 @@ barretenberg-build-wrapper:
 	case " $(BUILD_TAGS) " in *" muslc "*) BB_LIBC=musl ;; esac; \
 	./scripts/download-barretenberg.sh "$(GOOS)" "$(GOARCH)" "$$BB_LIB_FILE" "$$BB_LIBC"
 
+ifeq ($(GOOS),linux)
+# Use the release recipe for both Linux entry points.
+.DEFAULT_GOAL := build
+build: guard-VERSION
+ifneq ($(LEDGER_ENABLED),true)
+	$(error Linux release builds require LEDGER_ENABLED=true)
+endif
+ifneq ($(filter-out netgo ledger static_wasm muslc osusergo,$(subst $(COMMA), ,$(BUILD_TAGS))),)
+	$(error BUILD_TAGS contains tags outside the Linux release configuration)
+endif
+ifneq ($(strip $(LDFLAGS)),)
+	$(error Linux release builds do not support LDFLAGS overrides)
+endif
+ifeq ($(WITH_CLEVELDB),yes)
+	$(error Linux release builds do not support WITH_CLEVELDB=yes)
+endif
+ifneq ($(origin BUILD_FLAGS),undefined)
+	$(error Linux release builds do not support BUILD_FLAGS overrides)
+endif
+	mkdir -p build
+	$(MAKE) build-local GORELEASER_CURRENT_TAG="v$(VERSION)" SINGLE_TARGET_OUTPUT="--output build/xiond"
+
+install: build
+	install -Dm755 build/xiond "$$(go list -find -f '{{.Target}}' ./cmd/xiond)"
+else
+BUILD_FLAGS := -tags "$(build_tags_comma_sep)" -ldflags '$(ldflags)' -trimpath
+
 install: go.sum
 	go install -mod=readonly $(BUILD_FLAGS) ./cmd/xiond
 
@@ -151,6 +176,7 @@ ifeq ($(OS),Windows_NT)
 	exit 1
 else
 	go build -mod=readonly $(BUILD_FLAGS) -o build/xiond ./cmd/xiond
+endif
 endif
 
 build-all:
@@ -185,7 +211,7 @@ build-local:
 		--volume $(CURDIR):/root/go/src/github.com/burnt-network/xion \
 		--workdir /root/go/src/github.com/burnt-network/xion \
 		$(GORELEASER_CROSS_IMAGE):$(GORELEASER_CROSS_VERSION) \
-		build --config .goreleaser/build.yaml --skip validate --single-target
+		build --config .goreleaser/build.yaml --skip validate --single-target $(SINGLE_TARGET_OUTPUT)
 
 build-linux-arm64 build-linux-amd64 build-darwin-amd64 build-darwin-arm64 build-windows-amd64:
 	$(MAKE) build-local \
