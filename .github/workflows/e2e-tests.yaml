@@ -10,7 +10,7 @@ env:
 
 jobs:
   cache-dependencies:
-    runs-on: ubuntu-latest
+    runs-on: ubicloud-standard-4
     steps:
       - name: checkout
         uses: actions/checkout@v5
@@ -27,7 +27,7 @@ jobs:
 
   e2e-tests:
     needs: cache-dependencies
-    runs-on: ubuntu-latest
+    runs-on: ubicloud-standard-4
     strategy:
       fail-fast: false
       matrix:
