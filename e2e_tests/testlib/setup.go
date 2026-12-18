@@ -11,7 +11,7 @@ import (
 
 	sdk "github.com/cosmos/cosmos-sdk/types"
 	moduletestutil "github.com/cosmos/cosmos-sdk/types/module/testutil"
-	"github.com/docker/docker/client"
+	"github.com/moby/moby/client"
 
 	"cosmossdk.io/math"
 	interchaintest "github.com/cosmos/interchaintest/v10"
