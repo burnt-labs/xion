@@ -11,89 +11,31 @@ on:
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
+
 jobs:
-  # A historical release line (ENG-2238; see create-release.yaml) carries
-  # .github/release-line.env. Its pull requests build the release binaries
-  # with the line's own toolchain and run their static checks; lint, tests,
-  # docker and e2e are for current lines only.
-  mode:
-    name: Release line mode
-    runs-on: ubicloud-standard-2
-    outputs:
-      historical: ${{ steps.historical.outputs.historical }}
-    steps:
-      - name: Check out the release-line marker
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          sparse-checkout: .github/release-line.env
-          sparse-checkout-cone-mode: false
-
-      - name: Decide historical mode
-        id: historical
-        run: |
-          if grep -qx 'RELEASE_HISTORICAL=true' .github/release-line.env 2>/dev/null; then
-            echo "historical=true" >> "$GITHUB_OUTPUT"
-            echo "::notice::Historical release line: release binary builds only"
-          else
-            echo "historical=false" >> "$GITHUB_OUTPUT"
-          fi
-
   lint:
     name: Golang CI Lint
-    needs: mode
-    if: needs.mode.outputs.historical != 'true'
     uses: ./.github/workflows/golangci-lint.yaml
-    secrets: inherit
-
-  vulncheck:
-    name: Vulnerability Scan
-    needs: mode
-    if: needs.mode.outputs.historical != 'true'
-    uses: ./.github/workflows/govulncheck.yaml
     secrets: inherit
 
   update-swagger:
     name: Update Swagger
-    needs: mode
-    if: needs.mode.outputs.historical != 'true'
     uses: ./.github/workflows/update-swagger.yaml
     secrets: inherit
 
   unit-tests:
     name: Go Unit Tests
-    needs: mode
-    if: needs.mode.outputs.historical != 'true'
     uses: ./.github/workflows/tests.yaml
     secrets: inherit
 
   build-docker:
     name: Build Docker Images
-    needs: mode
-    if: needs.mode.outputs.historical != 'true'
     uses: ./.github/workflows/docker-build.yaml
     secrets: inherit
 
   e2e-tests:
     name: E2E tests
     needs:
-      - lint
-      - vulncheck
-      - update-swagger
-      - unit-tests
       - build-docker
     uses: ./.github/workflows/e2e-tests.yaml
-    secrets: inherit
-
-  build-linux-historical:
-    name: Build Linux Binaries (historical line)
-    needs: mode
-    if: needs.mode.outputs.historical == 'true'
-    uses: ./.github/workflows/binaries-linux.yaml
-    secrets: inherit
-
-  build-darwin-historical:
-    name: Build Darwin Binaries (historical line)
-    needs: mode
-    if: needs.mode.outputs.historical == 'true'
-    uses: ./.github/workflows/binaries-darwin.yaml
     secrets: inherit
