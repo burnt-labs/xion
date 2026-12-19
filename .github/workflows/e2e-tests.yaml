@@ -19,7 +19,7 @@ jobs:
         test:
           - { dir: "abstract-account", type: "AA" }
           - { dir: "abstract-account", type: "ShadowVerifyMetrics" }
-          - { dir: "app", type: "AppGenesisExportImport" }
+          - { dir: "app", type: "GenesisExportImport$" }
           - { dir: "app", type: "AppGovernance" }
           - { dir: "app", type: "AppMint" }
           - { dir: "app", type: "AppSendPlatformFee" }
