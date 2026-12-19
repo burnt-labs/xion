@@ -117,14 +117,11 @@ func (k Keeper) InitGenesis(ctx sdk.Context, gs *types.GenesisState) {
 
 	// Import all vkeys
 	for _, vkeyWithID := range gs.Vkeys {
-		// Validate against the vkey's own proof system, as AddVKey and
-		// ValidateGenesis do. Live chains hold gnark Groth16 and UltraHonk vkeys,
-		// which the circom JSON check rejects.
-		if err := types.ValidateVKeyForProofSystem(vkeyWithID.Vkey.KeyBytes, params.MaxVkeySizeBytes, vkeyWithID.Vkey.ProofSystem); err != nil {
+		vkey := vkeyWithID.Vkey
+		if err := types.ValidateVKeyForProofSystem(vkey.KeyBytes, params.MaxVkeySizeBytes, vkey.ProofSystem); err != nil {
 			panic(err)
 		}
 
-		vkey := vkeyWithID.Vkey
 		if vkey.Authority == "" {
 			vkey.Authority = k.authority
 		}
