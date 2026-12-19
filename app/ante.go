@@ -33,6 +33,10 @@ type HandlerOptions struct {
 	GlobalFeeKeeper       *globalfeekeeper.Keeper
 	StakingKeeper         *stakingkeeper.Keeper
 	AbstractAccountKeeper aakeeper.Keeper
+	// AbstractAccountObserver, when set, sees every abstract-account tx
+	// after the account contract's before_tx call. It cannot change the
+	// tx's result.
+	AbstractAccountObserver abstractaccount.TxObserver
 }
 
 func NewAnteHandler(options HandlerOptions) (sdk.AnteHandler, error) {
@@ -56,6 +60,11 @@ func NewAnteHandler(options HandlerOptions) (sdk.AnteHandler, error) {
 	}
 	if options.TXCounterStoreService == nil {
 		return nil, errorsmod.Wrap(sdkerrors.ErrLogic, "wasm store service is required for ante builder")
+	}
+
+	var beforeTxOptions []abstractaccount.BeforeTxOption
+	if options.AbstractAccountObserver != nil {
+		beforeTxOptions = append(beforeTxOptions, abstractaccount.WithTxObserver(options.AbstractAccountObserver))
 	}
 
 	anteDecorators := []sdk.AnteDecorator{
@@ -97,6 +106,7 @@ func NewAnteHandler(options HandlerOptions) (sdk.AnteHandler, error) {
 			options.AbstractAccountKeeper,
 			options.AccountKeeper,
 			options.SignModeHandler,
+			beforeTxOptions...,
 		),
 		ante.NewIncrementSequenceDecorator(options.AccountKeeper),
 		ibcante.NewRedundantRelayDecorator(options.IBCKeeper),
@@ -118,6 +128,7 @@ func NewPostHandler(options PostHandlerOptions) (sdk.PostHandler, error) {
 	}
 
 	postDecorators := []sdk.PostDecorator{
+		abstractaccount.NewIndexReconcileDecorator(options.AbstractAccountKeeper),
 		abstractaccount.NewAfterTxDecorator(options.AbstractAccountKeeper),
 	}
 

@@ -106,35 +106,235 @@ func (m *EventAccountRegistered) GetAddressDerivationHash() []byte {
 	return nil
 }
 
+// EventClassicalPolicyChanged is emitted when the classical signature policy
+// changes.
+type EventClassicalPolicyChanged struct {
+	// previous is the policy before the change.
+	Previous ClassicalPolicy `protobuf:"bytes,1,opt,name=previous,proto3" json:"previous"`
+	// current is the policy after the change.
+	Current ClassicalPolicy `protobuf:"bytes,2,opt,name=current,proto3" json:"current"`
+	// source is "governance" or "guardians".
+	Source string `protobuf:"bytes,3,opt,name=source,proto3" json:"source,omitempty"`
+}
+
+func (m *EventClassicalPolicyChanged) Reset()         { *m = EventClassicalPolicyChanged{} }
+func (m *EventClassicalPolicyChanged) String() string { return proto.CompactTextString(m) }
+func (*EventClassicalPolicyChanged) ProtoMessage()    {}
+func (*EventClassicalPolicyChanged) Descriptor() ([]byte, []int) {
+	return fileDescriptor_6bd53b0900cad0fc, []int{1}
+}
+func (m *EventClassicalPolicyChanged) XXX_Unmarshal(b []byte) error {
+	return m.Unmarshal(b)
+}
+func (m *EventClassicalPolicyChanged) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	if deterministic {
+		return xxx_messageInfo_EventClassicalPolicyChanged.Marshal(b, m, deterministic)
+	} else {
+		b = b[:cap(b)]
+		n, err := m.MarshalToSizedBuffer(b)
+		if err != nil {
+			return nil, err
+		}
+		return b[:n], nil
+	}
+}
+func (m *EventClassicalPolicyChanged) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_EventClassicalPolicyChanged.Merge(m, src)
+}
+func (m *EventClassicalPolicyChanged) XXX_Size() int {
+	return m.Size()
+}
+func (m *EventClassicalPolicyChanged) XXX_DiscardUnknown() {
+	xxx_messageInfo_EventClassicalPolicyChanged.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_EventClassicalPolicyChanged proto.InternalMessageInfo
+
+func (m *EventClassicalPolicyChanged) GetPrevious() ClassicalPolicy {
+	if m != nil {
+		return m.Previous
+	}
+	return ClassicalPolicy{}
+}
+
+func (m *EventClassicalPolicyChanged) GetCurrent() ClassicalPolicy {
+	if m != nil {
+		return m.Current
+	}
+	return ClassicalPolicy{}
+}
+
+func (m *EventClassicalPolicyChanged) GetSource() string {
+	if m != nil {
+		return m.Source
+	}
+	return ""
+}
+
+// EventGuardianApproval is emitted when a guardian approves a stricter
+// classical policy.
+type EventGuardianApproval struct {
+	// guardian is the approving guardian's address.
+	Guardian string `protobuf:"bytes,1,opt,name=guardian,proto3" json:"guardian,omitempty"`
+	// target is the approved policy.
+	Target ClassicalPolicy `protobuf:"bytes,2,opt,name=target,proto3" json:"target"`
+	// matching_approvals is the number of unexpired approvals for the target.
+	MatchingApprovals uint32 `protobuf:"varint,3,opt,name=matching_approvals,json=matchingApprovals,proto3" json:"matching_approvals,omitempty"`
+}
+
+func (m *EventGuardianApproval) Reset()         { *m = EventGuardianApproval{} }
+func (m *EventGuardianApproval) String() string { return proto.CompactTextString(m) }
+func (*EventGuardianApproval) ProtoMessage()    {}
+func (*EventGuardianApproval) Descriptor() ([]byte, []int) {
+	return fileDescriptor_6bd53b0900cad0fc, []int{2}
+}
+func (m *EventGuardianApproval) XXX_Unmarshal(b []byte) error {
+	return m.Unmarshal(b)
+}
+func (m *EventGuardianApproval) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	if deterministic {
+		return xxx_messageInfo_EventGuardianApproval.Marshal(b, m, deterministic)
+	} else {
+		b = b[:cap(b)]
+		n, err := m.MarshalToSizedBuffer(b)
+		if err != nil {
+			return nil, err
+		}
+		return b[:n], nil
+	}
+}
+func (m *EventGuardianApproval) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_EventGuardianApproval.Merge(m, src)
+}
+func (m *EventGuardianApproval) XXX_Size() int {
+	return m.Size()
+}
+func (m *EventGuardianApproval) XXX_DiscardUnknown() {
+	xxx_messageInfo_EventGuardianApproval.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_EventGuardianApproval proto.InternalMessageInfo
+
+func (m *EventGuardianApproval) GetGuardian() string {
+	if m != nil {
+		return m.Guardian
+	}
+	return ""
+}
+
+func (m *EventGuardianApproval) GetTarget() ClassicalPolicy {
+	if m != nil {
+		return m.Target
+	}
+	return ClassicalPolicy{}
+}
+
+func (m *EventGuardianApproval) GetMatchingApprovals() uint32 {
+	if m != nil {
+		return m.MatchingApprovals
+	}
+	return 0
+}
+
+// EventGuardianSetUpdated is emitted when governance replaces the guardian set.
+type EventGuardianSetUpdated struct {
+	// guardians are the new guardian addresses.
+	Guardians []string `protobuf:"bytes,1,rep,name=guardians,proto3" json:"guardians,omitempty"`
+	// threshold is the new approval threshold.
+	Threshold uint32 `protobuf:"varint,2,opt,name=threshold,proto3" json:"threshold,omitempty"`
+}
+
+func (m *EventGuardianSetUpdated) Reset()         { *m = EventGuardianSetUpdated{} }
+func (m *EventGuardianSetUpdated) String() string { return proto.CompactTextString(m) }
+func (*EventGuardianSetUpdated) ProtoMessage()    {}
+func (*EventGuardianSetUpdated) Descriptor() ([]byte, []int) {
+	return fileDescriptor_6bd53b0900cad0fc, []int{3}
+}
+func (m *EventGuardianSetUpdated) XXX_Unmarshal(b []byte) error {
+	return m.Unmarshal(b)
+}
+func (m *EventGuardianSetUpdated) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	if deterministic {
+		return xxx_messageInfo_EventGuardianSetUpdated.Marshal(b, m, deterministic)
+	} else {
+		b = b[:cap(b)]
+		n, err := m.MarshalToSizedBuffer(b)
+		if err != nil {
+			return nil, err
+		}
+		return b[:n], nil
+	}
+}
+func (m *EventGuardianSetUpdated) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_EventGuardianSetUpdated.Merge(m, src)
+}
+func (m *EventGuardianSetUpdated) XXX_Size() int {
+	return m.Size()
+}
+func (m *EventGuardianSetUpdated) XXX_DiscardUnknown() {
+	xxx_messageInfo_EventGuardianSetUpdated.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_EventGuardianSetUpdated proto.InternalMessageInfo
+
+func (m *EventGuardianSetUpdated) GetGuardians() []string {
+	if m != nil {
+		return m.Guardians
+	}
+	return nil
+}
+
+func (m *EventGuardianSetUpdated) GetThreshold() uint32 {
+	if m != nil {
+		return m.Threshold
+	}
+	return 0
+}
+
 func init() {
 	proto.RegisterType((*EventAccountRegistered)(nil), "abstractaccount.v1.EventAccountRegistered")
+	proto.RegisterType((*EventClassicalPolicyChanged)(nil), "abstractaccount.v1.EventClassicalPolicyChanged")
+	proto.RegisterType((*EventGuardianApproval)(nil), "abstractaccount.v1.EventGuardianApproval")
+	proto.RegisterType((*EventGuardianSetUpdated)(nil), "abstractaccount.v1.EventGuardianSetUpdated")
 }
 
 func init() { proto.RegisterFile("abstractaccount/v1/events.proto", fileDescriptor_6bd53b0900cad0fc) }
 
 var fileDescriptor_6bd53b0900cad0fc = []byte{
-	// 323 bytes of a gzipped FileDescriptorProto
-	0x1f, 0x8b, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0xff, 0x6c, 0x91, 0x41, 0x4b, 0xf3, 0x30,
-	0x18, 0xc7, 0x97, 0xf7, 0x9d, 0x9d, 0x86, 0x4d, 0x24, 0x38, 0xad, 0x1e, 0xba, 0xe1, 0x10, 0x76,
-	0x71, 0x61, 0xfa, 0x09, 0x36, 0x27, 0x38, 0x11, 0xc1, 0x1e, 0xbd, 0x94, 0x34, 0x09, 0x6d, 0xc1,
-	0xe5, 0x19, 0x49, 0x5a, 0xe6, 0xb7, 0xf0, 0x63, 0x79, 0xdc, 0xd1, 0xd3, 0x90, 0xee, 0x6b, 0x78,
-	0x90, 0xb6, 0x9b, 0x87, 0xe1, 0x2d, 0xf9, 0x3d, 0xbf, 0xfc, 0xf9, 0x93, 0x07, 0x77, 0x58, 0x68,
-	0xac, 0x66, 0xdc, 0x32, 0xce, 0x21, 0x55, 0x96, 0x66, 0x43, 0x2a, 0x33, 0xa9, 0xac, 0x19, 0xcc,
-	0x35, 0x58, 0x20, 0x64, 0x47, 0x18, 0x64, 0xc3, 0xf3, 0xe3, 0x08, 0x22, 0x28, 0xc7, 0xb4, 0x38,
-	0x55, 0xe6, 0xc5, 0x37, 0xc2, 0x27, 0x77, 0xc5, 0xd3, 0x51, 0x65, 0xfa, 0x32, 0x4a, 0x8c, 0x95,
-	0x5a, 0x0a, 0xe2, 0xe2, 0x06, 0xd7, 0x92, 0x59, 0xd0, 0x2e, 0xea, 0xa2, 0xfe, 0x81, 0xbf, 0xbd,
-	0x92, 0x1e, 0x6e, 0x70, 0x10, 0x32, 0x48, 0x84, 0xfb, 0xaf, 0x8b, 0xfa, 0xf5, 0x31, 0xce, 0x57,
-	0x1d, 0xe7, 0x16, 0x84, 0x9c, 0x4e, 0x7c, 0xa7, 0x18, 0x4d, 0x05, 0xe9, 0xe1, 0x16, 0x07, 0x55,
-	0xb6, 0x08, 0x98, 0x10, 0xda, 0xfd, 0x5f, 0x86, 0x34, 0xb7, 0x70, 0x24, 0x84, 0x26, 0x97, 0xf8,
-	0x70, 0x53, 0x31, 0x50, 0xe9, 0x2c, 0x94, 0xda, 0xad, 0x17, 0x81, 0x7e, 0x6b, 0x43, 0x9f, 0x4a,
-	0x48, 0x9e, 0xf1, 0x69, 0x11, 0x21, 0x8d, 0x09, 0x84, 0xd4, 0x49, 0xc6, 0x6c, 0x02, 0x2a, 0x88,
-	0x99, 0x89, 0x5d, 0xa7, 0x8b, 0xfa, 0xcd, 0xf1, 0x59, 0xbe, 0xea, 0xb4, 0x47, 0x95, 0x32, 0xf9,
-	0x35, 0xee, 0x99, 0x89, 0xfd, 0x36, 0xfb, 0x0b, 0x3f, 0xd4, 0xf7, 0xf7, 0x8e, 0x9c, 0xf1, 0xe3,
-	0x47, 0xee, 0xa1, 0x65, 0xee, 0xa1, 0xaf, 0xdc, 0x43, 0xef, 0x6b, 0xaf, 0xb6, 0x5c, 0x7b, 0xb5,
-	0xcf, 0xb5, 0x57, 0x7b, 0xb9, 0x8e, 0x12, 0x1b, 0xa7, 0xe1, 0x80, 0xc3, 0x8c, 0x86, 0xa9, 0x56,
-	0xf6, 0xea, 0x95, 0x85, 0x86, 0x2e, 0x12, 0x50, 0x74, 0x41, 0x77, 0x17, 0x60, 0xdf, 0xe6, 0xd2,
-	0x84, 0x4e, 0xf9, 0xa7, 0x37, 0x3f, 0x01, 0x00, 0x00, 0xff, 0xff, 0x3a, 0xe2, 0xde, 0x6e, 0xa0,
-	0x01, 0x00, 0x00,
+	// 516 bytes of a gzipped FileDescriptorProto
+	0x1f, 0x8b, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0xff, 0x9c, 0x53, 0x41, 0x6e, 0xd3, 0x40,
+	0x14, 0x8d, 0x69, 0x70, 0x93, 0xa1, 0x41, 0x30, 0x22, 0xad, 0x09, 0xc8, 0x89, 0x12, 0x21, 0x65,
+	0xd3, 0x58, 0x2d, 0x27, 0x48, 0xd2, 0x0a, 0x8a, 0x10, 0x02, 0xa3, 0x6e, 0xd8, 0x58, 0xe3, 0x99,
+	0x2f, 0x7b, 0x24, 0x67, 0xc6, 0x9a, 0x19, 0x5b, 0xed, 0x2d, 0xb8, 0x04, 0x07, 0x61, 0xd7, 0x65,
+	0x97, 0xac, 0x22, 0x94, 0x5c, 0x83, 0x05, 0xb2, 0x63, 0xa7, 0x22, 0x74, 0x03, 0xbb, 0xf9, 0xef,
+	0xff, 0xf7, 0xfc, 0xe6, 0x79, 0x3e, 0xea, 0x93, 0x50, 0x1b, 0x45, 0xa8, 0x21, 0x94, 0xca, 0x4c,
+	0x18, 0x2f, 0x3f, 0xf1, 0x20, 0x07, 0x61, 0xf4, 0x24, 0x55, 0xd2, 0x48, 0x8c, 0x77, 0x06, 0x26,
+	0xf9, 0x49, 0x6f, 0x78, 0x0f, 0x89, 0x26, 0x44, 0x6b, 0x4e, 0x49, 0xb2, 0xe1, 0xf5, 0x9e, 0x45,
+	0x32, 0x92, 0xe5, 0xd1, 0x2b, 0x4e, 0x1b, 0x74, 0xf8, 0xcb, 0x42, 0x87, 0xe7, 0x85, 0xfc, 0x74,
+	0xc3, 0xf4, 0x21, 0xe2, 0xda, 0x80, 0x02, 0x86, 0x1d, 0xb4, 0x4f, 0x15, 0x10, 0x23, 0x95, 0x63,
+	0x0d, 0xac, 0x71, 0xdb, 0xaf, 0x4b, 0x3c, 0x42, 0xfb, 0x54, 0x32, 0x08, 0x38, 0x73, 0x1e, 0x0c,
+	0xac, 0x71, 0x73, 0x86, 0x56, 0xcb, 0xbe, 0x3d, 0x97, 0x0c, 0x2e, 0xce, 0x7c, 0xbb, 0x68, 0x5d,
+	0x30, 0x3c, 0x42, 0x1d, 0x2a, 0x45, 0xe9, 0x2a, 0x20, 0x8c, 0x29, 0x67, 0xaf, 0x14, 0x39, 0xa8,
+	0xc1, 0x29, 0x63, 0x0a, 0xbf, 0x42, 0x8f, 0x2b, 0xcb, 0x81, 0xc8, 0x16, 0x21, 0x28, 0xa7, 0x59,
+	0x08, 0xfa, 0x9d, 0x0a, 0xfd, 0x50, 0x82, 0xf8, 0x13, 0x3a, 0x2a, 0x24, 0x40, 0xeb, 0x80, 0x81,
+	0xe2, 0x39, 0x31, 0x5c, 0x8a, 0x20, 0x26, 0x3a, 0x76, 0xec, 0x81, 0x35, 0x3e, 0x98, 0x3d, 0x5f,
+	0x2d, 0xfb, 0xdd, 0xe9, 0x66, 0xe4, 0x6c, 0x3b, 0xf1, 0x96, 0xe8, 0xd8, 0xef, 0x92, 0xfb, 0xe0,
+	0x77, 0xcd, 0xd6, 0xc3, 0x27, 0xf6, 0xf0, 0xbb, 0x85, 0x5e, 0x94, 0xd7, 0x9f, 0xd7, 0x69, 0x7d,
+	0x94, 0x09, 0xa7, 0xd7, 0xf3, 0x98, 0x88, 0x08, 0x18, 0x3e, 0x47, 0xad, 0x54, 0x41, 0xce, 0x65,
+	0xa6, 0xcb, 0x10, 0x1e, 0x9d, 0x8e, 0x26, 0x7f, 0xe7, 0x3f, 0xd9, 0x61, 0xcf, 0x9a, 0x37, 0xcb,
+	0x7e, 0xc3, 0xdf, 0x52, 0xf1, 0x1c, 0xed, 0xd3, 0x4c, 0x29, 0x10, 0xa6, 0x0c, 0xec, 0x9f, 0x54,
+	0x6a, 0x26, 0x3e, 0x44, 0xb6, 0x96, 0x99, 0xa2, 0x50, 0x25, 0x59, 0x55, 0xc3, 0x6f, 0x16, 0xea,
+	0x96, 0x77, 0x78, 0x93, 0x11, 0xc5, 0x38, 0x11, 0xd3, 0x34, 0x55, 0x32, 0x27, 0x09, 0xee, 0xa1,
+	0x56, 0x54, 0x61, 0xd5, 0x2f, 0xdc, 0xd6, 0x78, 0x8a, 0x6c, 0x43, 0x54, 0x04, 0xff, 0xe1, 0xa8,
+	0x22, 0xe2, 0x63, 0x84, 0x17, 0xc4, 0xd0, 0x98, 0x8b, 0x28, 0x20, 0xd5, 0x37, 0x75, 0x69, 0xae,
+	0xe3, 0x3f, 0xad, 0x3b, 0xb5, 0x19, 0x3d, 0xbc, 0x44, 0x47, 0x7f, 0xd8, 0xfc, 0x0c, 0xe6, 0x32,
+	0x65, 0xc4, 0x00, 0xc3, 0x2f, 0x51, 0xbb, 0x36, 0x56, 0xe4, 0xbc, 0x37, 0x6e, 0xfb, 0x77, 0x40,
+	0xd1, 0x35, 0xb1, 0x02, 0x1d, 0xcb, 0x64, 0xf3, 0xe0, 0x3a, 0xfe, 0x1d, 0x30, 0x7b, 0x7f, 0xb3,
+	0x72, 0xad, 0xdb, 0x95, 0x6b, 0xfd, 0x5c, 0xb9, 0xd6, 0xd7, 0xb5, 0xdb, 0xb8, 0x5d, 0xbb, 0x8d,
+	0x1f, 0x6b, 0xb7, 0xf1, 0xe5, 0x34, 0xe2, 0x26, 0xce, 0xc2, 0x09, 0x95, 0x0b, 0x2f, 0xcc, 0x94,
+	0x30, 0xc7, 0x09, 0x09, 0xb5, 0x77, 0xc5, 0xa5, 0xf0, 0xae, 0xbc, 0xdd, 0x95, 0x31, 0xd7, 0x29,
+	0xe8, 0xd0, 0x2e, 0xd7, 0xe2, 0xf5, 0xef, 0x00, 0x00, 0x00, 0xff, 0xff, 0x18, 0xf7, 0xd9, 0x90,
+	0x87, 0x03, 0x00, 0x00,
 }
 
 func (m *EventAccountRegistered) Marshal() (dAtA []byte, err error) {
@@ -191,6 +391,138 @@ func (m *EventAccountRegistered) MarshalToSizedBuffer(dAtA []byte) (int, error) 
 	return len(dAtA) - i, nil
 }
 
+func (m *EventClassicalPolicyChanged) Marshal() (dAtA []byte, err error) {
+	size := m.Size()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBuffer(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *EventClassicalPolicyChanged) MarshalTo(dAtA []byte) (int, error) {
+	size := m.Size()
+	return m.MarshalToSizedBuffer(dAtA[:size])
+}
+
+func (m *EventClassicalPolicyChanged) MarshalToSizedBuffer(dAtA []byte) (int, error) {
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	if len(m.Source) > 0 {
+		i -= len(m.Source)
+		copy(dAtA[i:], m.Source)
+		i = encodeVarintEvents(dAtA, i, uint64(len(m.Source)))
+		i--
+		dAtA[i] = 0x1a
+	}
+	{
+		size, err := m.Current.MarshalToSizedBuffer(dAtA[:i])
+		if err != nil {
+			return 0, err
+		}
+		i -= size
+		i = encodeVarintEvents(dAtA, i, uint64(size))
+	}
+	i--
+	dAtA[i] = 0x12
+	{
+		size, err := m.Previous.MarshalToSizedBuffer(dAtA[:i])
+		if err != nil {
+			return 0, err
+		}
+		i -= size
+		i = encodeVarintEvents(dAtA, i, uint64(size))
+	}
+	i--
+	dAtA[i] = 0xa
+	return len(dAtA) - i, nil
+}
+
+func (m *EventGuardianApproval) Marshal() (dAtA []byte, err error) {
+	size := m.Size()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBuffer(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *EventGuardianApproval) MarshalTo(dAtA []byte) (int, error) {
+	size := m.Size()
+	return m.MarshalToSizedBuffer(dAtA[:size])
+}
+
+func (m *EventGuardianApproval) MarshalToSizedBuffer(dAtA []byte) (int, error) {
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	if m.MatchingApprovals != 0 {
+		i = encodeVarintEvents(dAtA, i, uint64(m.MatchingApprovals))
+		i--
+		dAtA[i] = 0x18
+	}
+	{
+		size, err := m.Target.MarshalToSizedBuffer(dAtA[:i])
+		if err != nil {
+			return 0, err
+		}
+		i -= size
+		i = encodeVarintEvents(dAtA, i, uint64(size))
+	}
+	i--
+	dAtA[i] = 0x12
+	if len(m.Guardian) > 0 {
+		i -= len(m.Guardian)
+		copy(dAtA[i:], m.Guardian)
+		i = encodeVarintEvents(dAtA, i, uint64(len(m.Guardian)))
+		i--
+		dAtA[i] = 0xa
+	}
+	return len(dAtA) - i, nil
+}
+
+func (m *EventGuardianSetUpdated) Marshal() (dAtA []byte, err error) {
+	size := m.Size()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBuffer(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *EventGuardianSetUpdated) MarshalTo(dAtA []byte) (int, error) {
+	size := m.Size()
+	return m.MarshalToSizedBuffer(dAtA[:size])
+}
+
+func (m *EventGuardianSetUpdated) MarshalToSizedBuffer(dAtA []byte) (int, error) {
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	if m.Threshold != 0 {
+		i = encodeVarintEvents(dAtA, i, uint64(m.Threshold))
+		i--
+		dAtA[i] = 0x10
+	}
+	if len(m.Guardians) > 0 {
+		for iNdEx := len(m.Guardians) - 1; iNdEx >= 0; iNdEx-- {
+			i -= len(m.Guardians[iNdEx])
+			copy(dAtA[i:], m.Guardians[iNdEx])
+			i = encodeVarintEvents(dAtA, i, uint64(len(m.Guardians[iNdEx])))
+			i--
+			dAtA[i] = 0xa
+		}
+	}
+	return len(dAtA) - i, nil
+}
+
 func encodeVarintEvents(dAtA []byte, offset int, v uint64) int {
 	offset -= sovEvents(v)
 	base := offset
@@ -225,6 +557,59 @@ func (m *EventAccountRegistered) Size() (n int) {
 	l = len(m.AddressDerivationHash)
 	if l > 0 {
 		n += 1 + l + sovEvents(uint64(l))
+	}
+	return n
+}
+
+func (m *EventClassicalPolicyChanged) Size() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	l = m.Previous.Size()
+	n += 1 + l + sovEvents(uint64(l))
+	l = m.Current.Size()
+	n += 1 + l + sovEvents(uint64(l))
+	l = len(m.Source)
+	if l > 0 {
+		n += 1 + l + sovEvents(uint64(l))
+	}
+	return n
+}
+
+func (m *EventGuardianApproval) Size() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	l = len(m.Guardian)
+	if l > 0 {
+		n += 1 + l + sovEvents(uint64(l))
+	}
+	l = m.Target.Size()
+	n += 1 + l + sovEvents(uint64(l))
+	if m.MatchingApprovals != 0 {
+		n += 1 + sovEvents(uint64(m.MatchingApprovals))
+	}
+	return n
+}
+
+func (m *EventGuardianSetUpdated) Size() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	if len(m.Guardians) > 0 {
+		for _, s := range m.Guardians {
+			l = len(s)
+			n += 1 + l + sovEvents(uint64(l))
+		}
+	}
+	if m.Threshold != 0 {
+		n += 1 + sovEvents(uint64(m.Threshold))
 	}
 	return n
 }
@@ -400,6 +785,389 @@ func (m *EventAccountRegistered) Unmarshal(dAtA []byte) error {
 				m.AddressDerivationHash = []byte{}
 			}
 			iNdEx = postIndex
+		default:
+			iNdEx = preIndex
+			skippy, err := skipEvents(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return ErrInvalidLengthEvents
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+func (m *EventClassicalPolicyChanged) Unmarshal(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		for shift := uint(0); ; shift += 7 {
+			if shift >= 64 {
+				return ErrIntOverflowEvents
+			}
+			if iNdEx >= l {
+				return io.ErrUnexpectedEOF
+			}
+			b := dAtA[iNdEx]
+			iNdEx++
+			wire |= uint64(b&0x7F) << shift
+			if b < 0x80 {
+				break
+			}
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: EventClassicalPolicyChanged: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: EventClassicalPolicyChanged: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Previous", wireType)
+			}
+			var msglen int
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowEvents
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				msglen |= int(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			if msglen < 0 {
+				return ErrInvalidLengthEvents
+			}
+			postIndex := iNdEx + msglen
+			if postIndex < 0 {
+				return ErrInvalidLengthEvents
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			if err := m.Previous.Unmarshal(dAtA[iNdEx:postIndex]); err != nil {
+				return err
+			}
+			iNdEx = postIndex
+		case 2:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Current", wireType)
+			}
+			var msglen int
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowEvents
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				msglen |= int(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			if msglen < 0 {
+				return ErrInvalidLengthEvents
+			}
+			postIndex := iNdEx + msglen
+			if postIndex < 0 {
+				return ErrInvalidLengthEvents
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			if err := m.Current.Unmarshal(dAtA[iNdEx:postIndex]); err != nil {
+				return err
+			}
+			iNdEx = postIndex
+		case 3:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Source", wireType)
+			}
+			var stringLen uint64
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowEvents
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				stringLen |= uint64(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			intStringLen := int(stringLen)
+			if intStringLen < 0 {
+				return ErrInvalidLengthEvents
+			}
+			postIndex := iNdEx + intStringLen
+			if postIndex < 0 {
+				return ErrInvalidLengthEvents
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.Source = string(dAtA[iNdEx:postIndex])
+			iNdEx = postIndex
+		default:
+			iNdEx = preIndex
+			skippy, err := skipEvents(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return ErrInvalidLengthEvents
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+func (m *EventGuardianApproval) Unmarshal(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		for shift := uint(0); ; shift += 7 {
+			if shift >= 64 {
+				return ErrIntOverflowEvents
+			}
+			if iNdEx >= l {
+				return io.ErrUnexpectedEOF
+			}
+			b := dAtA[iNdEx]
+			iNdEx++
+			wire |= uint64(b&0x7F) << shift
+			if b < 0x80 {
+				break
+			}
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: EventGuardianApproval: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: EventGuardianApproval: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Guardian", wireType)
+			}
+			var stringLen uint64
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowEvents
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				stringLen |= uint64(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			intStringLen := int(stringLen)
+			if intStringLen < 0 {
+				return ErrInvalidLengthEvents
+			}
+			postIndex := iNdEx + intStringLen
+			if postIndex < 0 {
+				return ErrInvalidLengthEvents
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.Guardian = string(dAtA[iNdEx:postIndex])
+			iNdEx = postIndex
+		case 2:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Target", wireType)
+			}
+			var msglen int
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowEvents
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				msglen |= int(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			if msglen < 0 {
+				return ErrInvalidLengthEvents
+			}
+			postIndex := iNdEx + msglen
+			if postIndex < 0 {
+				return ErrInvalidLengthEvents
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			if err := m.Target.Unmarshal(dAtA[iNdEx:postIndex]); err != nil {
+				return err
+			}
+			iNdEx = postIndex
+		case 3:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field MatchingApprovals", wireType)
+			}
+			m.MatchingApprovals = 0
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowEvents
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				m.MatchingApprovals |= uint32(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+		default:
+			iNdEx = preIndex
+			skippy, err := skipEvents(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return ErrInvalidLengthEvents
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+func (m *EventGuardianSetUpdated) Unmarshal(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		for shift := uint(0); ; shift += 7 {
+			if shift >= 64 {
+				return ErrIntOverflowEvents
+			}
+			if iNdEx >= l {
+				return io.ErrUnexpectedEOF
+			}
+			b := dAtA[iNdEx]
+			iNdEx++
+			wire |= uint64(b&0x7F) << shift
+			if b < 0x80 {
+				break
+			}
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: EventGuardianSetUpdated: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: EventGuardianSetUpdated: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Guardians", wireType)
+			}
+			var stringLen uint64
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowEvents
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				stringLen |= uint64(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			intStringLen := int(stringLen)
+			if intStringLen < 0 {
+				return ErrInvalidLengthEvents
+			}
+			postIndex := iNdEx + intStringLen
+			if postIndex < 0 {
+				return ErrInvalidLengthEvents
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.Guardians = append(m.Guardians, string(dAtA[iNdEx:postIndex]))
+			iNdEx = postIndex
+		case 2:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Threshold", wireType)
+			}
+			m.Threshold = 0
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowEvents
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				m.Threshold |= uint32(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
 		default:
 			iNdEx = preIndex
 			skippy, err := skipEvents(dAtA[iNdEx:])
