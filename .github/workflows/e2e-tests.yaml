@@ -18,7 +18,7 @@ jobs:
         arch: [amd64]
         test:
           - { dir: "abstract-account", type: "AA" }
-          - { dir: "app", type: "AppGenesisExportImport" }
+          - { dir: "app", type: "GenesisExportImport$" }
           - { dir: "app", type: "AppGovernance" }
           - { dir: "app", type: "AppMint" }
           - { dir: "app", type: "AppSendPlatformFee" }
