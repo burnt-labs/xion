@@ -14,6 +14,7 @@ import (
 
 	abci "github.com/cometbft/cometbft/abci/types"
 	cmtjson "github.com/cometbft/cometbft/libs/json"
+	cmtproto "github.com/cometbft/cometbft/proto/tendermint/types"
 	cmttypes "github.com/cometbft/cometbft/types"
 
 	dbm "github.com/cosmos/cosmos-db"
@@ -207,6 +208,64 @@ func SetupWithGenesisValSet(
 		Hash:               app.LastCommitID().Hash,
 		NextValidatorsHash: valSet.Hash(),
 	})
+	require.NoError(t, err)
+
+	return app
+}
+
+// VEGenesisTime is the genesis and height-1 block time of
+// SetupWithGenesisValSetVE.
+var VEGenesisTime = time.Unix(1_800_000_000, 0).UTC()
+
+// SetupWithGenesisValSetVE is SetupWithGenesisValSet with vote extensions
+// enabled from voteExtEnableHeight, a fixed genesis time (VEGenesisTime) and
+// an optional genesis hook. It commits block 1, so the next block is height 2.
+func SetupWithGenesisValSetVE(
+	t testing.TB,
+	valSet *cmttypes.ValidatorSet,
+	genAccs []authtypes.GenesisAccount,
+	chainID string,
+	opts []wasmkeeper.Option,
+	voteExtEnableHeight int64,
+	modifyGenesis func(*WasmApp, GenesisState),
+	balances ...banktypes.Balance,
+) *WasmApp {
+	t.Helper()
+
+	app, genesisState := setup(t, chainID, true, 5, opts...)
+	genesisState, err := GenesisStateWithValSet(app.AppCodec(), genesisState, valSet, genAccs, balances...)
+	require.NoError(t, err)
+	if modifyGenesis != nil {
+		modifyGenesis(app, genesisState)
+	}
+
+	stateBytes, err := json.MarshalIndent(genesisState, "", " ")
+	require.NoError(t, err)
+
+	consensusParams := *simtestutil.DefaultConsensusParams
+	blockParams := *consensusParams.Block
+	blockParams.MaxGas = 100 * simtestutil.DefaultGenTxGas
+	consensusParams.Block = &blockParams
+	consensusParams.Abci = &cmtproto.ABCIParams{VoteExtensionsEnableHeight: voteExtEnableHeight}
+	_, err = app.InitChain(&abci.RequestInitChain{
+		ChainId:         chainID,
+		Time:            VEGenesisTime,
+		Validators:      []abci.ValidatorUpdate{},
+		ConsensusParams: &consensusParams,
+		InitialHeight:   app.LastBlockHeight() + 1,
+		AppStateBytes:   stateBytes,
+	})
+	require.NoError(t, err)
+
+	_, err = app.FinalizeBlock(&abci.RequestFinalizeBlock{
+		Height:             app.LastBlockHeight() + 1,
+		Time:               VEGenesisTime,
+		Hash:               app.LastCommitID().Hash,
+		NextValidatorsHash: valSet.Hash(),
+		ProposerAddress:    valSet.Validators[0].Address,
+	})
+	require.NoError(t, err)
+	_, err = app.Commit()
 	require.NoError(t, err)
 
 	return app

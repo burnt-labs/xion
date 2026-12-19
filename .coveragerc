@@ -21,6 +21,9 @@ github.com/burnt-labs/xion/x/xion/keeper/mint.go:.*StakedInflationMintFn
 # Indexer CLI reindex command (requires full chain context)
 github.com/burnt-labs/xion/indexer/client/cli/indexer.go:.*ReIndex
 
+# No-op JWKS cache: an empty method body has no statements, so go cover reports 0%
+github.com/burnt-labs/xion/x/jwk/abci/cache.go:.*SetTargets
+
 # Wasm keeper metadata retrieval (requires full keeper setup for success path)
 # Error path is tested; success path needs integration test with real keeper
 github.com/burnt-labs/xion/app/keepers/wasm_keeper.go:.*GetXionContractMetadata
