@@ -1,6 +1,7 @@
 package module_test
 
 import (
+	"os"
 	"testing"
 
 	"github.com/grpc-ecosystem/grpc-gateway/runtime"
@@ -26,6 +27,12 @@ import (
 
 func setupModule(t *testing.T) (*zkmodule.AppModule, sdk.Context) {
 	t.Helper()
+	am, ctx, _ := setupModuleWithKeeper(t)
+	return am, ctx
+}
+
+func setupModuleWithKeeper(t *testing.T) (*zkmodule.AppModule, sdk.Context, keeper.Keeper) {
+	t.Helper()
 
 	encCfg := moduletestutil.MakeTestEncodingConfig()
 	key := storetypes.NewKVStoreKey(types.ModuleName)
@@ -39,7 +46,7 @@ func setupModule(t *testing.T) (*zkmodule.AppModule, sdk.Context) {
 
 	appModule := zkmodule.NewAppModule(encCfg.Codec, k)
 
-	return appModule, testCtx.Ctx
+	return appModule, testCtx.Ctx, k
 }
 
 func TestAppModule_Name(t *testing.T) {
@@ -98,6 +105,46 @@ func TestAppModule_InitAndExportGenesis(t *testing.T) {
 	var exportedState types.GenesisState
 	err := encCfg.Codec.UnmarshalJSON(exported, &exportedState)
 	require.NoError(t, err)
+}
+
+func TestAppModuleBinaryVKeyGenesisRoundTrip(t *testing.T) {
+	cdc := moduletestutil.MakeTestEncodingConfig().Codec
+	source, ctx, k := setupModuleWithKeeper(t)
+	source.InitGenesis(ctx, cdc, source.DefaultGenesis(cdc))
+
+	// Keep the default Circom key alongside both supported binary formats.
+	owner := authtypes.NewModuleAddress("uploader").String()
+	for _, tc := range []struct {
+		name, file string
+		system     types.ProofSystem
+	}{
+		{"ultrahonk", "barretenberg/vk", types.ProofSystemUltraHonk},
+		{"gnark", "gnark/vkey.bin", types.ProofSystem_PROOF_SYSTEM_GROTH16_GNARK},
+	} {
+		key, err := os.ReadFile("keeper/testdata/" + tc.file)
+		require.NoError(t, err)
+		_, err = k.AddVKey(ctx, owner, tc.name, key, "round trip", tc.system)
+		require.NoError(t, err)
+	}
+
+	exported := source.ExportGenesis(ctx, cdc)
+	target, restoredCtx, restored := setupModuleWithKeeper(t)
+	require.NoError(t, target.ValidateGenesis(cdc, nil, exported))
+	target.InitGenesis(restoredCtx, cdc, exported)
+	for id := uint64(1); id <= 3; id++ {
+		want, err := k.GetVKeyByID(ctx, id)
+		require.NoError(t, err)
+		got, err := restored.GetVKeyByID(restoredCtx, id)
+		require.NoError(t, err)
+		require.Equal(t, want, got)
+		index, err := restored.VKeyNameIndex.Get(restoredCtx, want.Name)
+		require.NoError(t, err)
+		require.Equal(t, id, index)
+	}
+	next, err := restored.NextVKeyID.Peek(restoredCtx)
+	require.NoError(t, err)
+	require.Equal(t, uint64(4), next)
+	require.JSONEq(t, string(exported), string(target.ExportGenesis(restoredCtx, cdc)))
 }
 
 func TestAppModuleBasic_Name(t *testing.T) {

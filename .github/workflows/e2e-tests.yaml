@@ -20,7 +20,7 @@ jobs:
           - { dir: "abstract-account", type: "AA" }
           - { dir: "app", type: "AppConsensusKeyRotation$", timeout: "20m" }
           - { dir: "app", type: "AppConsensusKeyRotationOnReleasedImage$", timeout: "20m" }
-          - { dir: "app", type: "AppGenesisExportImport" }
+          - { dir: "app", type: "GenesisExportImport$" }
           - { dir: "app", type: "AppGovernance" }
           - { dir: "app", type: "AppMint" }
           - { dir: "app", type: "AppSendPlatformFee" }
