@@ -4,6 +4,9 @@ import (
 	"context"
 	"fmt"
 
+	cmtproto "github.com/cometbft/cometbft/proto/tendermint/types"
+	cmttypes "github.com/cometbft/cometbft/types"
+
 	"github.com/cosmos/cosmos-sdk/baseapp"
 	storetypes "github.com/cosmos/cosmos-sdk/store/v2/types"
 	sdktypes "github.com/cosmos/cosmos-sdk/types"
@@ -105,8 +108,46 @@ func (app *WasmApp) NextUpgradeHandler(ctx context.Context, plan upgradetypes.Pl
 		panic(fmt.Sprintf("failed to run migrations: %s", err))
 	}
 
+	if err := app.enableVoteExtensions(sdkCtx); err != nil {
+		return nil, err
+	}
+
 	sdkCtx.Logger().Info("upgrade complete", "name", plan.Name)
 	return migrations, err
+}
+
+// enableVoteExtensions turns vote extensions on from the block after the
+// upgrade, which x/jwk's trusted-issuer tracking needs. A chain that already
+// has an enable height keeps it. CometBFT never lets vote extensions be
+// turned off again, so the new height is checked with CometBFT's own update
+// rule before it is stored.
+func (app *WasmApp) enableVoteExtensions(ctx sdktypes.Context) error {
+	params, err := app.ConsensusParamsKeeper.ParamsStore.Get(ctx)
+	if err != nil {
+		return fmt.Errorf("failed to read consensus params: %w", err)
+	}
+
+	var current int64
+	if params.Abci != nil {
+		current = params.Abci.VoteExtensionsEnableHeight
+	}
+	if current != 0 {
+		ctx.Logger().Info("vote extensions already scheduled", "enable_height", current)
+		return nil
+	}
+
+	enableHeight := ctx.BlockHeight() + 1
+	params.Abci = &cmtproto.ABCIParams{VoteExtensionsEnableHeight: enableHeight}
+	old := cmttypes.ConsensusParams{ABCI: cmttypes.ABCIParams{VoteExtensionsEnableHeight: current}}
+	if err := old.ValidateUpdate(&params, ctx.BlockHeight()); err != nil {
+		return fmt.Errorf("failed to enable vote extensions: %w", err)
+	}
+	if err := app.ConsensusParamsKeeper.ParamsStore.Set(ctx, params); err != nil {
+		return fmt.Errorf("failed to store consensus params: %w", err)
+	}
+
+	ctx.Logger().Info("vote extensions enabled", "enable_height", enableHeight)
+	return nil
 }
 
 // isModuleInitialized checks if a module has been initialized by checking if its params exist.

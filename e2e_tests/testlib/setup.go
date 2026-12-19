@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -76,8 +77,16 @@ var (
 	)
 
 	// DefaultGenesisKVMods is the genesis baseline for tests that run only the
-	// current image; upgrade tests must keep to UpgradeGenesisKVMods.
-	DefaultGenesisKVMods = append([]cosmos.GenesisKV{}, UpgradeGenesisKVMods...)
+	// current image; upgrade tests must keep to UpgradeGenesisKVMods, since the
+	// upgrade handler is what turns vote extensions on for them.
+	//
+	// Every suite built on it runs with vote extensions on from height 2, as
+	// x/jwk's trusted-issuer tracking needs and as networks run after the v37
+	// upgrade. The slice is clipped so the suites that append their own mods
+	// to it never share its backing array.
+	DefaultGenesisKVMods = slices.Clip(append(append([]cosmos.GenesisKV{}, UpgradeGenesisKVMods...),
+		cosmos.NewGenesisKV("consensus.params.abci.vote_extensions_enable_height", "2"),
+	))
 
 	// DeployerMnemonic is a test mnemonic used across e2e tests
 	DeployerMnemonic = "decorate corn happy degree artist trouble color mountain shadow hazard canal zone hunt unfold deny glove famous area arrow cup under sadness salute item"
