@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -76,8 +77,16 @@ var (
 	)
 
 	// DefaultGenesisKVMods is the genesis baseline for tests that run only the
-	// current image; upgrade tests must keep to UpgradeGenesisKVMods.
-	DefaultGenesisKVMods = append([]cosmos.GenesisKV{}, UpgradeGenesisKVMods...)
+	// current image; upgrade tests must keep to UpgradeGenesisKVMods, since the
+	// upgrade handler is what turns vote extensions on for them.
+	//
+	// Every suite built on it runs with vote extensions on from height 2, as
+	// x/jwk's trusted-issuer tracking needs and as networks run after the v37
+	// upgrade. The slice is clipped so the suites that append their own mods
+	// to it never share its backing array.
+	DefaultGenesisKVMods = slices.Clip(append(append([]cosmos.GenesisKV{}, UpgradeGenesisKVMods...),
+		cosmos.NewGenesisKV("consensus.params.abci.vote_extensions_enable_height", "2"),
+	))
 
 	// DeployerMnemonic is a test mnemonic used across e2e tests
 	DeployerMnemonic = "decorate corn happy degree artist trouble color mountain shadow hazard canal zone hunt unfold deny glove famous area arrow cup under sadness salute item"
@@ -100,13 +109,19 @@ func DockerSetup(t *testing.T) (*client.Client, string) {
 
 // BuildXionChainWithSpec builds a Xion chain using a chain spec
 func BuildXionChainWithSpec(t *testing.T, spec *interchaintest.ChainSpec) *cosmos.CosmosChain {
+	client, network := DockerSetup(t)
+	return BuildXionChainOnNetwork(t, spec, client, network)
+}
+
+// BuildXionChainOnNetwork builds a Xion chain on a Docker network the test
+// already set up with DockerSetup, for tests that start their own containers
+// (such as a JWKS server) on that network before the chain.
+func BuildXionChainOnNetwork(t *testing.T, spec *interchaintest.ChainSpec, client *client.Client, network string) *cosmos.CosmosChain {
 	ctx := t.Context()
 
 	chains := interchaintest.CreateChainsWithChainSpecs(t, []*interchaintest.ChainSpec{spec})
 
 	xion := chains[0].(*cosmos.CosmosChain)
-
-	client, network := DockerSetup(t)
 
 	// Prep Interchain
 	ic := interchaintest.NewInterchain().

@@ -48,6 +48,8 @@ jobs:
           - { dir: "jwk", type: "JWKMissingClaims" }
           - { dir: "jwk", type: "JWKMultipleAudiences" }
           - { dir: "jwk", type: "JWKTransactionHash" }
+          - { dir: "jwk", type: "JWKSTrackingRotation", timeout: "20m" }
+          - { dir: "jwk", type: "JWKSTrackingFailures", timeout: "20m" }
           - { dir: "xion", type: "XionMinFeeDefault" }
           - { dir: "xion", type: "XionMinFeeZero" }
           - { dir: "xion", type: "XionMinFeeMultiDenom" }

@@ -2,8 +2,13 @@ package e2e_app
 
 import (
 	"context"
+	"crypto/rand"
+	"crypto/rsa"
+	"encoding/json"
 	"testing"
 
+	"github.com/lestrrat-go/jwx/v2/jwa"
+	"github.com/lestrrat-go/jwx/v2/jwk"
 	"github.com/stretchr/testify/require"
 
 	"github.com/cosmos/interchaintest/v11/chain/cosmos"
@@ -21,6 +26,24 @@ var upgradeGenesisKVMods = append(append([]cosmos.GenesisKV{}, testlib.UpgradeGe
 	cosmos.NewGenesisKV("app_state.globalfee.params.max_total_bypass_min_fee_msg_gas_usage", "2000000"),
 	cosmos.NewGenesisKV("app_state.jwk.params.time_offset", "60000000000"),
 )
+
+// withUpgradeAudience adds a genesis audience with a fresh RS256 key, so the
+// upgrade's audience check compares a real record rather than an empty list.
+func withUpgradeAudience(t *testing.T, mods []cosmos.GenesisKV) []cosmos.GenesisKV {
+	t.Helper()
+	privateKey, err := rsa.GenerateKey(rand.Reader, 2048)
+	require.NoError(t, err)
+	publicKey, err := jwk.FromRaw(privateKey.Public())
+	require.NoError(t, err)
+	require.NoError(t, publicKey.Set(jwk.AlgorithmKey, jwa.RS256))
+	keyJSON, err := json.Marshal(publicKey)
+	require.NoError(t, err)
+	return append(append([]cosmos.GenesisKV{}, mods...),
+		cosmos.NewGenesisKV("app_state.jwk.audience_list", []map[string]string{
+			{"aud": "upgrade-audience", "key": string(keyJSON), "admin": testlib.Authority},
+		}),
+	)
+}
 
 func TestAppUpgradeNetwork(t *testing.T) {
 	t.Parallel()
@@ -49,7 +72,7 @@ func TestAppUpgradeNetwork(t *testing.T) {
 			UIDGID:     "1000:1000",
 		},
 	}
-	chainSpec.ModifyGenesis = cosmos.ModifyGenesis(upgradeGenesisKVMods)
+	chainSpec.ModifyGenesis = cosmos.ModifyGenesis(withUpgradeAudience(t, upgradeGenesisKVMods))
 
 	// Build chain starting with the "from" image
 	xion := testlib.BuildXionChainWithSpec(t, chainSpec)
