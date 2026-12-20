@@ -7,8 +7,8 @@
     "memory/notes/libwasmvm-staging-exit-code-contract.md": "d61b306ba7c6ca50b9f0a8015cb6ae3a5e7f820823568f3de784b9451c914df4",
     "memory/notes/upgrade-tests-pin-predecessor-image.md": "1d13056c842aad45ebb798b124c3ed71492634fbaf0f7ee4d0f7193c20f4236c",
     "memory/notes/zk-vkey-proof-system-validation.md": "a029aa9a1d33967bad28a2c79a51d10d3ed813f3a6b534a1de8556becad3f5ff",
-    "stats.json": "90bf1cb8c247b9715cb90bd280aa69a9c107379b8879ae7816da47b867fb7559"
+    "stats.json": "b1536cd8ba798bf1e6541d8bf68a491f9c44dcb98c3a4664ca43be92155c5f76"
   },
-  "sealed": "2ff0acdd4bf0ff4b358fe5c537e3794a60a8a97c",
+  "sealed": "3e6e0bf66c52dd34718eef98375d4de3bd767276",
   "version": 1
 }
