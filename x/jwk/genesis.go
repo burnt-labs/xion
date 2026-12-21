@@ -19,6 +19,12 @@ func InitGenesis(ctx sdk.Context, k keeper.Keeper, genState types.GenesisState) 
 	for _, elem := range genState.RetiredAudienceList {
 		k.SetRetiredAudience(ctx, elem.AudHash, sdk.MustAccAddressFromBech32(elem.Signer))
 	}
+	for _, ti := range genState.TrustedIssuers {
+		k.SetTrustedIssuer(ctx, ti)
+	}
+	for _, t := range genState.TrackedJwks {
+		k.SetTrackedJWKS(ctx, t)
+	}
 	// this line is used by starport scaffolding # genesis/module/init
 	if err := k.SetParams(ctx, genState.Params); err != nil {
 		panic(err)
@@ -33,6 +39,8 @@ func ExportGenesis(ctx sdk.Context, k keeper.Keeper) *types.GenesisState {
 	genesis.AudienceList = k.GetAllAudience(ctx)
 	genesis.AudienceClaimList = k.GetAllAudienceClaims(ctx)
 	genesis.RetiredAudienceList = k.GetAllRetiredAudiences(ctx)
+	genesis.TrustedIssuers = k.GetAllTrustedIssuers(ctx)
+	genesis.TrackedJwks = k.GetAllTrackedJWKS(ctx)
 	// this line is used by starport scaffolding # genesis/module/export
 
 	return genesis

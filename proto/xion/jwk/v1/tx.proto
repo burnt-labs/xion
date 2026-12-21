@@ -30,6 +30,21 @@ service Msg {
   // UpdateParams updates the module parameters. Only the governance account
   // may call it.
   rpc UpdateParams(MsgUpdateParams) returns (MsgUpdateParamsResponse);
+  // SetTrustedIssuer adds or updates a trusted issuer. Only the governance
+  // account may call it.
+  rpc SetTrustedIssuer(MsgSetTrustedIssuer)
+      returns (MsgSetTrustedIssuerResponse);
+  // RemoveTrustedIssuer removes a trusted issuer, its tracked key set and its
+  // observations. Only the governance account may call it.
+  rpc RemoveTrustedIssuer(MsgRemoveTrustedIssuer)
+      returns (MsgRemoveTrustedIssuerResponse);
+  // SetIssuerPinned freezes or unfreezes a trusted issuer's committed key set.
+  // Only the governance account may call it.
+  rpc SetIssuerPinned(MsgSetIssuerPinned) returns (MsgSetIssuerPinnedResponse);
+  // SetAudienceIssuer binds an audience to a trusted issuer or unbinds it.
+  // Only the governance account may call it.
+  rpc SetAudienceIssuer(MsgSetAudienceIssuer)
+      returns (MsgSetAudienceIssuerResponse);
 }
 
 // MsgCreateAudienceClaim defines the message for creating an audience claim
@@ -130,3 +145,72 @@ message MsgUpdateParams {
 // MsgUpdateParamsResponse defines the response structure for executing a
 // MsgUpdateParams message.
 message MsgUpdateParamsResponse {}
+
+// MsgSetTrustedIssuer adds a trusted issuer or updates an existing one,
+// keeping its pin and tracked keys.
+message MsgSetTrustedIssuer {
+  option (cosmos.msg.v1.signer) = "authority";
+  option (amino.name) = "jwk/MsgSetTrustedIssuer";
+
+  // authority is the address of the governance account.
+  string authority = 1 [ (cosmos_proto.scalar) = "cosmos.AddressString" ];
+  // Issuer id, ^[a-z0-9][a-z0-9-]{0,63}$.
+  string id = 2;
+  // HTTPS URL of the issuer's JWKS document.
+  string jwks_uri = 3;
+  // Optional iss that tokens for bound audiences must carry.
+  string iss = 4;
+}
+
+// MsgSetTrustedIssuerResponse defines the response for MsgSetTrustedIssuer.
+message MsgSetTrustedIssuerResponse {}
+
+// MsgRemoveTrustedIssuer removes a trusted issuer.
+message MsgRemoveTrustedIssuer {
+  option (cosmos.msg.v1.signer) = "authority";
+  option (amino.name) = "jwk/MsgRemoveTrustedIssuer";
+
+  // authority is the address of the governance account.
+  string authority = 1 [ (cosmos_proto.scalar) = "cosmos.AddressString" ];
+  // Issuer id.
+  string id = 2;
+}
+
+// MsgRemoveTrustedIssuerResponse defines the response for
+// MsgRemoveTrustedIssuer.
+message MsgRemoveTrustedIssuerResponse {}
+
+// MsgSetIssuerPinned freezes or unfreezes an issuer's committed key set.
+message MsgSetIssuerPinned {
+  option (cosmos.msg.v1.signer) = "authority";
+  option (amino.name) = "jwk/MsgSetIssuerPinned";
+
+  // authority is the address of the governance account.
+  string authority = 1 [ (cosmos_proto.scalar) = "cosmos.AddressString" ];
+  // Issuer id.
+  string id = 2;
+  // Whether the committed set is frozen.
+  bool pinned = 3;
+}
+
+// MsgSetIssuerPinnedResponse defines the response for MsgSetIssuerPinned.
+message MsgSetIssuerPinnedResponse {}
+
+// MsgSetAudienceIssuer binds an audience to a trusted issuer (issuer_id set,
+// key empty) or unbinds it (issuer_id empty, key required).
+message MsgSetAudienceIssuer {
+  option (cosmos.msg.v1.signer) = "authority";
+  option (amino.name) = "jwk/MsgSetAudienceIssuer";
+
+  // authority is the address of the governance account.
+  string authority = 1 [ (cosmos_proto.scalar) = "cosmos.AddressString" ];
+  // The audience identifier.
+  string aud = 2;
+  // The trusted issuer to bind to; empty unbinds.
+  string issuer_id = 3;
+  // The key stored when unbinding; must be empty when binding.
+  string key = 4;
+}
+
+// MsgSetAudienceIssuerResponse defines the response for MsgSetAudienceIssuer.
+message MsgSetAudienceIssuerResponse {}

@@ -2,6 +2,7 @@
 package app
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -135,6 +136,8 @@ import (
 	"github.com/burnt-labs/xion/x/globalfee"
 	globalfeekeeper "github.com/burnt-labs/xion/x/globalfee/keeper"
 	"github.com/burnt-labs/xion/x/jwk"
+	jwkabci "github.com/burnt-labs/xion/x/jwk/abci"
+	jwkfetcher "github.com/burnt-labs/xion/x/jwk/fetcher"
 	jwkkeeper "github.com/burnt-labs/xion/x/jwk/keeper"
 	jwktypes "github.com/burnt-labs/xion/x/jwk/types"
 	"github.com/burnt-labs/xion/x/xion"
@@ -273,6 +276,13 @@ type WasmApp struct {
 	// indexer
 	indexerService *indexer.StreamService
 	storeTracer    *storeTracer
+
+	// jwkFetcher keeps this node's view of the x/jwk trusted issuers' key
+	// sets for its vote extensions. It is nil when [jwk-fetcher] is disabled.
+	jwkFetcher *jwkfetcher.Fetcher
+	// jwkProposal puts agreed x/jwk key-set updates into blocks, checks
+	// them in ProcessProposal and applies them in PreBlocker.
+	jwkProposal *jwkabci.ProposalHandler
 }
 
 // NewWasmApp returns a reference to an initialized WasmApp.
@@ -560,6 +570,37 @@ func NewWasmApp(
 		keys[jwktypes.StoreKey],
 		authtypes.NewModuleAddress(govtypes.ModuleName).String(),
 	)
+
+	// Validators report the trusted issuers' key sets they observe in their
+	// vote extensions. The fetcher is node-local and fetches nothing until
+	// ExtendVote hands it targets; the handlers do nothing until vote
+	// extensions are enabled in the consensus params.
+	jwkFetcherConfig, err := jwkfetcher.NewConfigFromOptions(appOpts)
+	if err != nil {
+		panic(fmt.Sprintf("error while reading the jwk-fetcher config: %s", err))
+	}
+	var jwksCache jwkabci.JWKSCache = jwkabci.NoopCache{}
+	if jwkFetcherConfig.Enabled {
+		app.jwkFetcher, err = jwkfetcher.New(jwkFetcherConfig, logger, nil)
+		if err != nil {
+			panic(fmt.Sprintf("error while creating the jwk fetcher: %s", err))
+		}
+		app.jwkFetcher.Start(context.Background())
+		jwksCache = app.jwkFetcher
+	}
+	jwkVoteExt := jwkabci.NewVoteExtHandler(app.JwkKeeper, jwksCache, logger, nil)
+	bApp.SetExtendVoteHandler(jwkVoteExt.ExtendVoteHandler())
+	bApp.SetVerifyVoteExtensionHandler(jwkVoteExt.VerifyVoteExtensionHandler())
+
+	// Proposers inject the key-set updates more than 2/3 of voting power
+	// agreed on at tx index 0; every validator re-tallies them before
+	// accepting the proposal, and PreBlocker applies them. The wrapped
+	// handlers are the SDK defaults for the app's (NoOp) mempool.
+	defaultProposal := baseapp.NewDefaultProposalHandler(bApp.Mempool(), bApp)
+	app.jwkProposal = jwkabci.NewProposalHandler(app.JwkKeeper, app.StakingKeeper,
+		defaultProposal.PrepareProposalHandler(), defaultProposal.ProcessProposalHandler(), logger)
+	bApp.SetPrepareProposal(app.jwkProposal.PrepareProposal())
+	bApp.SetProcessProposal(app.jwkProposal.ProcessProposal())
 
 	app.GlobalFeeKeeper = globalfeekeeper.NewKeeper(
 		appCodec,
@@ -1101,8 +1142,16 @@ func (app *WasmApp) setPostHandler() {
 func (app *WasmApp) Name() string { return app.BaseApp.Name() }
 
 // PreBlocker application updates every pre block
-func (app *WasmApp) PreBlocker(ctx sdk.Context, _ *abci.RequestFinalizeBlock) (*sdk.ResponsePreBlock, error) {
-	return app.ModuleManager.PreBlock(ctx)
+func (app *WasmApp) PreBlocker(ctx sdk.Context, req *abci.RequestFinalizeBlock) (*sdk.ResponsePreBlock, error) {
+	res, err := app.ModuleManager.PreBlock(ctx)
+	if err != nil {
+		return nil, err
+	}
+	// After the module pre-blockers, so an upgrade runs first.
+	if app.jwkProposal != nil {
+		app.jwkProposal.PreBlock(ctx, req)
+	}
+	return res, nil
 }
 
 // BeginBlocker application updates every begin block
@@ -1245,6 +1294,10 @@ func (app *WasmApp) Close() error {
 	err = app.indexerService.Close()
 	if err != nil {
 		errs = append(errs, err)
+	}
+
+	if app.jwkFetcher != nil {
+		app.jwkFetcher.Stop()
 	}
 
 	if app.storeTracer != nil {
