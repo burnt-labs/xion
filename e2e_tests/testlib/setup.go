@@ -24,6 +24,7 @@ import (
 	moduletestutil "github.com/cosmos/cosmos-sdk/types/module/testutil"
 
 	xionapp "github.com/burnt-labs/xion/app"
+	"github.com/burnt-labs/xion/e2e_tests/testlib/dockerports"
 )
 
 func init() {
@@ -92,10 +93,15 @@ var dockerSetupMu sync.Mutex
 // DockerSetup wraps interchaintest.DockerSetup so parallel tests create their networks one at a time.
 // interchaintest lists the used subnets and then creates a random 172.x /24, so two parallel tests can
 // pick the same subnet and one panics with "Pool overlaps with other one on this address space".
+//
+// The returned client asks Docker to publish only explicitly bound ports, so Docker does not
+// pick a host port that interchaintest is about to bind for a node (see dockerports).
 func DockerSetup(t *testing.T) (*client.Client, string) {
 	dockerSetupMu.Lock()
 	defer dockerSetupMu.Unlock()
-	return interchaintest.DockerSetup(t)
+	cli, network := interchaintest.DockerSetup(t)
+	require.NoError(t, dockerports.ExplicitOnly(cli))
+	return cli, network
 }
 
 // BuildXionChainWithSpec builds a Xion chain using a chain spec
