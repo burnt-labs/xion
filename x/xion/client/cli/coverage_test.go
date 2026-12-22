@@ -1824,3 +1824,11 @@ func TestQueryAccountAddress(t *testing.T) {
 		queryClient.AssertExpectations(t)
 	})
 }
+
+func (m *mockAbstractAccountQueryClient) AccountsByAuthenticator(_ context.Context, _ *aatypes.QueryAccountsByAuthenticatorRequest, _ ...grpc.CallOption) (*aatypes.QueryAccountsByAuthenticatorResponse, error) {
+	return &aatypes.QueryAccountsByAuthenticatorResponse{}, nil
+}
+
+func (m *mockAbstractAccountQueryClient) AuthenticatorIndexStatus(_ context.Context, _ *aatypes.QueryAuthenticatorIndexStatusRequest, _ ...grpc.CallOption) (*aatypes.QueryAuthenticatorIndexStatusResponse, error) {
+	return &aatypes.QueryAuthenticatorIndexStatusResponse{}, nil
+}

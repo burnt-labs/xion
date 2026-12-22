@@ -20,8 +20,10 @@ var (
 	ErrInvalidAccountAddressRegistry = errors.Register(ModuleName, 18, "invalid account address registry entry")
 
 	// Codes 19-29 are reserved for native authenticator verification.
-	ErrNativeVerifierConfig = errors.Register(ModuleName, 19, "invalid native verifier configuration")
-	ErrAuthenticatorState   = errors.Register(ModuleName, 20, "invalid account contract authenticator state")
+	ErrNativeVerifierConfig       = errors.Register(ModuleName, 19, "invalid native verifier configuration")
+	ErrAuthenticatorState         = errors.Register(ModuleName, 20, "invalid account contract authenticator state")
+	ErrIndexUnavailable           = errors.Register(ModuleName, 21, "authenticator index sweep is unavailable")
+	ErrInvalidAuthenticatorLookup = errors.Register(ModuleName, 22, "invalid authenticator lookup")
 
 	// Codes 30-39 are reserved for the classical signature policy.
 	ErrClassicalSignatureRejected = errors.Register(ModuleName, 30, "classical signature rejected by the chain's signature policy")

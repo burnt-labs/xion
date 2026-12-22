@@ -9,6 +9,7 @@ import (
 	wasmkeeper "github.com/CosmWasm/wasmd/x/wasm/keeper"
 	wasmtypes "github.com/CosmWasm/wasmd/x/wasm/types"
 
+	"cosmossdk.io/collections"
 	log "cosmossdk.io/log/v2"
 
 	"github.com/cosmos/cosmos-sdk/codec"
@@ -29,6 +30,10 @@ type Keeper struct {
 	vk                wasmtypes.ViewKeeper
 	jwk               types.JwkKeeper
 	authority         string
+
+	// accounts is the x/auth account collection the authenticator index sweep
+	// walks. It is nil when ak is not the SDK's account keeper (test fakes).
+	accounts *collections.IndexedMap[sdk.AccAddress, sdk.AccountI, authkeeper.AccountsIndexes]
 }
 
 func NewKeeper(
@@ -52,6 +57,14 @@ func NewKeeper(
 		panic("JwkKeeper cannot be nil")
 	}
 
+	var accounts *collections.IndexedMap[sdk.AccAddress, sdk.AccountI, authkeeper.AccountsIndexes]
+	switch concrete := ak.(type) {
+	case authkeeper.AccountKeeper:
+		accounts = concrete.Accounts
+	case *authkeeper.AccountKeeper:
+		accounts = concrete.Accounts
+	}
+
 	return Keeper{
 		cdc:               cdc,
 		storeKey:          storeKey,
@@ -61,6 +74,7 @@ func NewKeeper(
 		vk:                vk,
 		jwk:               jwkKeeper,
 		authority:         authority,
+		accounts:          accounts,
 	}
 }
 
