@@ -166,25 +166,37 @@ func TestHarnessRejectsInconsistentCases(t *testing.T) {
 	b := a
 	b.ID = "b"
 	b.Authenticators = map[string]json.RawMessage{"0": json.RawMessage(`{"Secp256K1":{"pubkey":"AA=="}}`)}
-	_, _, err := groupCases([]Case{a, b})
+	_, _, _, err := groupCases([]Case{a, b})
 	require.ErrorContains(t, err, "shared with a case of different code or authenticators")
 
 	c := a
 	c.Expect = "maybe"
-	_, _, err = groupCases([]Case{c})
+	_, _, _, err = groupCases([]Case{c})
 	require.ErrorContains(t, err, `expect "maybe"`)
 
 	d := a
 	d.Authenticators = map[string]json.RawMessage{"256": json.RawMessage(`{}`)}
-	_, _, err = groupCases([]Case{d})
+	_, _, _, err = groupCases([]Case{d})
 	require.ErrorContains(t, err, `authenticator id "256"`)
 
 	e1, e2 := a, a
 	e1.JWKAudiences = map[string]string{"aud": "k1"}
 	e2.ID = "e2"
 	e2.JWKAudiences = map[string]string{"aud": "k2"}
-	_, _, err = groupCases([]Case{e1, e2})
+	_, _, _, err = groupCases([]Case{e1, e2})
 	require.ErrorContains(t, err, "audience aud is shared")
+
+	f1, f2 := a, a
+	f1.DKIMPubKeys = []DKIMPubKey{{Domain: "example.com", Selector: "s1", PubKey: "k1"}}
+	f2.ID = "f2"
+	f2.DKIMPubKeys = []DKIMPubKey{{Domain: "example.com", Selector: "s1", PubKey: "k2"}}
+	_, _, _, err = groupCases([]Case{f1, f2})
+	require.ErrorContains(t, err, "dkim key example.com/s1 is shared")
+
+	f2.DKIMPubKeys = f1.DKIMPubKeys
+	_, _, keys, err := groupCases([]Case{f1, f2})
+	require.NoError(t, err)
+	require.Len(t, keys, 1)
 }
 
 func TestBaseStates(t *testing.T) {

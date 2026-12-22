@@ -72,6 +72,32 @@ var contractVerdicts = map[string]string{
 	// contract: panics "passkeys disabled, pending audit" on every passkey
 	// credential.
 	"mainnet-5:passkey:valid": parity.ExpectReject,
+	// contract: "unknown variant `ZKEmail`" when loading the stored
+	// authenticator; only testnet-1880 has the ZKEmail authenticator.
+	"mainnet-1:zkemail:valid":                parity.ExpectReject,
+	"mainnet-1:zkemail:valid-registration":   parity.ExpectReject,
+	"mainnet-1:zkemail:valid-add-secp256k1":  parity.ExpectReject,
+	"mainnet-1:zkemail:valid-add-ed25519":    parity.ExpectReject,
+	"mainnet-5:zkemail:valid":                parity.ExpectReject,
+	"mainnet-5:zkemail:valid-registration":   parity.ExpectReject,
+	"mainnet-5:zkemail:valid-add-secp256k1":  parity.ExpectReject,
+	"mainnet-5:zkemail:valid-add-ed25519":    parity.ExpectReject,
+	"mainnet-55:zkemail:valid":               parity.ExpectReject,
+	"mainnet-55:zkemail:valid-registration":  parity.ExpectReject,
+	"mainnet-55:zkemail:valid-add-secp256k1": parity.ExpectReject,
+	"mainnet-55:zkemail:valid-add-ed25519":   parity.ExpectReject,
+	"testnet-1:zkemail:valid":                parity.ExpectReject,
+	"testnet-1:zkemail:valid-registration":   parity.ExpectReject,
+	"testnet-1:zkemail:valid-add-secp256k1":  parity.ExpectReject,
+	"testnet-1:zkemail:valid-add-ed25519":    parity.ExpectReject,
+	"testnet-21:zkemail:valid":               parity.ExpectReject,
+	"testnet-21:zkemail:valid-registration":  parity.ExpectReject,
+	"testnet-21:zkemail:valid-add-secp256k1": parity.ExpectReject,
+	"testnet-21:zkemail:valid-add-ed25519":   parity.ExpectReject,
+	"testnet-95:zkemail:valid":               parity.ExpectReject,
+	"testnet-95:zkemail:valid-registration":  parity.ExpectReject,
+	"testnet-95:zkemail:valid-add-secp256k1": parity.ExpectReject,
+	"testnet-95:zkemail:valid-add-ed25519":   parity.ExpectReject,
 }
 
 type code struct {
@@ -100,7 +126,7 @@ func run(w io.Writer) error {
 			chainID:  e.Network,
 		}
 		g := &gen{code: c}
-		for _, kind := range []func() error{g.secp256k1, g.ed25519, g.ethWallet, g.jwt, g.secp256r1, g.passkey, g.envelope} {
+		for _, kind := range []func() error{g.secp256k1, g.ed25519, g.ethWallet, g.jwt, g.secp256r1, g.passkey, g.zkEmail, g.envelope} {
 			if err := kind(); err != nil {
 				return fmt.Errorf("%s: %w", c.label, err)
 			}
