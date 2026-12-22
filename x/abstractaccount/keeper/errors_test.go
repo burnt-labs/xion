@@ -346,6 +346,7 @@ func (f registrationFixture) keeperWithContractKeeper(stub contractKeeperStub) k
 		stub,
 		&f.app.WasmKeeper,
 		authority,
+		f.app.JwkKeeper,
 	)
 }
 

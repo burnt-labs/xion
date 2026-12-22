@@ -1,8 +1,10 @@
 syntax = "proto3";
 package abstractaccount.v1;
 
+import "abstractaccount/v1/classical.proto";
 import "abstractaccount/v1/params.proto";
 import "cosmos/query/v1/query.proto";
+import "gogoproto/gogo.proto";
 import "google/api/annotations.proto";
 
 option go_package = "github.com/burnt-labs/xion/x/abstractaccount/types";
@@ -20,6 +22,14 @@ service Query {
   rpc AccountAddress(QueryAccountAddressRequest) returns (QueryAccountAddressResponse) {
     option (cosmos.query.v1.module_query_safe) = true;
     option (google.api.http).get = "/abstractaccount/v1/account_address/{sender}";
+  }
+
+  // ClassicalPolicy returns the classical signature policy, the guardian set
+  // and the pending guardian approvals.
+  rpc ClassicalPolicy(QueryClassicalPolicyRequest)
+      returns (QueryClassicalPolicyResponse) {
+    option (cosmos.query.v1.module_query_safe) = true;
+    option (google.api.http).get = "/abstractaccount/v1/classical_policy";
   }
 }
 
@@ -51,4 +61,21 @@ message QueryAccountAddressResponse {
   // registered reports whether an AbstractAccount already exists for the
   // namespace.
   bool registered = 2;
+}
+
+// ----------------------------- Classical policy ------------------------------
+
+// QueryClassicalPolicyRequest is the request type for the
+// Query/ClassicalPolicy RPC method.
+message QueryClassicalPolicyRequest {}
+
+// QueryClassicalPolicyResponse is the response type for the
+// Query/ClassicalPolicy RPC method.
+message QueryClassicalPolicyResponse {
+  // policy is the current classical signature policy.
+  ClassicalPolicy policy = 1 [ (gogoproto.nullable) = false ];
+  // guardian_set is the current guardian set.
+  GuardianSet guardian_set = 2 [ (gogoproto.nullable) = false ];
+  // approvals are the pending guardian approvals.
+  repeated GuardianApproval approvals = 3 [ (gogoproto.nullable) = false ];
 }

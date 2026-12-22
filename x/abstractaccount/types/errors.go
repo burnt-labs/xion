@@ -18,4 +18,14 @@ var (
 	ErrRegistrationNotConfigured     = errors.Register(ModuleName, 16, "abstract account address derivation hash is not configured")
 	ErrInvalidAddressDerivationHash  = errors.Register(ModuleName, 17, "address derivation hash must be exactly 32 bytes")
 	ErrInvalidAccountAddressRegistry = errors.Register(ModuleName, 18, "invalid account address registry entry")
+
+	// Codes 30-39 are reserved for the classical signature policy.
+	ErrClassicalSignatureRejected = errors.Register(ModuleName, 30, "classical signature rejected by the chain's signature policy")
+	ErrInvalidClassicalPolicy     = errors.Register(ModuleName, 31, "invalid classical signature policy")
+	ErrClassicalModeUnavailable   = errors.Register(ModuleName, 32, "classical mode is not available in this release")
+	ErrInvalidGuardianSet         = errors.Register(ModuleName, 33, "invalid guardian set")
+	ErrNotGuardian                = errors.Register(ModuleName, 34, "signer is not a guardian")
+	ErrGuardianKeyNotPostQuantum  = errors.Register(ModuleName, 35, "guardian account must hold an ML-DSA-65 public key")
+	ErrPolicyNotTighter           = errors.Register(ModuleName, 36, "guardians can only tighten the classical policy")
+	ErrGuardianNotTxSigner        = errors.Register(ModuleName, 37, "guardian approval must be signed by the guardian's own key in the transaction")
 )
