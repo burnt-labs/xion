@@ -43,6 +43,7 @@ func TestWhitelistSecurityInvariants(t *testing.T) {
 			"/cosmos.auth.v1beta1.Query/Params":         "deterministic_module_params",
 			"/xion.v1.Query/WebAuthNVerifyRegister":     "deterministic_webauthn_register",
 			"/xion.v1.Query/WebAuthNVerifyAuthenticate": "deterministic_webauthn_authenticate",
+			"/xion.v1.Query/VerifyPQSignature":          "deterministic_pq_signature_verify",
 
 			// Bank module - deterministic (balances, metadata)
 			"/cosmos.bank.v1beta1.Query/Balance":       "deterministic_account_balance",
