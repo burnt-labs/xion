@@ -20,9 +20,10 @@ service Query {
   // PlatformMinimum queries the platform minimum fees
   rpc PlatformMinimum(QueryPlatformMinimumRequest)
       returns (QueryPlatformMinimumResponse) {}
-  // VerifyPQSignature verifies a post-quantum (ML-DSA-65 or SLH-DSA-SHA2-128s)
-  // signature in pure mode. It charges gas before verifying and does not grant
-  // any permission; callers decide what a valid signature authorizes.
+  // VerifyPQSignature verifies a post-quantum (ML-DSA-65, SLH-DSA-SHA2-128s or
+  // SLH-DSA-SHAKE-128s) signature in pure mode. It charges gas before verifying
+  // and does not grant any permission; callers decide what a valid signature
+  // authorizes.
   rpc VerifyPQSignature(QueryVerifyPQSignatureRequest)
       returns (QueryVerifyPQSignatureResponse) {}
 }
@@ -100,6 +101,9 @@ enum PQSignatureAlgorithm {
   // PQ_SIGNATURE_ALGORITHM_SLH_DSA_SHA2_128S is SLH-DSA-SHA2-128s (FIPS 205),
   // pure mode.
   PQ_SIGNATURE_ALGORITHM_SLH_DSA_SHA2_128S = 2;
+  // PQ_SIGNATURE_ALGORITHM_SLH_DSA_SHAKE_128S is SLH-DSA-SHAKE-128s (FIPS 205),
+  // pure mode.
+  PQ_SIGNATURE_ALGORITHM_SLH_DSA_SHAKE_128S = 3;
 }
 
 // QueryVerifyPQSignatureRequest is the request type for VerifyPQSignature.
@@ -107,12 +111,12 @@ message QueryVerifyPQSignatureRequest {
   // algorithm is the signature scheme.
   PQSignatureAlgorithm algorithm = 1;
   // public_key is the encoded public key (1952 bytes for ML-DSA-65, 32 for
-  // SLH-DSA-SHA2-128s).
+  // SLH-DSA-SHA2-128s and SLH-DSA-SHAKE-128s).
   bytes public_key = 2;
   // message is the signed message, at most 16384 bytes.
   bytes message = 3;
   // signature is the encoded signature (3309 bytes for ML-DSA-65, 7856 for
-  // SLH-DSA-SHA2-128s).
+  // SLH-DSA-SHA2-128s and SLH-DSA-SHAKE-128s).
   bytes signature = 4;
   // context is the FIPS 204/205 context string, at most 255 bytes. Empty
   // matches the chain's ML-DSA account and validator keys.

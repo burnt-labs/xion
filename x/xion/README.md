@@ -99,9 +99,9 @@ xiond query xion webauthn-authenticate [addr] [challenge] [rp] [credential] [dat
 
 ### Post-quantum signature verification
 
-`/xion.v1.Query/VerifyPQSignature` verifies an ML-DSA-65 (FIPS 204) or SLH-DSA-SHA2-128s (FIPS 205) signature. CosmWasm contracts call it with `QueryRequest::Stargate` (JSON response) or `QueryRequest::Grpc` (protobuf response); both paths are whitelisted. A valid signature authorizes nothing by itself: the calling contract decides what it means.
+`/xion.v1.Query/VerifyPQSignature` verifies an ML-DSA-65 (FIPS 204), SLH-DSA-SHA2-128s or SLH-DSA-SHAKE-128s (FIPS 205) signature. CosmWasm contracts call it with `QueryRequest::Stargate` (JSON response) or `QueryRequest::Grpc` (protobuf response); both paths are whitelisted. A valid signature authorizes nothing by itself: the calling contract decides what it means.
 
-- **Algorithms:** `PQ_SIGNATURE_ALGORITHM_ML_DSA_65` (public key 1,952 bytes, signature 3,309 bytes) and `PQ_SIGNATURE_ALGORITHM_SLH_DSA_SHA2_128S` (public key 32 bytes, signature 7,856 bytes).
+- **Algorithms:** `PQ_SIGNATURE_ALGORITHM_ML_DSA_65` (public key 1,952 bytes, signature 3,309 bytes), `PQ_SIGNATURE_ALGORITHM_SLH_DSA_SHA2_128S` and `PQ_SIGNATURE_ALGORITHM_SLH_DSA_SHAKE_128S` (both: public key 32 bytes, signature 7,856 bytes). A signature made with one SLH-DSA set does not verify under the other. Prefer SHA2-128s unless the signer needs SHAKE: it verifies about 3× faster and costs less gas.
 - **Mode:** pure ML-DSA / pure SLH-DSA with an optional FIPS context string. An empty context is the same check the chain's ML-DSA-65 account and validator keys use. Pre-hash variants are not supported.
 - **Limits:** message ≤ 16,384 bytes, context ≤ 255 bytes, public key ≤ 2,048 bytes, signature ≤ 8,192 bytes.
 - **Result:** `{"verified": true|false}`. Every cryptographic failure (tampered message or signature, wrong-length key or signature, different context) returns `verified: false`.
@@ -112,6 +112,7 @@ xiond query xion webauthn-authenticate [addr] [challenge] [rp] [credential] [dat
 |---|---|---|---|---|---|
 | ML-DSA-65 | 1,000 | 1 | 6,293 | 7,285 | 22,900 |
 | SLH-DSA-SHA2-128s | 2,500 | 1 | 10,420 | 11,412 | 27,027 |
+| SLH-DSA-SHAKE-128s | 7,000 | 1 | 14,920 | 15,912 | 31,527 |
 
 Contract example (Rust, `cosmwasm-std` 2.x, `prost` for the request encoding):
 
@@ -119,7 +120,7 @@ Contract example (Rust, `cosmwasm-std` 2.x, `prost` for the request encoding):
 #[derive(Clone, PartialEq, prost::Message)]
 pub struct QueryVerifyPqSignatureRequest {
     #[prost(int32, tag = "1")]
-    pub algorithm: i32, // 1 = ML-DSA-65, 2 = SLH-DSA-SHA2-128s
+    pub algorithm: i32, // 1 = ML-DSA-65, 2 = SLH-DSA-SHA2-128s, 3 = SLH-DSA-SHAKE-128s
     #[prost(bytes = "vec", tag = "2")]
     pub public_key: Vec<u8>,
     #[prost(bytes = "vec", tag = "3")]

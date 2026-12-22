@@ -16,7 +16,7 @@ import (
 // BenchmarkSecp256k1Anchor it reproduces the base gas rule in the package doc:
 // max(ns/op) / secp256k1 ns/op x 1,000, rounded up to the next 500, floor 1,000.
 func BenchmarkVerify(b *testing.B) {
-	for _, newKey := range []func(testing.TB) keyPair{newMLDSA65, newSLHDSASHA2128s} {
+	for _, newKey := range []func(testing.TB) keyPair{newMLDSA65, newSLHDSASHA2128s, newSLHDSASHAKE128s} {
 		kp := newKey(b)
 		for _, size := range []int{32, 1024, 16384} {
 			msg := make([]byte, size)

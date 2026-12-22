@@ -20,7 +20,8 @@ import (
 )
 
 // acvpFixture is testdata/pq_acvp_sigver.json: the external/pure sigVer test
-// groups for ML-DSA-65 (tgId 3) and SLH-DSA-SHA2-128s (tgId 19) from
+// groups for ML-DSA-65 (tgId 3), SLH-DSA-SHA2-128s (tgId 19) and
+// SLH-DSA-SHAKE-128s (tgId 25) from
 // usnistgov/ACVP-Server at the commit named in "source".
 type acvpFixture struct {
 	Source string `json:"source"`
@@ -65,8 +66,9 @@ func loadVectors(tb testing.TB) []vectorCase {
 	require.NoError(tb, json.Unmarshal(bz, &f))
 
 	algs := map[string]pqverify.Algorithm{
-		"ML_DSA_65":         pqverify.MLDSA65,
-		"SLH_DSA_SHA2_128S": pqverify.SLHDSASHA2128s,
+		"ML_DSA_65":          pqverify.MLDSA65,
+		"SLH_DSA_SHA2_128S":  pqverify.SLHDSASHA2128s,
+		"SLH_DSA_SHAKE_128S": pqverify.SLHDSASHAKE128s,
 	}
 	var out []vectorCase
 	for _, g := range f.Groups {
@@ -100,8 +102,8 @@ func TestNISTSigVerVectors(t *testing.T) {
 			valid++
 		}
 	}
-	require.Len(t, cases, 29, "ML-DSA-65 tgId 3 has 15 cases, SLH-DSA-SHA2-128s tgId 19 has 14")
-	require.Equal(t, 5, valid, "3 valid ML-DSA-65 cases and 2 valid SLH-DSA-SHA2-128s cases")
+	require.Len(t, cases, 43, "ML-DSA-65 tgId 3 has 15 cases, SLH-DSA-SHA2-128s tgId 19 and SLH-DSA-SHAKE-128s tgId 25 have 14 each")
+	require.Equal(t, 7, valid, "3 valid ML-DSA-65 cases and 2 valid cases for each SLH-DSA parameter set")
 	t.Logf("checked %d NIST ACVP sigVer cases (%d valid)", len(cases), valid)
 }
 
@@ -110,10 +112,13 @@ func TestSizesMatchFIPS(t *testing.T) {
 	require.Equal(t, mldsa65.SignatureSize, pqverify.MLDSA65SignatureSize)
 	require.Equal(t, slhdsa.SHA2_128s.Scheme().PublicKeySize(), pqverify.SLHDSASHA2128sPublicKeySize)
 	require.Equal(t, slhdsa.SHA2_128s.Scheme().SignatureSize(), pqverify.SLHDSASHA2128sSignatureSize)
+	require.Equal(t, slhdsa.SHAKE_128s.Scheme().PublicKeySize(), pqverify.SLHDSASHAKE128sPublicKeySize)
+	require.Equal(t, slhdsa.SHAKE_128s.Scheme().SignatureSize(), pqverify.SLHDSASHAKE128sSignatureSize)
 
 	require.LessOrEqual(t, pqverify.MLDSA65PublicKeySize, pqverify.MaxPublicKeySize)
 	require.LessOrEqual(t, pqverify.MLDSA65SignatureSize, pqverify.MaxSignatureSize)
 	require.LessOrEqual(t, pqverify.SLHDSASHA2128sSignatureSize, pqverify.MaxSignatureSize)
+	require.LessOrEqual(t, pqverify.SLHDSASHAKE128sSignatureSize, pqverify.MaxSignatureSize)
 }
 
 // TestSDKKeyParity fails if the query ever diverges from the chain's x/auth
@@ -159,12 +164,20 @@ func newMLDSA65(t testing.TB) keyPair {
 }
 
 func newSLHDSASHA2128s(t testing.TB) keyPair {
-	pk, sk, err := slhdsa.GenerateKey(nil, slhdsa.SHA2_128s)
+	return newSLHDSA(t, pqverify.SLHDSASHA2128s, slhdsa.SHA2_128s)
+}
+
+func newSLHDSASHAKE128s(t testing.TB) keyPair {
+	return newSLHDSA(t, pqverify.SLHDSASHAKE128s, slhdsa.SHAKE_128s)
+}
+
+func newSLHDSA(t testing.TB, alg pqverify.Algorithm, id slhdsa.ID) keyPair {
+	pk, sk, err := slhdsa.GenerateKey(nil, id)
 	require.NoError(t, err)
 	pkb, err := pk.MarshalBinary()
 	require.NoError(t, err)
 	return keyPair{
-		alg: pqverify.SLHDSASHA2128s,
+		alg: alg,
 		pk:  pkb,
 		sign: func(msg, ctx []byte) []byte {
 			sig, err := slhdsa.SignDeterministic(&sk, slhdsa.NewMessage(msg), ctx)
@@ -183,7 +196,7 @@ func flip(b []byte, i int) []byte {
 func TestRejectsWithoutError(t *testing.T) {
 	msg := []byte("xion pq verify")
 	ctx := []byte("xion")
-	for _, kp := range []keyPair{newMLDSA65(t), newSLHDSASHA2128s(t)} {
+	for _, kp := range []keyPair{newMLDSA65(t), newSLHDSASHA2128s(t), newSLHDSASHAKE128s(t)} {
 		sig := kp.sign(msg, ctx)
 		cases := []struct {
 			name           string
@@ -209,6 +222,29 @@ func TestRejectsWithoutError(t *testing.T) {
 				require.Equal(t, tc.want, got)
 			})
 		}
+	}
+}
+
+// TestSLHDSAParameterSetsAreDistinct covers the two SLH-DSA parameter sets,
+// whose keys and signatures have the same lengths: a signature valid under one
+// must not verify under the other.
+func TestSLHDSAParameterSetsAreDistinct(t *testing.T) {
+	msg := []byte("xion pq verify")
+	for _, tc := range []struct {
+		kp    keyPair
+		other pqverify.Algorithm
+	}{
+		{newSLHDSASHA2128s(t), pqverify.SLHDSASHAKE128s},
+		{newSLHDSASHAKE128s(t), pqverify.SLHDSASHA2128s},
+	} {
+		sig := tc.kp.sign(msg, nil)
+		got, err := pqverify.Verify(tc.kp.alg, tc.kp.pk, msg, sig, nil)
+		require.NoError(t, err)
+		require.True(t, got, tc.kp.alg.String())
+
+		got, err = pqverify.Verify(tc.other, tc.kp.pk, msg, sig, nil)
+		require.NoError(t, err)
+		require.False(t, got, "%s signature verified as %s", tc.kp.alg, tc.other)
 	}
 }
 
@@ -262,8 +298,12 @@ func TestGas(t *testing.T) {
 		{pqverify.SLHDSASHA2128s, 32, 7856, 32, 0, 10420},
 		{pqverify.SLHDSASHA2128s, 32, 7856, 1024, 0, 11412},
 		{pqverify.SLHDSASHA2128s, 32, 7856, 16384, 255, 27027},
+		{pqverify.SLHDSASHAKE128s, 32, 7856, 32, 0, 14920},
+		{pqverify.SLHDSASHAKE128s, 32, 7856, 1024, 0, 15912},
+		{pqverify.SLHDSASHAKE128s, 32, 7856, 16384, 255, 31527},
 		{pqverify.MLDSA65, 0, 0, 0, 0, 1000},
 		{pqverify.SLHDSASHA2128s, 0, 0, 0, 0, 2500},
+		{pqverify.SLHDSASHAKE128s, 0, 0, 0, 0, 7000},
 	}
 	for _, tc := range cases {
 		got, err := pqverify.Gas(tc.alg, tc.pk, tc.sig, tc.msg, tc.cx)
@@ -286,9 +326,10 @@ func FuzzVerify(f *testing.F) {
 	f.Add(uint8(0), []byte{}, []byte{}, []byte{}, []byte{})
 	f.Add(uint8(1), []byte{}, []byte{}, []byte{}, []byte{})
 	f.Add(uint8(2), []byte{}, []byte{}, []byte{}, []byte{})
+	f.Add(uint8(3), []byte{}, []byte{}, []byte{}, []byte{})
 
 	f.Fuzz(func(t *testing.T, alg uint8, pk, msg, sig, ctx []byte) {
-		a := pqverify.Algorithm(alg % 4)
+		a := pqverify.Algorithm(alg % 5)
 		got, err := pqverify.Verify(a, pk, msg, sig, ctx)
 		if err != nil {
 			if !errors.Is(err, pqverify.ErrUnsupportedAlgorithm) && !errors.Is(err, pqverify.ErrInputTooLarge) {
