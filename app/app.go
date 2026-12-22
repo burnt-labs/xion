@@ -280,6 +280,9 @@ type WasmApp struct {
 	// jwkFetcher keeps this node's view of the x/jwk trusted issuers' key
 	// sets for its vote extensions. It is nil when [jwk-fetcher] is disabled.
 	jwkFetcher *jwkfetcher.Fetcher
+	// jwkProposal puts agreed x/jwk key-set updates into blocks, checks
+	// them in ProcessProposal and applies them in PreBlocker.
+	jwkProposal *jwkabci.ProposalHandler
 }
 
 // NewWasmApp returns a reference to an initialized WasmApp.
@@ -588,6 +591,16 @@ func NewWasmApp(
 	jwkVoteExt := jwkabci.NewVoteExtHandler(app.JwkKeeper, jwksCache, logger, nil)
 	bApp.SetExtendVoteHandler(jwkVoteExt.ExtendVoteHandler())
 	bApp.SetVerifyVoteExtensionHandler(jwkVoteExt.VerifyVoteExtensionHandler())
+
+	// Proposers inject the key-set updates more than 2/3 of voting power
+	// agreed on at tx index 0; every validator re-tallies them before
+	// accepting the proposal, and PreBlocker applies them. The wrapped
+	// handlers are the SDK defaults for the app's (NoOp) mempool.
+	defaultProposal := baseapp.NewDefaultProposalHandler(bApp.Mempool(), bApp)
+	app.jwkProposal = jwkabci.NewProposalHandler(app.JwkKeeper, app.StakingKeeper,
+		defaultProposal.PrepareProposalHandler(), defaultProposal.ProcessProposalHandler(), logger)
+	bApp.SetPrepareProposal(app.jwkProposal.PrepareProposal())
+	bApp.SetProcessProposal(app.jwkProposal.ProcessProposal())
 
 	app.GlobalFeeKeeper = globalfeekeeper.NewKeeper(
 		appCodec,
@@ -1129,8 +1142,16 @@ func (app *WasmApp) setPostHandler() {
 func (app *WasmApp) Name() string { return app.BaseApp.Name() }
 
 // PreBlocker application updates every pre block
-func (app *WasmApp) PreBlocker(ctx sdk.Context, _ *abci.RequestFinalizeBlock) (*sdk.ResponsePreBlock, error) {
-	return app.ModuleManager.PreBlock(ctx)
+func (app *WasmApp) PreBlocker(ctx sdk.Context, req *abci.RequestFinalizeBlock) (*sdk.ResponsePreBlock, error) {
+	res, err := app.ModuleManager.PreBlock(ctx)
+	if err != nil {
+		return nil, err
+	}
+	// After the module pre-blockers, so an upgrade runs first.
+	if app.jwkProposal != nil {
+		app.jwkProposal.PreBlock(ctx, req)
+	}
+	return res, nil
 }
 
 // BeginBlocker application updates every begin block
