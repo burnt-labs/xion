@@ -29,4 +29,22 @@ var (
 	// KeyAccountAddressPrefix stores the authoritative mapping from a
 	// length-prefixed sender followed by the salt to an AbstractAccount address.
 	KeyAccountAddressPrefix = []byte{0x03}
+
+	// KeyClassicalPolicy stores the chain's classical signature policy.
+	KeyClassicalPolicy = []byte{0x04}
+
+	// KeyGuardianSet stores the set of accounts that can tighten the
+	// classical signature policy.
+	KeyGuardianSet = []byte{0x05}
+
+	// KeyGuardianApprovalPrefix prefixes each guardian's pending approval,
+	// keyed by the guardian's address bytes.
+	KeyGuardianApprovalPrefix = []byte{0x06}
 )
+
+// GuardianApprovalKey is the store key of a guardian's pending approval.
+func GuardianApprovalKey(guardian []byte) []byte {
+	key := make([]byte, 0, len(KeyGuardianApprovalPrefix)+len(guardian))
+	key = append(key, KeyGuardianApprovalPrefix...)
+	return append(key, guardian...)
+}

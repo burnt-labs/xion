@@ -24058,6 +24058,158 @@
                 ]
             }
         },
+        "/abstractaccount/v1/classical_policy": {
+            "get": {
+                "summary": "ClassicalPolicy returns the classical signature policy, the guardian set\nand the pending guardian approvals.",
+                "operationId": "ClassicalPolicy",
+                "responses": {
+                    "200": {
+                        "description": "A successful response.",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "policy": {
+                                            "description": "policy is the current classical signature policy.",
+                                            "type": "object",
+                                            "properties": {
+                                                "smartAccounts": {
+                                                    "description": "smart_accounts applies to AbstractAccount signers.",
+                                                    "type": "string",
+                                                    "enum": [
+                                                        "CLASSICAL_MODE_UNSPECIFIED",
+                                                        "CLASSICAL_MODE_ALLOWED",
+                                                        "CLASSICAL_MODE_ENROLL_ONLY",
+                                                        "CLASSICAL_MODE_FROZEN"
+                                                    ],
+                                                    "default": "CLASSICAL_MODE_UNSPECIFIED"
+                                                },
+                                                "baseAccounts": {
+                                                    "description": "base_accounts applies to every other signer.",
+                                                    "type": "string",
+                                                    "enum": [
+                                                        "CLASSICAL_MODE_UNSPECIFIED",
+                                                        "CLASSICAL_MODE_ALLOWED",
+                                                        "CLASSICAL_MODE_ENROLL_ONLY",
+                                                        "CLASSICAL_MODE_FROZEN"
+                                                    ],
+                                                    "default": "CLASSICAL_MODE_UNSPECIFIED"
+                                                }
+                                            }
+                                        },
+                                        "guardianSet": {
+                                            "description": "guardian_set is the current guardian set.",
+                                            "type": "object",
+                                            "properties": {
+                                                "guardians": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "string"
+                                                    },
+                                                    "description": "guardians are bech32 addresses, unique and sorted ascending. Empty means\nno guardians."
+                                                },
+                                                "threshold": {
+                                                    "type": "integer",
+                                                    "format": "int64",
+                                                    "description": "threshold is the number of matching approvals that applies a target."
+                                                },
+                                                "approvalTtl": {
+                                                    "type": "string",
+                                                    "description": "approval_ttl is how long an approval counts after it was submitted."
+                                                }
+                                            }
+                                        },
+                                        "approvals": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "guardian": {
+                                                        "type": "string",
+                                                        "description": "guardian is the approving guardian's address."
+                                                    },
+                                                    "target": {
+                                                        "description": "target is the policy the guardian approves.",
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "smartAccounts": {
+                                                                "description": "smart_accounts applies to AbstractAccount signers.",
+                                                                "type": "string",
+                                                                "enum": [
+                                                                    "CLASSICAL_MODE_UNSPECIFIED",
+                                                                    "CLASSICAL_MODE_ALLOWED",
+                                                                    "CLASSICAL_MODE_ENROLL_ONLY",
+                                                                    "CLASSICAL_MODE_FROZEN"
+                                                                ],
+                                                                "default": "CLASSICAL_MODE_UNSPECIFIED"
+                                                            },
+                                                            "baseAccounts": {
+                                                                "description": "base_accounts applies to every other signer.",
+                                                                "type": "string",
+                                                                "enum": [
+                                                                    "CLASSICAL_MODE_UNSPECIFIED",
+                                                                    "CLASSICAL_MODE_ALLOWED",
+                                                                    "CLASSICAL_MODE_ENROLL_ONLY",
+                                                                    "CLASSICAL_MODE_FROZEN"
+                                                                ],
+                                                                "default": "CLASSICAL_MODE_UNSPECIFIED"
+                                                            }
+                                                        }
+                                                    },
+                                                    "submittedAt": {
+                                                        "type": "string",
+                                                        "format": "date-time",
+                                                        "description": "submitted_at is the block time of the approval."
+                                                    }
+                                                },
+                                                "description": "GuardianApproval is one guardian's pending approval of a stricter policy."
+                                            },
+                                            "description": "approvals are the pending guardian approvals."
+                                        }
+                                    },
+                                    "description": "QueryClassicalPolicyResponse is the response type for the\nQuery/ClassicalPolicy RPC method."
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "An unexpected error response.",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "code": {
+                                            "type": "integer",
+                                            "format": "int32"
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "details": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "@type": {
+                                                        "type": "string"
+                                                    }
+                                                },
+                                                "additionalProperties": {}
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "tags": [
+                    "AbstractAccount"
+                ]
+            }
+        },
         "/abstractaccount/v1/params": {
             "get": {
                 "summary": "Params queries the module's parameters.",
@@ -45580,6 +45732,110 @@
                 },
                 "title": "VKeyWithID combines a verification key with its ID"
             },
+            "abstractaccount.v1.ClassicalMode": {
+                "type": "string",
+                "enum": [
+                    "CLASSICAL_MODE_UNSPECIFIED",
+                    "CLASSICAL_MODE_ALLOWED",
+                    "CLASSICAL_MODE_ENROLL_ONLY",
+                    "CLASSICAL_MODE_FROZEN"
+                ],
+                "default": "CLASSICAL_MODE_UNSPECIFIED",
+                "description": "ClassicalMode is how the chain treats signatures that rest on elliptic\ncurves, RSA or pairings. Numeric order is strictness order.\n\n - CLASSICAL_MODE_UNSPECIFIED: CLASSICAL_MODE_UNSPECIFIED is never valid in stored state.\n - CLASSICAL_MODE_ALLOWED: CLASSICAL_MODE_ALLOWED accepts classical signatures.\n - CLASSICAL_MODE_ENROLL_ONLY: CLASSICAL_MODE_ENROLL_ONLY is reserved: a classical signature may only\nenroll a post-quantum key. It cannot be set until enrollment exists.\n - CLASSICAL_MODE_FROZEN: CLASSICAL_MODE_FROZEN rejects every classical signature."
+            },
+            "abstractaccount.v1.ClassicalPolicy": {
+                "type": "object",
+                "properties": {
+                    "smartAccounts": {
+                        "description": "smart_accounts applies to AbstractAccount signers.",
+                        "type": "string",
+                        "enum": [
+                            "CLASSICAL_MODE_UNSPECIFIED",
+                            "CLASSICAL_MODE_ALLOWED",
+                            "CLASSICAL_MODE_ENROLL_ONLY",
+                            "CLASSICAL_MODE_FROZEN"
+                        ],
+                        "default": "CLASSICAL_MODE_UNSPECIFIED"
+                    },
+                    "baseAccounts": {
+                        "description": "base_accounts applies to every other signer.",
+                        "type": "string",
+                        "enum": [
+                            "CLASSICAL_MODE_UNSPECIFIED",
+                            "CLASSICAL_MODE_ALLOWED",
+                            "CLASSICAL_MODE_ENROLL_ONLY",
+                            "CLASSICAL_MODE_FROZEN"
+                        ],
+                        "default": "CLASSICAL_MODE_UNSPECIFIED"
+                    }
+                },
+                "description": "ClassicalPolicy holds the classical mode for each account class."
+            },
+            "abstractaccount.v1.GuardianApproval": {
+                "type": "object",
+                "properties": {
+                    "guardian": {
+                        "type": "string",
+                        "description": "guardian is the approving guardian's address."
+                    },
+                    "target": {
+                        "description": "target is the policy the guardian approves.",
+                        "type": "object",
+                        "properties": {
+                            "smartAccounts": {
+                                "description": "smart_accounts applies to AbstractAccount signers.",
+                                "type": "string",
+                                "enum": [
+                                    "CLASSICAL_MODE_UNSPECIFIED",
+                                    "CLASSICAL_MODE_ALLOWED",
+                                    "CLASSICAL_MODE_ENROLL_ONLY",
+                                    "CLASSICAL_MODE_FROZEN"
+                                ],
+                                "default": "CLASSICAL_MODE_UNSPECIFIED"
+                            },
+                            "baseAccounts": {
+                                "description": "base_accounts applies to every other signer.",
+                                "type": "string",
+                                "enum": [
+                                    "CLASSICAL_MODE_UNSPECIFIED",
+                                    "CLASSICAL_MODE_ALLOWED",
+                                    "CLASSICAL_MODE_ENROLL_ONLY",
+                                    "CLASSICAL_MODE_FROZEN"
+                                ],
+                                "default": "CLASSICAL_MODE_UNSPECIFIED"
+                            }
+                        }
+                    },
+                    "submittedAt": {
+                        "type": "string",
+                        "format": "date-time",
+                        "description": "submitted_at is the block time of the approval."
+                    }
+                },
+                "description": "GuardianApproval is one guardian's pending approval of a stricter policy."
+            },
+            "abstractaccount.v1.GuardianSet": {
+                "type": "object",
+                "properties": {
+                    "guardians": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "description": "guardians are bech32 addresses, unique and sorted ascending. Empty means\nno guardians."
+                    },
+                    "threshold": {
+                        "type": "integer",
+                        "format": "int64",
+                        "description": "threshold is the number of matching approvals that applies a target."
+                    },
+                    "approvalTtl": {
+                        "type": "string",
+                        "description": "approval_ttl is how long an approval counts after it was submitted."
+                    }
+                },
+                "description": "GuardianSet is the set of accounts that can tighten the classical policy."
+            },
             "abstractaccount.v1.Params": {
                 "type": "object",
                 "properties": {
@@ -45630,6 +45886,109 @@
                     }
                 },
                 "description": "QueryAccountAddressResponse contains the stable address and whether an\nAbstractAccount is already registered for the namespace."
+            },
+            "abstractaccount.v1.QueryClassicalPolicyResponse": {
+                "type": "object",
+                "properties": {
+                    "policy": {
+                        "description": "policy is the current classical signature policy.",
+                        "type": "object",
+                        "properties": {
+                            "smartAccounts": {
+                                "description": "smart_accounts applies to AbstractAccount signers.",
+                                "type": "string",
+                                "enum": [
+                                    "CLASSICAL_MODE_UNSPECIFIED",
+                                    "CLASSICAL_MODE_ALLOWED",
+                                    "CLASSICAL_MODE_ENROLL_ONLY",
+                                    "CLASSICAL_MODE_FROZEN"
+                                ],
+                                "default": "CLASSICAL_MODE_UNSPECIFIED"
+                            },
+                            "baseAccounts": {
+                                "description": "base_accounts applies to every other signer.",
+                                "type": "string",
+                                "enum": [
+                                    "CLASSICAL_MODE_UNSPECIFIED",
+                                    "CLASSICAL_MODE_ALLOWED",
+                                    "CLASSICAL_MODE_ENROLL_ONLY",
+                                    "CLASSICAL_MODE_FROZEN"
+                                ],
+                                "default": "CLASSICAL_MODE_UNSPECIFIED"
+                            }
+                        }
+                    },
+                    "guardianSet": {
+                        "description": "guardian_set is the current guardian set.",
+                        "type": "object",
+                        "properties": {
+                            "guardians": {
+                                "type": "array",
+                                "items": {
+                                    "type": "string"
+                                },
+                                "description": "guardians are bech32 addresses, unique and sorted ascending. Empty means\nno guardians."
+                            },
+                            "threshold": {
+                                "type": "integer",
+                                "format": "int64",
+                                "description": "threshold is the number of matching approvals that applies a target."
+                            },
+                            "approvalTtl": {
+                                "type": "string",
+                                "description": "approval_ttl is how long an approval counts after it was submitted."
+                            }
+                        }
+                    },
+                    "approvals": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "guardian": {
+                                    "type": "string",
+                                    "description": "guardian is the approving guardian's address."
+                                },
+                                "target": {
+                                    "description": "target is the policy the guardian approves.",
+                                    "type": "object",
+                                    "properties": {
+                                        "smartAccounts": {
+                                            "description": "smart_accounts applies to AbstractAccount signers.",
+                                            "type": "string",
+                                            "enum": [
+                                                "CLASSICAL_MODE_UNSPECIFIED",
+                                                "CLASSICAL_MODE_ALLOWED",
+                                                "CLASSICAL_MODE_ENROLL_ONLY",
+                                                "CLASSICAL_MODE_FROZEN"
+                                            ],
+                                            "default": "CLASSICAL_MODE_UNSPECIFIED"
+                                        },
+                                        "baseAccounts": {
+                                            "description": "base_accounts applies to every other signer.",
+                                            "type": "string",
+                                            "enum": [
+                                                "CLASSICAL_MODE_UNSPECIFIED",
+                                                "CLASSICAL_MODE_ALLOWED",
+                                                "CLASSICAL_MODE_ENROLL_ONLY",
+                                                "CLASSICAL_MODE_FROZEN"
+                                            ],
+                                            "default": "CLASSICAL_MODE_UNSPECIFIED"
+                                        }
+                                    }
+                                },
+                                "submittedAt": {
+                                    "type": "string",
+                                    "format": "date-time",
+                                    "description": "submitted_at is the block time of the approval."
+                                }
+                            },
+                            "description": "GuardianApproval is one guardian's pending approval of a stricter policy."
+                        },
+                        "description": "approvals are the pending guardian approvals."
+                    }
+                },
+                "description": "QueryClassicalPolicyResponse is the response type for the\nQuery/ClassicalPolicy RPC method."
             },
             "abstractaccount.v1.QueryParamsResponse": {
                 "type": "object",
