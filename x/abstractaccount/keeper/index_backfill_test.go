@@ -137,6 +137,31 @@ func TestBackfillIndexesExistingAccounts(t *testing.T) {
 	require.Equal(t, state, k.GetAuthenticatorIndexState(ctx))
 }
 
+// A sweep reads the same amount whatever other state the contracts hold. The
+// gas meter charges every key read.
+func TestBackfillReadsDoNotGrowWithOtherContractState(t *testing.T) {
+	app := xionapp.Setup(t)
+	ctx := app.NewContext(false)
+	k := app.AbstractAccountKeeper
+	raw := `{"Jwt":{"aud":"backfill","sub":"bounded"}}`
+	account := newUnindexedAbstractAccount(app, ctx, map[uint8]string{0: raw})
+
+	sweep := func() storetypes.Gas {
+		// Each sweep runs on its own branch, so both do the same writes.
+		ctx, _ := ctx.CacheContext()
+		ctx = ctx.WithGasMeter(storetypes.NewInfiniteGasMeter())
+		k.StartAuthenticatorIndexBackfill(ctx)
+		require.NoError(t, k.RunAuthenticatorIndexBackfill(ctx, types.IndexBackfillVisitsPerBlock))
+		gas := ctx.GasMeter().GasConsumed()
+		require.Equal(t, types.AuthenticatorIndexState_STATUS_COMPLETE, k.GetAuthenticatorIndexState(ctx).Status)
+		require.Equal(t, []types.AccountAuthenticatorRef{ref(account, 0)}, accountsByAuthenticator(t, k, ctx, raw))
+		return gas
+	}
+	before := sweep()
+	setOtherContractState(app, ctx, account, 20_000)
+	require.Equal(t, before, sweep())
+}
+
 // indexEntriesOf returns the forward entries of one account.
 func indexEntriesOf(t *testing.T, app *xionapp.WasmApp, ctx sdk.Context, account sdk.AccAddress) [][]byte {
 	t.Helper()
