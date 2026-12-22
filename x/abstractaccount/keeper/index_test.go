@@ -1,10 +1,13 @@
 package keeper_test
 
 import (
+	"crypto/ecdh"
+	"crypto/elliptic"
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"math/big"
 	"os"
 	"testing"
 	"time"
@@ -264,6 +267,42 @@ func TestReconcileAccountIndexFollowsTheContract(t *testing.T) {
 	store.Set(forwardKey(account, 9), []byte("short"))
 	require.NoError(t, k.ReconcileAccountIndex(ctx, account))
 	require.False(t, store.Has(forwardKey(account, 9)))
+}
+
+// TestIndexFindsSecp256R1KeysInEveryEncoding: an account that stores its
+// P-256 key in compact form (0x05, the smaller y root) is found by the
+// compressed, uncompressed and compact forms of that key, as the verifier
+// treats all three as the same key.
+func TestIndexFindsSecp256R1KeysInEveryEncoding(t *testing.T) {
+	app := xionapp.Setup(t)
+	ctx := app.NewContext(false)
+	k := app.AbstractAccountKeeper
+	account := xionapp.RandomAccAddress()
+
+	priv, err := ecdh.P256().GenerateKey(nil)
+	require.NoError(t, err)
+	pub := priv.PublicKey().Bytes()
+	curve := elliptic.P256()
+	x := new(big.Int).SetBytes(pub[1:33])
+	y := new(big.Int).SetBytes(pub[33:])
+	if other := new(big.Int).Sub(curve.Params().P, y); other.Cmp(y) < 0 {
+		y = other
+	}
+	compressed := elliptic.MarshalCompressed(curve, x, y)
+	uncompressed := make([]byte, 65)
+	uncompressed[0] = 0x04
+	x.FillBytes(uncompressed[1:33])
+	y.FillBytes(uncompressed[33:])
+	compact := append([]byte{0x05}, compressed[1:]...)
+	r1 := func(pub []byte) string {
+		return fmt.Sprintf(`{"Secp256R1":{"pubkey":%q}}`, base64.StdEncoding.EncodeToString(pub))
+	}
+
+	setContractAuthenticator(app, ctx, account, 2, r1(compact))
+	require.NoError(t, k.ReconcileAccountIndex(ctx, account))
+	for name, pub := range map[string][]byte{"compressed": compressed, "uncompressed": uncompressed, "compact": compact} {
+		require.Equal(t, []types.AccountAuthenticatorRef{ref(account, 2)}, accountsByAuthenticator(t, k, ctx, r1(pub)), name)
+	}
 }
 
 func TestReconcileAccountIndexKeepsTheIndexOnUnreadableState(t *testing.T) {
