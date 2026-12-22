@@ -66,6 +66,9 @@ func VerifyBeforeTx(in Input, lookup Lookup, reg *Registry) Verdict {
 
 	// 5. the kind's verification
 	verdict := Verdict{Kind: a.Kind, AuthenticatorID: id, Gas: v.Gas(a, sig)}
+	if g, ok := v.(SignBytesGasVerifier); ok {
+		verdict.Gas = g.GasForSignBytes(a, sig, in.SignBytes)
+	}
 	outcome, reason := v.Verify(in, a, sig)
 	switch outcome {
 	case OutcomeAccept:

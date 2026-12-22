@@ -57,9 +57,14 @@ func ParseAndValidateRevokeDkimMsg(signer, domain, privKeyStr string) (*types.Ms
 
 func MsgRevokeDkimPubKey() *cobra.Command {
 	cmd := &cobra.Command{
-		Use:     "revoke-dkim <domain> <priv_key>",
-		Short:   "Revoke a Dkim pubkey without governance.",
-		Long:    "Revoke a Dkim pubkey without governance. The private key is a PEM encoded private key without the headers and must be a contiguous string with no new line character.",
+		Use:   "revoke-dkim <domain> <priv_key>",
+		Short: "Build a governance message that revokes a Dkim pubkey.",
+		Long: `Build a MsgRevokeDkimPubKey. Revocation is governance-only: the chain rejects the message unless its signer is the module authority (the gov module account).
+The private key is a PEM encoded private key without the headers and must be a contiguous string with no new line character.
+
+To revoke, generate the message with the gov module address as --from and --generate-only, then put it in a proposal:
+  $ xiond tx dkim revoke-dkim example.com <priv_key> --from <gov_module_address> --generate-only
+  $ xiond tx gov submit-proposal proposal.json --from <key>`,
 		Aliases: []string{"rdkim"},
 		Args:    cobra.ExactArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
