@@ -267,6 +267,11 @@ func (q Querier) ProofVerifyUltraHonk(c context.Context, req *types.QueryVerifyU
 		}
 	}
 
+	// Keys already in state may predate the current admission checks.
+	if err := types.ValidateUltraHonkVKey(vkey.KeyBytes); err != nil {
+		return nil, err
+	}
+
 	numChunks := len(publicInputs) / barretenberg.FieldElementSize
 	chunks := make([][]byte, numChunks)
 	for i := 0; i < numChunks; i++ {

@@ -33,6 +33,9 @@ type HandlerOptions struct {
 	GlobalFeeKeeper       *globalfeekeeper.Keeper
 	StakingKeeper         *stakingkeeper.Keeper
 	AbstractAccountKeeper aakeeper.Keeper
+	// BypassPrecheck holds the lookups the globalfee decorator uses to reject
+	// zero-fee bypass transactions whose messages cannot succeed.
+	BypassPrecheck globalfeeante.BypassPrecheckKeepers
 }
 
 func NewAnteHandler(options HandlerOptions) (sdk.AnteHandler, error) {
@@ -57,6 +60,9 @@ func NewAnteHandler(options HandlerOptions) (sdk.AnteHandler, error) {
 	if options.TXCounterStoreService == nil {
 		return nil, errorsmod.Wrap(sdkerrors.ErrLogic, "wasm store service is required for ante builder")
 	}
+	if err := options.BypassPrecheck.Validate(); err != nil {
+		return nil, errorsmod.Wrap(sdkerrors.ErrLogic, err.Error())
+	}
 
 	anteDecorators := []sdk.AnteDecorator{
 		ante.NewSetUpContextDecorator(), // outermost AnteDecorator. SetUpContext must be called first
@@ -71,7 +77,7 @@ func NewAnteHandler(options HandlerOptions) (sdk.AnteHandler, error) {
 				panic(err)
 			}
 			return bondDenom
-		}),
+		}).WithBypassPrecheck(options.BypassPrecheck),
 
 		// validation checks
 		ante.NewValidateBasicDecorator(),

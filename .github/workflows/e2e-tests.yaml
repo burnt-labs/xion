@@ -18,7 +18,9 @@ jobs:
         arch: [amd64]
         test:
           - { dir: "abstract-account", type: "AA" }
-          - { dir: "app", type: "AppGenesisExportImport" }
+          - { dir: "app", type: "AppConsensusKeyRotation$", timeout: "20m" }
+          - { dir: "app", type: "AppConsensusKeyRotationOnReleasedImage$", timeout: "20m" }
+          - { dir: "app", type: "GenesisExportImport$" }
           - { dir: "app", type: "AppGovernance" }
           - { dir: "app", type: "AppMint" }
           - { dir: "app", type: "AppSendPlatformFee" }
@@ -60,6 +62,7 @@ jobs:
           - { dir: "xion", type: "XionMinFeeMemPool" }
           - { dir: "xion", type: "XionMinFeeMultiMessage" }
           - { dir: "xion", type: "XionPlatform" }
+          - { dir: "xion", type: "XionPQVerifyQuery" }
           - { dir: "zk", type: "ZKAddAuthenticators$" }
           - { dir: "zk", type: "ZKParamsAndVKeyUploads$" }
           - { dir: "zk", type: "ZKUltraHonkVKeyAndProofVerification$" }
@@ -112,6 +115,7 @@ jobs:
           # instead of whatever GitHub marks as the latest release, and fail rather
           # than skip if it already contains the upgrade. Keep it on the release the
           # networks run before this line's upgrade (v34 for the v35 upgrade).
+          # AppConsensusKeyRotationOnReleasedImage also runs on it.
           XION_FROM_IMAGE: ghcr.io/burnt-labs/xion/xion:34.0.0
           # The upgrade tests look up the latest release on api.github.com; unauthenticated
           # calls from shared runner IPs hit the per-IP rate limit and fail with 403.
