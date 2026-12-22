@@ -46,5 +46,5 @@ func (passkeyVerifier) Verify(in Input, a Authenticator, sig []byte) (Outcome, R
 
 // Gas is the verify query's charge for the same request.
 func (passkeyVerifier) Gas(a Authenticator, sig []byte) uint64 {
-	return xiontypes.WebAuthnVerifyGas(len(sig), len(a.Passkey))
+	return xiontypes.WebAuthnVerifyGas(len(sig), a.Passkey)
 }

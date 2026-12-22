@@ -24,6 +24,9 @@ func TestAuthenticatorsProduceVerifiableAssertions(t *testing.T) {
 		"ES256 random": webauthntest.NewES256(t, nil),
 		"ES256 seeded": webauthntest.NewES256(t, []byte("seed")),
 		"RS256":        webauthntest.NewRS256(t, 2048),
+		"RS256 e=3":    webauthntest.NewRS256WithExponent(t, 2048, 3),
+		"ES384":        webauthntest.NewES384(t),
+		"ES512":        webauthntest.NewES512(t),
 		"EdDSA":        webauthntest.NewEdDSA(t),
 	} {
 		t.Run(name, func(t *testing.T) {
