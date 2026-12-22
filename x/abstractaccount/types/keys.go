@@ -60,6 +60,17 @@ var (
 // sweep visits at the end of each block.
 const IndexBackfillVisitsPerBlock = 1000
 
+// IndexBackfillAccountReadGas is the most store gas the sweep spends reading
+// one account's authenticators. An account that needs more is skipped: about
+// 1.6 MB of entries, over twice what 256 ML-DSA-65 authenticators take. A
+// later transaction that changes its authenticators still indexes it.
+const IndexBackfillAccountReadGas = 5_000_000
+
+// IndexBackfillBlockReadGas is the store gas for reading authenticators after
+// which the sweep leaves the rest of its accounts to the next block. The last
+// account read can take the total past it by IndexBackfillAccountReadGas.
+const IndexBackfillBlockReadGas = 20_000_000
+
 // GuardianApprovalKey is the store key of a guardian's pending approval.
 func GuardianApprovalKey(guardian []byte) []byte {
 	key := make([]byte, 0, len(KeyGuardianApprovalPrefix)+len(guardian))
