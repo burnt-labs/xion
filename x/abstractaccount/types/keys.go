@@ -29,4 +29,40 @@ var (
 	// KeyAccountAddressPrefix stores the authoritative mapping from a
 	// length-prefixed sender followed by the salt to an AbstractAccount address.
 	KeyAccountAddressPrefix = []byte{0x03}
+
+	// KeyClassicalPolicy stores the chain's classical signature policy.
+	KeyClassicalPolicy = []byte{0x04}
+
+	// KeyGuardianSet stores the set of accounts that can tighten the
+	// classical signature policy.
+	KeyGuardianSet = []byte{0x05}
+
+	// KeyGuardianApprovalPrefix prefixes each guardian's pending approval,
+	// keyed by the guardian's address bytes.
+	KeyGuardianApprovalPrefix = []byte{0x06}
+
+	// KeyAuthenticatorIndexPrefix prefixes the authenticator to account
+	// index: RefKey(32) ‖ len(address)(1) ‖ address ‖ authenticator id(1),
+	// with an empty value.
+	KeyAuthenticatorIndexPrefix = []byte{0x07}
+
+	// KeyAccountAuthenticatorPrefix prefixes the account to authenticator
+	// index: len(address)(1) ‖ address ‖ authenticator id(1), with the RefKey
+	// as the value.
+	KeyAccountAuthenticatorPrefix = []byte{0x08}
+
+	// KeyAuthenticatorIndexState stores the progress of the sweep that
+	// indexes the authenticators of existing accounts.
+	KeyAuthenticatorIndexState = []byte{0x09}
 )
+
+// IndexBackfillVisitsPerBlock is the number of x/auth accounts the index
+// sweep visits at the end of each block.
+const IndexBackfillVisitsPerBlock = 1000
+
+// GuardianApprovalKey is the store key of a guardian's pending approval.
+func GuardianApprovalKey(guardian []byte) []byte {
+	key := make([]byte, 0, len(KeyGuardianApprovalPrefix)+len(guardian))
+	key = append(key, KeyGuardianApprovalPrefix...)
+	return append(key, guardian...)
+}

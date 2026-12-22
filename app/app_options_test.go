@@ -18,6 +18,8 @@ import (
 	bam "github.com/cosmos/cosmos-sdk/baseapp"
 	"github.com/cosmos/cosmos-sdk/client/flags"
 	simtestutil "github.com/cosmos/cosmos-sdk/testutil/sims"
+
+	aa "github.com/burnt-labs/xion/x/abstractaccount"
 )
 
 func TestNewWasmAppRejectsInvalidWasmConfig(t *testing.T) {
@@ -96,4 +98,39 @@ func TestCloseReportsSnapshotStoreFailure(t *testing.T) {
 	// fail, and that failure must surface instead of being swallowed.
 	require.NoError(t, snapshotDB.Close())
 	require.Error(t, gapp.Close())
+}
+
+func TestNewWasmAppRejectsUnknownShadowMode(t *testing.T) {
+	opts := simtestutil.AppOptionsMap{
+		flags.FlagHome:                  t.TempDir(),
+		FlagAbstractAccountShadowVerify: "always",
+	}
+
+	message := panicMessage(t, func() {
+		NewWasmApp(log.NewNopLogger(), dbm.NewMemDB(), true, opts, nil)
+	})
+	require.Contains(t, message, "error while reading abstractaccount config")
+	require.Contains(t, message, "invalid native verifier configuration")
+}
+
+func TestNewWasmAppShadowVerifier(t *testing.T) {
+	for mode, want := range map[string]aa.ShadowMode{
+		"":               aa.ShadowCheck, // absent: the default
+		"check":          aa.ShadowCheck,
+		"check+finalize": aa.ShadowCheckFinalize,
+	} {
+		opts := simtestutil.AppOptionsMap{flags.FlagHome: t.TempDir()}
+		if mode != "" {
+			opts[FlagAbstractAccountShadowVerify] = mode
+		}
+		gapp := NewWasmApp(log.NewNopLogger(), dbm.NewMemDB(), true, opts, nil)
+		require.NotNil(t, gapp.AbstractAccountShadow(), "mode %q", mode)
+		require.Equal(t, want, gapp.AbstractAccountShadow().Mode())
+		require.NoError(t, gapp.Close())
+	}
+
+	gapp := NewWasmApp(log.NewNopLogger(), dbm.NewMemDB(), true,
+		simtestutil.AppOptionsMap{flags.FlagHome: t.TempDir(), FlagAbstractAccountShadowVerify: "off"}, nil)
+	require.Nil(t, gapp.AbstractAccountShadow(), "off installs no observer")
+	require.NoError(t, gapp.Close())
 }

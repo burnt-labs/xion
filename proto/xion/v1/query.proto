@@ -20,6 +20,11 @@ service Query {
   // PlatformMinimum queries the platform minimum fees
   rpc PlatformMinimum(QueryPlatformMinimumRequest)
       returns (QueryPlatformMinimumResponse) {}
+  // VerifyPQSignature verifies a post-quantum (ML-DSA-65 or SLH-DSA-SHA2-128s)
+  // signature in pure mode. It charges gas before verifying and does not grant
+  // any permission; callers decide what a valid signature authorizes.
+  rpc VerifyPQSignature(QueryVerifyPQSignatureRequest)
+      returns (QueryVerifyPQSignatureResponse) {}
 }
 
 // QueryWebAuthNVerifyRegisterRequest is the request type for WebAuthN
@@ -84,4 +89,38 @@ message QueryPlatformMinimumResponse {
     (gogoproto.nullable) = false,
     (gogoproto.castrepeated) = "github.com/cosmos/cosmos-sdk/types.Coins"
   ];
+}
+
+// PQSignatureAlgorithm selects the signature scheme for VerifyPQSignature.
+enum PQSignatureAlgorithm {
+  // PQ_SIGNATURE_ALGORITHM_UNSPECIFIED is rejected.
+  PQ_SIGNATURE_ALGORITHM_UNSPECIFIED = 0;
+  // PQ_SIGNATURE_ALGORITHM_ML_DSA_65 is ML-DSA-65 (FIPS 204), pure mode.
+  PQ_SIGNATURE_ALGORITHM_ML_DSA_65 = 1;
+  // PQ_SIGNATURE_ALGORITHM_SLH_DSA_SHA2_128S is SLH-DSA-SHA2-128s (FIPS 205),
+  // pure mode.
+  PQ_SIGNATURE_ALGORITHM_SLH_DSA_SHA2_128S = 2;
+}
+
+// QueryVerifyPQSignatureRequest is the request type for VerifyPQSignature.
+message QueryVerifyPQSignatureRequest {
+  // algorithm is the signature scheme.
+  PQSignatureAlgorithm algorithm = 1;
+  // public_key is the encoded public key (1952 bytes for ML-DSA-65, 32 for
+  // SLH-DSA-SHA2-128s).
+  bytes public_key = 2;
+  // message is the signed message, at most 16384 bytes.
+  bytes message = 3;
+  // signature is the encoded signature (3309 bytes for ML-DSA-65, 7856 for
+  // SLH-DSA-SHA2-128s).
+  bytes signature = 4;
+  // context is the FIPS 204/205 context string, at most 255 bytes. Empty
+  // matches the chain's ML-DSA account and validator keys.
+  bytes context = 5;
+}
+
+// QueryVerifyPQSignatureResponse is the response type for VerifyPQSignature.
+message QueryVerifyPQSignatureResponse {
+  // verified is true only if the signature is valid for the inputs.
+  bool verified = 1;
 }
