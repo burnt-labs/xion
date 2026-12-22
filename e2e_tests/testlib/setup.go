@@ -109,13 +109,19 @@ func DockerSetup(t *testing.T) (*client.Client, string) {
 
 // BuildXionChainWithSpec builds a Xion chain using a chain spec
 func BuildXionChainWithSpec(t *testing.T, spec *interchaintest.ChainSpec) *cosmos.CosmosChain {
+	client, network := DockerSetup(t)
+	return BuildXionChainOnNetwork(t, spec, client, network)
+}
+
+// BuildXionChainOnNetwork builds a Xion chain on a Docker network the test
+// already set up with DockerSetup, for tests that start their own containers
+// (such as a JWKS server) on that network before the chain.
+func BuildXionChainOnNetwork(t *testing.T, spec *interchaintest.ChainSpec, client *client.Client, network string) *cosmos.CosmosChain {
 	ctx := t.Context()
 
 	chains := interchaintest.CreateChainsWithChainSpecs(t, []*interchaintest.ChainSpec{spec})
 
 	xion := chains[0].(*cosmos.CosmosChain)
-
-	client, network := DockerSetup(t)
 
 	// Prep Interchain
 	ic := interchaintest.NewInterchain().
