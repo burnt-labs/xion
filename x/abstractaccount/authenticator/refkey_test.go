@@ -2,11 +2,13 @@ package authenticator_test
 
 import (
 	"crypto/ecdh"
+	"crypto/elliptic"
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"math/big"
 	"testing"
 
 	"github.com/decred/dcrd/dcrec/secp256k1/v4"
@@ -59,17 +61,51 @@ func TestRefKeySecp256K1EncodingsAgree(t *testing.T) {
 	require.NotEqual(t, a, mustRefKey(t, fmt.Sprintf(`{"Secp256K1":{"pubkey":%q}}`, b64(other.PubKey().SerializeCompressed()))))
 }
 
-func TestRefKeySecp256R1EncodingsAgree(t *testing.T) {
+// p256Encodings returns the compressed, uncompressed and compact (0x05)
+// encodings of a fresh P-256 point whose y is the smaller root, and the
+// compressed encoding of the other point with the same x.
+func p256Encodings(t *testing.T) (compressed, uncompressed, compact, mirrored []byte) {
+	t.Helper()
 	priv, err := ecdh.P256().GenerateKey(nil)
 	require.NoError(t, err)
-	uncompressed := priv.PublicKey().Bytes()
-	require.Len(t, uncompressed, 65)
-	compressed := append([]byte{0x02 | uncompressed[64]&1}, uncompressed[1:33]...)
+	pub := priv.PublicKey().Bytes()
+	require.Len(t, pub, 65)
+	curve := elliptic.P256()
+	x := new(big.Int).SetBytes(pub[1:33])
+	y := new(big.Int).SetBytes(pub[33:])
+	other := new(big.Int).Sub(curve.Params().P, y)
+	if other.Cmp(y) < 0 {
+		y, other = other, y
+	}
+	compressed = elliptic.MarshalCompressed(curve, x, y)
+	uncompressed = make([]byte, 65)
+	uncompressed[0] = 0x04
+	x.FillBytes(uncompressed[1:33])
+	y.FillBytes(uncompressed[33:])
+	compact = append([]byte{0x05}, compressed[1:]...)
+	return compressed, uncompressed, compact, elliptic.MarshalCompressed(curve, x, other)
+}
 
-	a := mustRefKey(t, fmt.Sprintf(`{"Secp256R1":{"pubkey":%q}}`, b64(compressed)))
-	b := mustRefKey(t, fmt.Sprintf(`{"Secp256R1":{"pubkey":%q}}`, b64(uncompressed)))
-	require.Equal(t, a, b)
-	require.Equal(t, compressed, authenticator.CanonicalIdentifier(authenticator.Authenticator{Kind: "Secp256R1", PubKey: uncompressed}))
+// p256X1 is tag ‖ x for x = 1.
+func p256X1(tag byte) []byte {
+	out := make([]byte, 33)
+	out[0], out[32] = tag, 1
+	return out
+}
+
+func TestRefKeySecp256R1EncodingsAgree(t *testing.T) {
+	compressed, uncompressed, compact, mirrored := p256Encodings(t)
+	r1 := func(pub []byte) string { return fmt.Sprintf(`{"Secp256R1":{"pubkey":%q}}`, b64(pub)) }
+
+	want := mustRefKey(t, r1(compressed))
+	require.Equal(t, want, mustRefKey(t, r1(uncompressed)))
+	require.Equal(t, want, mustRefKey(t, r1(compact)))
+	for _, pub := range [][]byte{compressed, uncompressed, compact} {
+		require.Equal(t, compressed, authenticator.CanonicalIdentifier(authenticator.Authenticator{Kind: "Secp256R1", PubKey: pub}))
+	}
+
+	// The compact form names the smaller root only, never the other point.
+	require.NotEqual(t, want, mustRefKey(t, r1(mirrored)))
 }
 
 func TestRefKeyEthWalletIgnoresCaseAndPrefix(t *testing.T) {
@@ -93,9 +129,14 @@ func TestRefKeyFallsBackToTheStoredForm(t *testing.T) {
 		"secp256k1 point off the curve":     {authenticator.Authenticator{Kind: "Secp256K1", PubKey: append([]byte{0x02}, make([]byte, 32)...)}, append([]byte{0x02}, make([]byte, 32)...)},
 		"secp256k1 hybrid encoding":         {authenticator.Authenticator{Kind: "Secp256K1", PubKey: append([]byte{0x06}, make([]byte, 64)...)}, append([]byte{0x06}, make([]byte, 64)...)},
 		"secp256r1 point off the curve":     {authenticator.Authenticator{Kind: "Secp256R1", PubKey: append([]byte{0x04}, make([]byte, 64)...)}, append([]byte{0x04}, make([]byte, 64)...)},
+		// x = 1 is not the x of any P-256 point (x = 0 is).
 		"secp256r1 compressed off the curve": {
-			authenticator.Authenticator{Kind: "Secp256R1", PubKey: append([]byte{0x05}, make([]byte, 32)...)},
-			append([]byte{0x05}, make([]byte, 32)...),
+			authenticator.Authenticator{Kind: "Secp256R1", PubKey: p256X1(0x02)},
+			p256X1(0x02),
+		},
+		"secp256r1 compact off the curve": {
+			authenticator.Authenticator{Kind: "Secp256R1", PubKey: p256X1(0x05)},
+			p256X1(0x05),
 		},
 		"eth address that is not hex":      {authenticator.Authenticator{Kind: "EthWallet", Address: "0xnothex"}, []byte("0xnothex")},
 		"eth address of the wrong size":    {authenticator.Authenticator{Kind: "EthWallet", Address: "0xabcd"}, []byte("0xabcd")},

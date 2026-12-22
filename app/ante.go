@@ -36,6 +36,10 @@ type HandlerOptions struct {
 	// BypassPrecheck holds the lookups the globalfee decorator uses to reject
 	// zero-fee bypass transactions whose messages cannot succeed.
 	BypassPrecheck globalfeeante.BypassPrecheckKeepers
+	// AbstractAccountObserver, when set, sees every abstract-account tx
+	// after the account contract's before_tx call. It cannot change the
+	// tx's result.
+	AbstractAccountObserver abstractaccount.TxObserver
 }
 
 func NewAnteHandler(options HandlerOptions) (sdk.AnteHandler, error) {
@@ -62,6 +66,11 @@ func NewAnteHandler(options HandlerOptions) (sdk.AnteHandler, error) {
 	}
 	if err := options.BypassPrecheck.Validate(); err != nil {
 		return nil, errorsmod.Wrap(sdkerrors.ErrLogic, err.Error())
+	}
+
+	var beforeTxOptions []abstractaccount.BeforeTxOption
+	if options.AbstractAccountObserver != nil {
+		beforeTxOptions = append(beforeTxOptions, abstractaccount.WithTxObserver(options.AbstractAccountObserver))
 	}
 
 	anteDecorators := []sdk.AnteDecorator{
@@ -103,6 +112,7 @@ func NewAnteHandler(options HandlerOptions) (sdk.AnteHandler, error) {
 			options.AbstractAccountKeeper,
 			options.AccountKeeper,
 			options.SignModeHandler,
+			beforeTxOptions...,
 		),
 		ante.NewIncrementSequenceDecorator(options.AccountKeeper),
 		ibcante.NewRedundantRelayDecorator(options.IBCKeeper),
