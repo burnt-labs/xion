@@ -1370,6 +1370,30 @@ func TestHasVKey(t *testing.T) {
 	}
 }
 
+func TestUltraHonkKeyAdmissionPreservesState(t *testing.T) {
+	f := SetupTest(t)
+	key, _, _ := loadBarretenbergTestdata(t)
+	const system = types.ProofSystemUltraHonk
+	owner := f.addrs[0].String()
+	invalid := append(key[:len(key):len(key)], 0)
+
+	_, err := f.k.AddVKey(f.ctx, owner, "honk", invalid, "", system)
+	require.ErrorIs(t, err, types.ErrInvalidVKey)
+	found, err := f.k.HasVKey(f.ctx, "honk")
+	require.NoError(t, err)
+	require.False(t, found)
+
+	id, err := f.k.AddVKey(f.ctx, owner, "honk", key, "original", system)
+	require.NoError(t, err)
+	require.NoError(t, f.k.UpdateVKey(f.ctx, owner, "honk", key, "updated", system))
+	err = f.k.UpdateVKey(f.ctx, owner, "honk", invalid, "rejected", system)
+	require.ErrorIs(t, err, types.ErrInvalidVKey)
+	stored, err := f.k.GetVKeyByID(f.ctx, id)
+	require.NoError(t, err)
+	require.Equal(t, key, stored.KeyBytes)
+	require.Equal(t, "updated", stored.Description)
+}
+
 func TestUpdateVKey(t *testing.T) {
 	f := SetupTest(t)
 

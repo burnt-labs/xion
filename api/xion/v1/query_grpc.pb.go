@@ -23,6 +23,7 @@ const (
 	Query_WebAuthNVerifyAuthenticate_FullMethodName = "/xion.v1.Query/WebAuthNVerifyAuthenticate"
 	Query_PlatformPercentage_FullMethodName         = "/xion.v1.Query/PlatformPercentage"
 	Query_PlatformMinimum_FullMethodName            = "/xion.v1.Query/PlatformMinimum"
+	Query_VerifyPQSignature_FullMethodName          = "/xion.v1.Query/VerifyPQSignature"
 )
 
 // QueryClient is the client API for Query service.
@@ -39,6 +40,10 @@ type QueryClient interface {
 	PlatformPercentage(ctx context.Context, in *QueryPlatformPercentageRequest, opts ...grpc.CallOption) (*QueryPlatformPercentageResponse, error)
 	// PlatformMinimum queries the platform minimum fees
 	PlatformMinimum(ctx context.Context, in *QueryPlatformMinimumRequest, opts ...grpc.CallOption) (*QueryPlatformMinimumResponse, error)
+	// VerifyPQSignature verifies a post-quantum (ML-DSA-65 or SLH-DSA-SHA2-128s)
+	// signature in pure mode. It charges gas before verifying and does not grant
+	// any permission; callers decide what a valid signature authorizes.
+	VerifyPQSignature(ctx context.Context, in *QueryVerifyPQSignatureRequest, opts ...grpc.CallOption) (*QueryVerifyPQSignatureResponse, error)
 }
 
 type queryClient struct {
@@ -89,6 +94,16 @@ func (c *queryClient) PlatformMinimum(ctx context.Context, in *QueryPlatformMini
 	return out, nil
 }
 
+func (c *queryClient) VerifyPQSignature(ctx context.Context, in *QueryVerifyPQSignatureRequest, opts ...grpc.CallOption) (*QueryVerifyPQSignatureResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(QueryVerifyPQSignatureResponse)
+	err := c.cc.Invoke(ctx, Query_VerifyPQSignature_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // QueryServer is the server API for Query service.
 // All implementations must embed UnimplementedQueryServer
 // for forward compatibility.
@@ -103,6 +118,10 @@ type QueryServer interface {
 	PlatformPercentage(context.Context, *QueryPlatformPercentageRequest) (*QueryPlatformPercentageResponse, error)
 	// PlatformMinimum queries the platform minimum fees
 	PlatformMinimum(context.Context, *QueryPlatformMinimumRequest) (*QueryPlatformMinimumResponse, error)
+	// VerifyPQSignature verifies a post-quantum (ML-DSA-65 or SLH-DSA-SHA2-128s)
+	// signature in pure mode. It charges gas before verifying and does not grant
+	// any permission; callers decide what a valid signature authorizes.
+	VerifyPQSignature(context.Context, *QueryVerifyPQSignatureRequest) (*QueryVerifyPQSignatureResponse, error)
 	mustEmbedUnimplementedQueryServer()
 }
 
@@ -124,6 +143,9 @@ func (UnimplementedQueryServer) PlatformPercentage(context.Context, *QueryPlatfo
 }
 func (UnimplementedQueryServer) PlatformMinimum(context.Context, *QueryPlatformMinimumRequest) (*QueryPlatformMinimumResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method PlatformMinimum not implemented")
+}
+func (UnimplementedQueryServer) VerifyPQSignature(context.Context, *QueryVerifyPQSignatureRequest) (*QueryVerifyPQSignatureResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method VerifyPQSignature not implemented")
 }
 func (UnimplementedQueryServer) mustEmbedUnimplementedQueryServer() {}
 func (UnimplementedQueryServer) testEmbeddedByValue()               {}
@@ -218,6 +240,24 @@ func _Query_PlatformMinimum_Handler(srv interface{}, ctx context.Context, dec fu
 	return interceptor(ctx, in, info, handler)
 }
 
+func _Query_VerifyPQSignature_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(QueryVerifyPQSignatureRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(QueryServer).VerifyPQSignature(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Query_VerifyPQSignature_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(QueryServer).VerifyPQSignature(ctx, req.(*QueryVerifyPQSignatureRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // Query_ServiceDesc is the grpc.ServiceDesc for Query service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -240,6 +280,10 @@ var Query_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "PlatformMinimum",
 			Handler:    _Query_PlatformMinimum_Handler,
+		},
+		{
+			MethodName: "VerifyPQSignature",
+			Handler:    _Query_VerifyPQSignature_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

@@ -96,9 +96,20 @@ These rules apply in xion, xion_private and every fork, to people, bots and auto
 - **Sign every commit, including local ones.** Keep `commit.gpgsign` and `tag.gpgsign` on, and never turn them off for a commit you "will fix later". If signing fails, stop and fix the signing setup. Don't commit without it.
 - **Never push an unsigned commit to any branch,** work branches included. GitHub rejects unsigned commits on `main` and `release/**`, but an unsigned commit on a work branch still reaches them through a merge.
 - **Never add attribution.** No `Co-authored-by`, `Signed-off-by`, `Claude-Session` or any other attribution trailer, and no tool or model credit in the message. Credit people in the PR description if needed. Coding tools that add trailers by default must have that setting turned off.
-- **Squash-merge PRs.** A work PR into `release/vN` is squashed. The only merge commit is `release/vN` → `main`, and nothing else merges into `main`. Rebase merges are turned off. Never use "Update branch" (`gh pr update-branch`) or any other GitHub write that creates a commit we didn't sign.
+- Never use "Update branch" (`gh pr update-branch`) or any other GitHub write that creates a commit we didn't sign.
 - **Never force-push or delete `main` or `release/**`.** History on those branches is final, so fix mistakes forward with a new PR. Rewriting it requires removing the ruleset, and that is twiceburnt's decision.
-- **Commits authored by bots or Actions don't land on `main` or `release/**`.** A workflow that needs to commit signs with a key we hold or opens a PR for a person to sign.
+
+### Release spine
+
+The canonical release tags from v4 onward must appear in order on the first-parent history of each public release line through its own version.
+
+1. **Create each new `release/vN` from the current tip of `main`.** Fetch the remote branches and tags first. Confirm the preceding release has landed on `main` before cutting the next branch.
+2. **Target work PRs only at the intended `release/vN`.** Squash-merge each approved work PR into that release branch after checks pass. Never target `main` with a work PR.
+3. **Keep open release branches in order.** When a predecessor advances, refresh the existing branches from oldest to newest. For example, while v35 is on `main`, check `main` → `release/v36` → `release/v37`. Once v36 lands on `main`, use the new `main` tip as the base for v37. Each predecessor’s current tip must appear on the next branch’s first-parent path.
+4. **Repair missing ancestry forward.** Review the combined tree, preserving changes specific to the later release. Prepare a signed merge with the predecessor tip as first parent and the existing release tip as second parent. Open a history repair PR against that release branch. After checks and approvals, fast-forward the branch to the exact reviewed commit. Squashing loses the parent links, and GitHub’s merge button puts the old branch tip first.
+5. **Merge releases into `main` in version order.** Only a release branch may merge into `main`. Never squash or rebase a release into `main`. Use a signed merge commit with the reviewed release tip as first parent and the previous `main` tip as second parent. After checks and approvals, fast-forward `main` to that exact commit.
+6. **Verify before and after each update.** Fetch current refs and tags. Check that the previous destination tip remains an ancestor and the expected predecessor appears in `git rev-list --first-parent <tip>`. Check every canonical tag target (`git rev-parse <tag>^{commit}`) in order on that same path. If a ref moved during review, recheck the proposed merge against the new tips. Stop on missing or out-of-order commits. Preserve existing tags, including RCs and variants outside the canonical spine.
+7. **Check the actual release commit.** Before tagging or building, verify the candidate’s first-parent path. Before signing or publishing, repeat the check on the live tag target and confirm the build ran on that exact commit.
 
 ## Public and private repositories
 

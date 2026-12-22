@@ -12,7 +12,13 @@
 // RegisterInterfaces and RegisterCodec register the types only. No keeper,
 // store key, Msg server or gov route is wired, so the messages decode but can
 // never execute. app/legacy_proposals_test.go checks that the type URLs found
-// on xion-mainnet-1 still resolve.
+// on xion-mainnet-1 still resolve, and app/legacy_feeabs_gov_test.go reads
+// every type back through the gov queries and shows a transaction carrying
+// one is rejected.
+//
+// Only what decoding, JSON and amino rendering, and validation of the wire
+// types need is kept here; the running module's memo builder, events, keeper
+// interfaces, store keys, errors and IBC query helpers were dropped.
 //
 // The protos remain in proto/xion/feeabs/v1beta1 with package
 // xion.feeabs.v1beta1, so the type URLs are unchanged; only go_package points
