@@ -60,12 +60,6 @@ func (k mlDsa65TestKey) authenticator(tb testing.TB) Authenticator {
 	return a
 }
 
-func flipByte(b []byte, i int) []byte {
-	out := append([]byte(nil), b...)
-	out[i] ^= 0x01
-	return out
-}
-
 // mlDsa65ACVPCases are the ML-DSA-65 external/pure sigVer vectors in the
 // pinned NIST ACVP fixture that internal/pqverify tests against.
 type mlDsa65ACVPCase struct {

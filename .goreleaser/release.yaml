@@ -134,6 +134,10 @@ sboms:
 
 # Docs: https://goreleaser.com/customization/changelog/
 changelog:
+  # A historical release line (ENG-2238) is tagged on a spine commit whose
+  # history holds every older line, so a changelog against the previous tag
+  # would list thousands of commits. Its release notes are written at publish.
+  disable: '{{ if index .Env "RELEASE_HISTORICAL" }}{{ .Env.RELEASE_HISTORICAL }}{{ else }}false{{ end }}'
   groups:
     - title: Features
       regexp: '^.*?feat(\([[:word:]]+\))??!?:.+$'

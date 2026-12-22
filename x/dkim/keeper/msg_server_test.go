@@ -14,6 +14,7 @@ import (
 	"cosmossdk.io/collections"
 
 	sdk "github.com/cosmos/cosmos-sdk/types"
+	govtypes "github.com/cosmos/cosmos-sdk/x/gov/types"
 
 	"github.com/burnt-labs/xion/x/dkim/keeper"
 	"github.com/burnt-labs/xion/x/dkim/types"
@@ -390,7 +391,7 @@ func TestRevokeDkimPubKey(t *testing.T) {
 		{
 			name: "invalid private key",
 			msg: &types.MsgRevokeDkimPubKey{
-				Signer:  string(f.addrs[0]),
+				Signer:  f.govModAddr,
 				Domain:  domain_1,
 				PrivKey: []byte("invalid_key"),
 			},
@@ -400,7 +401,7 @@ func TestRevokeDkimPubKey(t *testing.T) {
 		{
 			name: "successfully revoke 1 of domain 1 DKIM public key",
 			msg: &types.MsgRevokeDkimPubKey{
-				Signer:  string(f.addrs[0]),
+				Signer:  f.govModAddr,
 				Domain:  domain_1,
 				PrivKey: privKeyPEM,
 			},
@@ -411,7 +412,7 @@ func TestRevokeDkimPubKey(t *testing.T) {
 		{
 			name: "successfully revoke 1 of domain 2 DKIM public key",
 			msg: &types.MsgRevokeDkimPubKey{
-				Signer:  string(f.addrs[0]),
+				Signer:  f.govModAddr,
 				Domain:  domain_2,
 				PrivKey: privKeyPEM_2,
 			},
@@ -493,7 +494,7 @@ func TestRevokeDkimPubKeyPKCS8(t *testing.T) {
 
 	// Revoke using PKCS8 private key
 	_, err = f.msgServer.RevokeDkimPubKey(f.ctx, &types.MsgRevokeDkimPubKey{
-		Signer:  string(f.addrs[0]),
+		Signer:  f.govModAddr,
 		Domain:  domain,
 		PrivKey: privKeyPEM,
 	})
@@ -521,7 +522,7 @@ func TestRevokeDkimPubKeyNonRSAKey(t *testing.T) {
 
 	// Test with empty PEM data (no valid PEM block)
 	_, err = f.msgServer.RevokeDkimPubKey(f.ctx, &types.MsgRevokeDkimPubKey{
-		Signer:  string(f.addrs[0]),
+		Signer:  f.govModAddr,
 		Domain:  "test.com",
 		PrivKey: []byte("not a pem block"),
 	})
@@ -534,7 +535,7 @@ func TestRevokeDkimPubKeyNonRSAKey(t *testing.T) {
 		Bytes: []byte("garbage data"),
 	})
 	_, err = f.msgServer.RevokeDkimPubKey(f.ctx, &types.MsgRevokeDkimPubKey{
-		Signer:  string(f.addrs[0]),
+		Signer:  f.govModAddr,
 		Domain:  "test.com",
 		PrivKey: garbagePEM,
 	})
@@ -589,16 +590,242 @@ func TestRevokeDkimPubKeyNoMatchingKey(t *testing.T) {
 	})
 
 	_, err = f.msgServer.RevokeDkimPubKey(f.ctx, &types.MsgRevokeDkimPubKey{
-		Signer:  string(f.addrs[0]),
+		Signer:  f.govModAddr,
 		Domain:  domain,
 		PrivKey: privKeyPEM2,
 	})
-	require.NoError(t, err) // Should succeed but not revoke anything
+	require.NoError(t, err)
 
-	// Verify key was NOT revoked (still exists)
+	// The record for key1 does not match and stays.
 	res, err := f.queryServer.DkimPubKeys(f.ctx, &types.QueryDkimPubKeysRequest{Domain: domain})
 	require.NoError(t, err)
-	require.Len(t, res.DkimPubKeys, 1, "Key should NOT be revoked since private key doesn't match")
+	require.Len(t, res.DkimPubKeys, 1, "non-matching record must stay")
+
+	// key2 is recorded as revoked although no record held it.
+	canonical2, err := types.CanonicalizeRSAPublicKey(&privateKey2.PublicKey)
+	require.NoError(t, err)
+	revoked, err := f.k.RevokedKeys.Has(f.ctx, canonical2)
+	require.NoError(t, err)
+	require.True(t, revoked, "key must be recorded as revoked with no matching record")
+
+	// A later registration of key2 is refused.
+	pubKey2 := base64.StdEncoding.EncodeToString(x509.MarshalPKCS1PublicKey(&privateKey2.PublicKey))
+	hash2, err := types.ComputePoseidonHash(pubKey2)
+	require.NoError(t, err)
+	_, err = f.msgServer.AddDkimPubKeys(f.ctx, &types.MsgAddDkimPubKeys{
+		Authority: f.govModAddr,
+		DkimPubkeys: []types.DkimPubKey{
+			{Domain: domain, PubKey: pubKey2, Selector: "dkim-2", PoseidonHash: hash2.Bytes()},
+		},
+	})
+	require.ErrorIs(t, err, types.ErrInvalidatedKey)
+}
+
+// newRevocationKey returns a 2048-bit RSA key as the PEM private key a revoke
+// message carries and the base64 public key a DKIM record holds.
+func newRevocationKey(t *testing.T) (privPEM []byte, pubKey string, hash []byte) {
+	t.Helper()
+	privateKey, err := rsa.GenerateKey(rand.Reader, 2048)
+	require.NoError(t, err)
+	privPEM = pem.EncodeToMemory(&pem.Block{Type: "RSA PRIVATE KEY", Bytes: x509.MarshalPKCS1PrivateKey(privateKey)})
+	pubKey = base64.StdEncoding.EncodeToString(x509.MarshalPKCS1PublicKey(&privateKey.PublicKey))
+	h, err := types.ComputePoseidonHash(pubKey)
+	require.NoError(t, err)
+	return privPEM, pubKey, h.Bytes()
+}
+
+func revokedKeyFor(t *testing.T, pubKey string) string {
+	t.Helper()
+	canonical, err := types.ParseUnrevokePubKey(pubKey)
+	require.NoError(t, err)
+	return canonical
+}
+
+func TestRevokeDkimPubKeyRejectsNonAuthority(t *testing.T) {
+	f := SetupTest(t)
+	privPEM, pubKey, hash := newRevocationKey(t)
+	const domain = "authority.com"
+
+	_, err := f.msgServer.AddDkimPubKeys(f.ctx, &types.MsgAddDkimPubKeys{
+		Authority:   f.govModAddr,
+		DkimPubkeys: []types.DkimPubKey{{Domain: domain, PubKey: pubKey, Selector: "s1", PoseidonHash: hash}},
+	})
+	require.NoError(t, err)
+
+	_, err = f.msgServer.RevokeDkimPubKey(f.ctx, &types.MsgRevokeDkimPubKey{
+		Signer:  f.addrs[0].String(),
+		Domain:  domain,
+		PrivKey: privPEM,
+	})
+	require.ErrorIs(t, err, govtypes.ErrInvalidSigner)
+
+	has, err := f.k.DkimPubKeys.Has(f.ctx, collections.Join(domain, "s1"))
+	require.NoError(t, err)
+	require.True(t, has, "record must remain after a rejected revoke")
+	revoked, err := f.k.RevokedKeys.Has(f.ctx, revokedKeyFor(t, pubKey))
+	require.NoError(t, err)
+	require.False(t, revoked, "key must not be revoked after a rejected revoke")
+}
+
+func TestRevokeDkimPubKeyByAuthority(t *testing.T) {
+	f := SetupTest(t)
+	privPEM, pubKey, hash := newRevocationKey(t)
+	_, otherPubKey, otherHash := newRevocationKey(t)
+	const domain = "authority.com"
+
+	_, err := f.msgServer.AddDkimPubKeys(f.ctx, &types.MsgAddDkimPubKeys{
+		Authority: f.govModAddr,
+		DkimPubkeys: []types.DkimPubKey{
+			{Domain: domain, PubKey: pubKey, Selector: "s1", PoseidonHash: hash},
+			{Domain: domain, PubKey: pubKey, Selector: "s2", PoseidonHash: hash},
+			{Domain: domain, PubKey: otherPubKey, Selector: "s3", PoseidonHash: otherHash},
+		},
+	})
+	require.NoError(t, err)
+
+	ctx := f.ctx.WithEventManager(sdk.NewEventManager())
+	_, err = f.msgServer.RevokeDkimPubKey(ctx, &types.MsgRevokeDkimPubKey{
+		Signer:  f.govModAddr,
+		Domain:  domain,
+		PrivKey: privPEM,
+	})
+	require.NoError(t, err)
+
+	for sel, want := range map[string]bool{"s1": false, "s2": false, "s3": true} {
+		has, err := f.k.DkimPubKeys.Has(f.ctx, collections.Join(domain, sel))
+		require.NoError(t, err)
+		require.Equal(t, want, has, "selector %s", sel)
+	}
+	canonical := revokedKeyFor(t, pubKey)
+	revoked, err := f.k.RevokedKeys.Has(f.ctx, canonical)
+	require.NoError(t, err)
+	require.True(t, revoked)
+
+	var found bool
+	for _, ev := range ctx.EventManager().Events() {
+		if ev.Type != types.EventTypeRevokeDkimPubKey {
+			continue
+		}
+		found = true
+		attrs := map[string][]string{}
+		for _, a := range ev.Attributes {
+			attrs[a.Key] = append(attrs[a.Key], a.Value)
+		}
+		require.Equal(t, []string{domain}, attrs[types.AttributeKeyDomain])
+		require.Equal(t, []string{canonical}, attrs[types.AttributeKeyKeyHash])
+		require.ElementsMatch(t, []string{"s1", "s2"}, attrs[types.AttributeKeySelector])
+		require.Equal(t, []string{"2"}, attrs[types.AttributeKeyRemovedCount])
+	}
+	require.True(t, found, "revoke event must be emitted")
+}
+
+func TestUnrevokeDkimPubKey(t *testing.T) {
+	const domain = "restore.com"
+
+	t.Run("authority unrevokes and the key can be added again", func(t *testing.T) {
+		f := SetupTest(t)
+		privPEM, pubKey, hash := newRevocationKey(t)
+		_, err := f.msgServer.RevokeDkimPubKey(f.ctx, &types.MsgRevokeDkimPubKey{
+			Signer: f.govModAddr, Domain: domain, PrivKey: privPEM,
+		})
+		require.NoError(t, err)
+
+		addMsg := &types.MsgAddDkimPubKeys{
+			Authority:   f.govModAddr,
+			DkimPubkeys: []types.DkimPubKey{{Domain: domain, PubKey: pubKey, Selector: "s1", PoseidonHash: hash}},
+		}
+		_, err = f.msgServer.AddDkimPubKeys(f.ctx, addMsg)
+		require.ErrorIs(t, err, types.ErrInvalidatedKey)
+
+		ctx := f.ctx.WithEventManager(sdk.NewEventManager())
+		msg := types.NewMsgUnrevokeDkimPubKey(sdk.MustAccAddressFromBech32(f.govModAddr), pubKey)
+		require.NoError(t, msg.ValidateBasic())
+		_, err = f.msgServer.UnrevokeDkimPubKey(ctx, msg)
+		require.NoError(t, err)
+
+		canonical := revokedKeyFor(t, pubKey)
+		revoked, err := f.k.RevokedKeys.Has(f.ctx, canonical)
+		require.NoError(t, err)
+		require.False(t, revoked)
+
+		var found bool
+		for _, ev := range ctx.EventManager().Events() {
+			if ev.Type == types.EventTypeUnrevokeDkimPubKey {
+				found = true
+				require.Len(t, ev.Attributes, 1)
+				require.Equal(t, types.AttributeKeyKeyHash, ev.Attributes[0].Key)
+				require.Equal(t, canonical, ev.Attributes[0].Value)
+			}
+		}
+		require.True(t, found, "unrevoke event must be emitted")
+
+		// Unrevoking does not restore the record; AddDkimPubKeys does.
+		has, err := f.k.DkimPubKeys.Has(f.ctx, collections.Join(domain, "s1"))
+		require.NoError(t, err)
+		require.False(t, has)
+		_, err = f.msgServer.AddDkimPubKeys(f.ctx, addMsg)
+		require.NoError(t, err)
+		has, err = f.k.DkimPubKeys.Has(f.ctx, collections.Join(domain, "s1"))
+		require.NoError(t, err)
+		require.True(t, has)
+	})
+
+	t.Run("unrevoke accepts the key in PKIX form", func(t *testing.T) {
+		f := SetupTest(t)
+		privateKey, err := rsa.GenerateKey(rand.Reader, 2048)
+		require.NoError(t, err)
+		privPEM := pem.EncodeToMemory(&pem.Block{Type: "RSA PRIVATE KEY", Bytes: x509.MarshalPKCS1PrivateKey(privateKey)})
+		_, err = f.msgServer.RevokeDkimPubKey(f.ctx, &types.MsgRevokeDkimPubKey{
+			Signer: f.govModAddr, Domain: domain, PrivKey: privPEM,
+		})
+		require.NoError(t, err)
+
+		pkix, err := x509.MarshalPKIXPublicKey(&privateKey.PublicKey)
+		require.NoError(t, err)
+		_, err = f.msgServer.UnrevokeDkimPubKey(f.ctx, &types.MsgUnrevokeDkimPubKey{
+			Authority: f.govModAddr,
+			PubKey:    base64.StdEncoding.EncodeToString(pkix),
+		})
+		require.NoError(t, err)
+	})
+
+	t.Run("non-authority signer is rejected", func(t *testing.T) {
+		f := SetupTest(t)
+		privPEM, pubKey, _ := newRevocationKey(t)
+		_, err := f.msgServer.RevokeDkimPubKey(f.ctx, &types.MsgRevokeDkimPubKey{
+			Signer: f.govModAddr, Domain: domain, PrivKey: privPEM,
+		})
+		require.NoError(t, err)
+
+		_, err = f.msgServer.UnrevokeDkimPubKey(f.ctx, &types.MsgUnrevokeDkimPubKey{
+			Authority: f.addrs[0].String(),
+			PubKey:    pubKey,
+		})
+		require.ErrorIs(t, err, govtypes.ErrInvalidSigner)
+
+		revoked, err := f.k.RevokedKeys.Has(f.ctx, revokedKeyFor(t, pubKey))
+		require.NoError(t, err)
+		require.True(t, revoked, "key must stay revoked")
+	})
+
+	t.Run("key that is not revoked is rejected", func(t *testing.T) {
+		f := SetupTest(t)
+		_, pubKey, _ := newRevocationKey(t)
+		_, err := f.msgServer.UnrevokeDkimPubKey(f.ctx, &types.MsgUnrevokeDkimPubKey{
+			Authority: f.govModAddr,
+			PubKey:    pubKey,
+		})
+		require.ErrorIs(t, err, types.ErrKeyNotRevoked)
+	})
+
+	t.Run("malformed key is rejected", func(t *testing.T) {
+		f := SetupTest(t)
+		_, err := f.msgServer.UnrevokeDkimPubKey(f.ctx, &types.MsgUnrevokeDkimPubKey{
+			Authority: f.govModAddr,
+			PubKey:    base64.StdEncoding.EncodeToString([]byte("garbage")),
+		})
+		require.ErrorIs(t, err, types.ErrInvalidPubKey)
+	})
 }
 
 func TestRevokeDkimPubKeyDifferentDomain(t *testing.T) {
@@ -645,7 +872,7 @@ func TestRevokeDkimPubKeyDifferentDomain(t *testing.T) {
 
 	// Revoke only domain1
 	_, err = f.msgServer.RevokeDkimPubKey(f.ctx, &types.MsgRevokeDkimPubKey{
-		Signer:  string(f.addrs[0]),
+		Signer:  f.govModAddr,
 		Domain:  "domain1.com",
 		PrivKey: privKeyPEM,
 	})
@@ -703,7 +930,7 @@ func TestAddDkimPubKeyFailsAfterRevoke(t *testing.T) {
 	require.NoError(t, err)
 
 	_, err = f.msgServer.RevokeDkimPubKey(f.ctx, &types.MsgRevokeDkimPubKey{
-		Signer:  string(f.addrs[0]),
+		Signer:  f.govModAddr,
 		Domain:  domain,
 		PrivKey: privKeyPEM,
 	})
@@ -763,7 +990,7 @@ func TestAddDkimPubKeyFailsAfterRevokeDifferentEncoding(t *testing.T) {
 	require.NoError(t, err)
 
 	_, err = f.msgServer.RevokeDkimPubKey(f.ctx, &types.MsgRevokeDkimPubKey{
-		Signer:  string(f.addrs[0]),
+		Signer:  f.govModAddr,
 		Domain:  domain,
 		PrivKey: privKeyPEM,
 	})

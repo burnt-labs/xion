@@ -133,6 +133,7 @@ import (
 	dkimkeeper "github.com/burnt-labs/xion/x/dkim/keeper"
 	dkimtypes "github.com/burnt-labs/xion/x/dkim/types"
 	"github.com/burnt-labs/xion/x/globalfee"
+	globalfeeante "github.com/burnt-labs/xion/x/globalfee/ante"
 	globalfeekeeper "github.com/burnt-labs/xion/x/globalfee/keeper"
 	"github.com/burnt-labs/xion/x/jwk"
 	jwkkeeper "github.com/burnt-labs/xion/x/jwk/keeper"
@@ -795,7 +796,7 @@ func NewWasmApp(
 		upgrademodule.NewAppModule(app.UpgradeKeeper, app.AccountKeeper.AddressCodec()),
 		evidence.NewAppModule(app.EvidenceKeeper),
 		authzmodule.NewAppModule(appCodec, app.AuthzKeeper, app.AccountKeeper, app.BankKeeper, app.interfaceRegistry),
-		consensus.NewAppModule(appCodec, app.ConsensusParamsKeeper),
+		newConsensusModule(app.ConsensusParamsKeeper, app.StakingKeeper, app.SlashingKeeper, consensus.NewAppModule(appCodec, app.ConsensusParamsKeeper)),
 		// non sdk modules
 		tokenfactory.NewAppModule(app.TokenFactoryKeeper, app.AccountKeeper, app.BankKeeper),
 		jwk.NewAppModule(appCodec, app.JwkKeeper, runtime.NewKVStoreService(keys[legacyParamsStoreKey]), legacyAmino),
@@ -1075,6 +1076,13 @@ func (app *WasmApp) setAnteHandler(txConfig client.TxConfig, nodeConfig wasmtype
 			TXCounterStoreService: runtime.NewKVStoreService(txCounterStoreKey),
 			GlobalFeeKeeper:       &app.GlobalFeeKeeper,
 			StakingKeeper:         app.StakingKeeper,
+			BypassPrecheck: globalfeeante.BypassPrecheckKeepers{
+				Bank:     app.BankKeeper,
+				Authz:    app.AuthzKeeper,
+				Feegrant: app.FeeGrantKeeper,
+				Xion:     app.XionKeeper,
+				Jwk:      app.JwkKeeper,
+			},
 		},
 	)
 	if err != nil {
@@ -1131,7 +1139,14 @@ func (app *WasmApp) InitChainer(ctx sdk.Context, req *abci.RequestInitChain) (*a
 		panic(err)
 	}
 	response, err := app.ModuleManager.InitGenesis(ctx, app.appCodec, genesisState)
-	return response, err
+	if err != nil {
+		return response, err
+	}
+	// IBC genesis doesn't carry the v2 aliases of open v1 channels.
+	if n := app.restoreIBCChannelAliases(ctx); n > 0 {
+		app.Logger().Info("restored IBC v2 aliases of open v1 channels", "channels", n)
+	}
+	return response, nil
 }
 
 // LoadHeight loads a particular height
