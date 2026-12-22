@@ -19,6 +19,10 @@ var (
 	ErrInvalidAddressDerivationHash  = errors.Register(ModuleName, 17, "address derivation hash must be exactly 32 bytes")
 	ErrInvalidAccountAddressRegistry = errors.Register(ModuleName, 18, "invalid account address registry entry")
 
+	// Codes 19-29 are reserved for native authenticator verification.
+	ErrNativeVerifierConfig = errors.Register(ModuleName, 19, "invalid native verifier configuration")
+	ErrAuthenticatorState   = errors.Register(ModuleName, 20, "invalid account contract authenticator state")
+
 	// Codes 30-39 are reserved for the classical signature policy.
 	ErrClassicalSignatureRejected = errors.Register(ModuleName, 30, "classical signature rejected by the chain's signature policy")
 	ErrInvalidClassicalPolicy     = errors.Register(ModuleName, 31, "invalid classical signature policy")
