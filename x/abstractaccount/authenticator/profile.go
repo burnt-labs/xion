@@ -14,7 +14,8 @@ type Profile struct {
 }
 
 // profiles lists every deployed account code native verification knows,
-// keyed by the hex of its checksum.
+// keyed by the hex of its checksum. The EthAddressStrict values follow the
+// deployed bytes; the parity tests pin each one against the contract.
 var profiles = map[string]Profile{}
 
 func init() {
@@ -25,10 +26,10 @@ func init() {
 		{"mainnet-1", "5e0f49f9686fad66c132031ec6a43ec63ad84a2b6c8a35c555542ac84fc03708", false},
 		{"mainnet-5", "fefa4d0c57f6ca47a5d89c6f077a176d26027db4eefa758a929dd4c4aaf17d1b", false},
 		{"mainnet-55", "6fd7aa76aa9ed8e6f55d16093ee64611ccfb9743ac5a07b71ad4acb342af0ebf", true},
-		{"testnet-1", "fc06f022c95172f54ad05bc07214f50572cdf684459eadd4f58a765524567db8", true},    // unconfirmed: S4 sets this from the parity harness
-		{"testnet-21", "d60581309eadf27a366f35eeffe364c40ce49f0bb4165a5ad03c1104983bf82f", false},  // unconfirmed: S4 sets this from the parity harness
-		{"testnet-95", "2b762f3ac65381f39dff37e08f5a0ccd7ab0e6c72e33cf4636f2261136f329bc", true},   // unconfirmed: S4 sets this from the parity harness
-		{"testnet-1880", "d27a379ff65eb47a9e538e3a3d46101de2a6c0b86ba3d0bf014c0403849414e6", true}, // unconfirmed: S4 sets this from the parity harness
+		{"testnet-1", "fc06f022c95172f54ad05bc07214f50572cdf684459eadd4f58a765524567db8", true},
+		{"testnet-21", "d60581309eadf27a366f35eeffe364c40ce49f0bb4165a5ad03c1104983bf82f", false},
+		{"testnet-95", "2b762f3ac65381f39dff37e08f5a0ccd7ab0e6c72e33cf4636f2261136f329bc", true},
+		{"testnet-1880", "d27a379ff65eb47a9e538e3a3d46101de2a6c0b86ba3d0bf014c0403849414e6", true},
 	} {
 		checksum, err := hex.DecodeString(p.checksum)
 		if err != nil || len(checksum) != 32 {
