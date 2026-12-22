@@ -181,7 +181,7 @@ func TestPasskeyAccountMsgSend(t *testing.T) {
 		nativeCtx, _ := ctx.CacheContext()
 		sender := sdk.MustAccAddressFromBech32(c.Account)
 		verdicts[i] = passkeyNativeVerdict(nativeCtx, nativeCase, app.AbstractAccountKeeper.NativeLookup(nativeCtx, sender), reg)
-		charges[i] = xiontypes.WebAuthnVerifyGas(len(assertion), len(wa.Credential()))
+		charges[i] = xiontypes.WebAuthnVerifyGas(len(assertion), wa.Credential())
 	}
 
 	res, err := app.FinalizeBlock(&abci.RequestFinalizeBlock{Height: header.Height, Time: header.Time, Txs: txs})

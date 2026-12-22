@@ -177,7 +177,14 @@ func TestPasskeyVerifierRejectsOnCodesWithoutPasskeys(t *testing.T) {
 func TestPasskeyVerifierGas(t *testing.T) {
 	f := newPasskeyFixture(t)
 	sig := make([]byte, 700)
-	require.Equal(t, xiontypes.WebAuthnVerifyGas(700, len(f.stored.Passkey)), passkeyVerifier{}.Gas(f.stored, sig))
+	require.Equal(t, xiontypes.WebAuthnVerifyGas(700, f.stored.Passkey), passkeyVerifier{}.Gas(f.stored, sig))
+
+	// The key type's surcharge is the query's.
+	es512 := f.stored
+	es512.Passkey = webauthntest.NewES512(t).Credential()
+	want := xiontypes.WebAuthnVerifyBaseGas + uint64(700+len(es512.Passkey)) + xiontypes.WebAuthnES512SurchargeGas
+	require.Equal(t, want, passkeyVerifier{}.Gas(es512, sig))
+	require.Equal(t, want, xiontypes.WebAuthnVerifyGas(700, es512.Passkey))
 }
 
 func TestPasskeyThroughVerifyBeforeTx(t *testing.T) {
@@ -197,7 +204,7 @@ func TestPasskeyThroughVerifyBeforeTx(t *testing.T) {
 		Reason:          ReasonOK,
 		Kind:            types.AuthenticatorPasskey,
 		AuthenticatorID: 3,
-		Gas:             xiontypes.WebAuthnVerifyGas(len(assertion), len(f.stored.Passkey)),
+		Gas:             xiontypes.WebAuthnVerifyGas(len(assertion), f.stored.Passkey),
 	}, verdict)
 
 	f.in.SignMode = signingtypes.SignMode_SIGN_MODE_LEGACY_AMINO_JSON

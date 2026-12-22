@@ -13,6 +13,8 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
+	"fmt"
+	"io"
 	"math/big"
 	"net/url"
 	"testing"
@@ -50,21 +52,52 @@ func NewES256(t testing.TB, seed []byte) *Authenticator {
 	}
 	pub, err := key.PublicKey.Bytes() // uncompressed SEC1: 0x04 || X || Y
 	require.NoError(t, err)
-	cose, err := webauthncbor.Marshal(webauthncose.EC2PublicKeyData{
-		PublicKeyData: webauthncose.PublicKeyData{KeyType: int64(webauthncose.EllipticKey), Algorithm: int64(webauthncose.AlgES256)},
-		Curve:         int64(webauthncose.P256),
-		XCoord:        pub[1:33],
-		YCoord:        pub[33:],
-	})
-	require.NoError(t, err)
 	// a seeded key also signs deterministically (RFC 6979)
 	random := rand.Reader
 	if len(seed) > 0 {
 		random = nil
 	}
-	return &Authenticator{t: t, id: []byte("es256-credential"), cose: cose, sign: func(msg []byte) []byte {
-		digest := sha256.Sum256(msg)
-		sig, err := key.Sign(random, digest[:], crypto.SHA256)
+	return newECDSA(t, key, pub, webauthncose.AlgES256, webauthncose.P256, crypto.SHA256, random)
+}
+
+// NewES384 returns an authenticator with a P-384 key.
+func NewES384(t testing.TB) *Authenticator {
+	t.Helper()
+	return newRandomECDSA(t, elliptic.P384(), webauthncose.AlgES384, webauthncose.P384, crypto.SHA384)
+}
+
+// NewES512 returns an authenticator with a P-521 key.
+func NewES512(t testing.TB) *Authenticator {
+	t.Helper()
+	return newRandomECDSA(t, elliptic.P521(), webauthncose.AlgES512, webauthncose.P521, crypto.SHA512)
+}
+
+func newRandomECDSA(t testing.TB, curve elliptic.Curve, alg webauthncose.COSEAlgorithmIdentifier, crv webauthncose.COSEEllipticCurve, hash crypto.Hash) *Authenticator {
+	t.Helper()
+	key, err := ecdsa.GenerateKey(curve, rand.Reader)
+	require.NoError(t, err)
+	pub, err := key.PublicKey.Bytes()
+	require.NoError(t, err)
+	return newECDSA(t, key, pub, alg, crv, hash, rand.Reader)
+}
+
+// newECDSA builds the authenticator of key, whose uncompressed SEC1 encoding
+// is pub. A nil random makes its signatures deterministic.
+func newECDSA(t testing.TB, key *ecdsa.PrivateKey, pub []byte, alg webauthncose.COSEAlgorithmIdentifier, crv webauthncose.COSEEllipticCurve, hash crypto.Hash, random io.Reader) *Authenticator {
+	t.Helper()
+	size := (len(pub) - 1) / 2
+	cose, err := webauthncbor.Marshal(webauthncose.EC2PublicKeyData{
+		PublicKeyData: webauthncose.PublicKeyData{KeyType: int64(webauthncose.EllipticKey), Algorithm: int64(alg)},
+		Curve:         int64(crv),
+		XCoord:        pub[1 : 1+size],
+		YCoord:        pub[1+size:],
+	})
+	require.NoError(t, err)
+	id := fmt.Sprintf("es%d-credential", hash.Size()*8)
+	return &Authenticator{t: t, id: []byte(id), cose: cose, sign: func(msg []byte) []byte {
+		h := hash.New()
+		h.Write(msg)
+		sig, err := key.Sign(random, h.Sum(nil), hash)
 		require.NoError(t, err)
 		return sig
 	}}
@@ -75,6 +108,34 @@ func NewRS256(t testing.TB, bits int) *Authenticator {
 	t.Helper()
 	key, err := rsa.GenerateKey(rand.Reader, bits)
 	require.NoError(t, err)
+	return newRS256(t, key)
+}
+
+// NewRS256WithExponent returns an authenticator with an RSA key of the given
+// size and public exponent, which must be prime.
+func NewRS256WithExponent(t testing.TB, bits, exponent int) *Authenticator {
+	t.Helper()
+	e, one := big.NewInt(int64(exponent)), big.NewInt(1)
+	for {
+		p, err := rand.Prime(rand.Reader, bits/2)
+		require.NoError(t, err)
+		q, err := rand.Prime(rand.Reader, bits-bits/2)
+		require.NoError(t, err)
+		phi := new(big.Int).Mul(new(big.Int).Sub(p, one), new(big.Int).Sub(q, one))
+		d := new(big.Int).ModInverse(e, phi)
+		if d == nil || p.Cmp(q) == 0 {
+			continue
+		}
+		key := &rsa.PrivateKey{PublicKey: rsa.PublicKey{N: new(big.Int).Mul(p, q), E: exponent}, D: d, Primes: []*big.Int{p, q}}
+		require.Equal(t, bits, key.N.BitLen())
+		key.Precompute()
+		require.NoError(t, key.Validate())
+		return newRS256(t, key)
+	}
+}
+
+func newRS256(t testing.TB, key *rsa.PrivateKey) *Authenticator {
+	t.Helper()
 	cose, err := webauthncbor.Marshal(webauthncose.RSAPublicKeyData{
 		PublicKeyData: webauthncose.PublicKeyData{KeyType: int64(webauthncose.RSAKey), Algorithm: int64(webauthncose.AlgRS256)},
 		Modulus:       key.N.Bytes(),

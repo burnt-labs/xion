@@ -35,7 +35,7 @@ func (k Keeper) WebAuthNVerifyRegister(ctx context.Context, request *types.Query
 	}()
 
 	sdkCtx := sdktypes.UnwrapSDKContext(ctx) // NOTE: verify this is the same for X nodes
-	sdkCtx.GasMeter().ConsumeGas(types.WebAuthnVerifyGas(len(request.Data), 0), "webauthn verify register")
+	sdkCtx.GasMeter().ConsumeGas(types.WebAuthnVerifyGas(len(request.Data), nil), "webauthn verify register")
 
 	// Bound the work: reject oversized payloads before parsing them
 	if len(request.Data) > types.MaxWebAuthDataSize {
@@ -74,7 +74,7 @@ func (k Keeper) WebAuthNVerifyRegister(ctx context.Context, request *types.Query
 // It only validates that a WebAuthn assertion is cryptographically valid for the given credential.
 func (k Keeper) WebAuthNVerifyAuthenticate(ctx context.Context, request *types.QueryWebAuthNVerifyAuthenticateRequest) (*types.QueryWebAuthNVerifyAuthenticateResponse, error) {
 	sdkCtx := sdktypes.UnwrapSDKContext(ctx)
-	sdkCtx.GasMeter().ConsumeGas(types.WebAuthnVerifyGas(len(request.Data), len(request.Credential)), "webauthn verify authenticate")
+	sdkCtx.GasMeter().ConsumeGas(types.WebAuthnVerifyGas(len(request.Data), request.Credential), "webauthn verify authenticate")
 
 	if err := types.VerifyWebAuthnAssertion(sdkCtx, request.Rp, request.Addr, request.Challenge, request.Credential, request.Data); err != nil {
 		return nil, err

@@ -529,7 +529,7 @@ func TestWebAuthNVerifyAuthenticate_ChargesVerifyGas(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			ctx := ctx.WithGasMeter(storetypes.NewInfiniteGasMeter())
 			resp, err := k.WebAuthNVerifyAuthenticate(ctx, &tc.req)
-			require.Equal(t, types.WebAuthnVerifyGas(len(tc.req.Data), len(tc.req.Credential)), ctx.GasMeter().GasConsumed())
+			require.Equal(t, types.WebAuthnVerifyGas(len(tc.req.Data), tc.req.Credential), ctx.GasMeter().GasConsumed())
 
 			want := types.VerifyWebAuthnAssertion(ctx, tc.req.Rp, tc.req.Addr, tc.req.Challenge, tc.req.Credential, tc.req.Data)
 			if tc.ok {
@@ -545,6 +545,43 @@ func TestWebAuthNVerifyAuthenticate_ChargesVerifyGas(t *testing.T) {
 	}
 }
 
+// The verify query charges a key type's surcharge, and charges it before the
+// signature check.
+func TestWebAuthNVerifyAuthenticate_ChargesTheKeyTypeSurcharge(t *testing.T) {
+	key := storetypes.NewKVStoreKey(types.StoreKey)
+	ctx := testutil.DefaultContextWithDB(t, key, storetypes.NewTransientStoreKey("transient_test")).Ctx
+	k := Keeper{storeKey: key}
+
+	const rp = "https://xion.test"
+	challenge := base64.RawURLEncoding.EncodeToString([]byte("challenge"))
+	for _, tc := range []struct {
+		name      string
+		a         *webauthntest.Authenticator
+		surcharge uint64
+	}{
+		{"ES384", webauthntest.NewES384(t), types.WebAuthnES384SurchargeGas},
+		{"ES512", webauthntest.NewES512(t), types.WebAuthnES512SurchargeGas},
+		{"RS256-4096 with a large exponent", webauthntest.NewRS256WithExponent(t, types.MaxWebAuthnRSAKeyBits, 1<<31-1), types.WebAuthnRSAExponentSurchargeGas},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			req := &types.QueryWebAuthNVerifyAuthenticateRequest{
+				Rp: rp, Addr: "xion1a", Challenge: challenge, Credential: tc.a.Credential(), Data: tc.a.Assertion(challenge, rp, nil),
+			}
+			want := types.WebAuthnVerifyBaseGas + uint64(len(req.Data)+len(req.Credential)) + tc.surcharge
+
+			exact := ctx.WithGasMeter(storetypes.NewGasMeter(want))
+			resp, err := k.WebAuthNVerifyAuthenticate(exact, req)
+			require.NoError(t, err)
+			require.NotNil(t, resp)
+			require.Equal(t, want, exact.GasMeter().GasConsumed())
+
+			require.PanicsWithValue(t, storetypes.ErrorOutOfGas{Descriptor: "webauthn verify authenticate"}, func() {
+				_, _ = k.WebAuthNVerifyAuthenticate(ctx.WithGasMeter(storetypes.NewGasMeter(want-1)), req)
+			})
+		})
+	}
+}
+
 func TestWebAuthNVerifyRegister_ChargesVerifyGas(t *testing.T) {
 	key := storetypes.NewKVStoreKey(types.StoreKey)
 	ctx := testutil.DefaultContextWithDB(t, key, storetypes.NewTransientStoreKey("transient_test")).Ctx
@@ -554,7 +591,7 @@ func TestWebAuthNVerifyRegister_ChargesVerifyGas(t *testing.T) {
 		ctx := ctx.WithGasMeter(storetypes.NewInfiniteGasMeter())
 		_, err := k.WebAuthNVerifyRegister(ctx, &types.QueryWebAuthNVerifyRegisterRequest{Rp: "https://xion.test", Addr: "xion1a", Challenge: "c", Data: data})
 		require.Error(t, err)
-		require.Equal(t, types.WebAuthnVerifyGas(len(data), 0), ctx.GasMeter().GasConsumed())
+		require.Equal(t, types.WebAuthnVerifyGas(len(data), nil), ctx.GasMeter().GasConsumed())
 	}
 }
 
