@@ -15,6 +15,8 @@ import (
 
 	simtestutil "github.com/cosmos/cosmos-sdk/testutil/sims"
 	sdk "github.com/cosmos/cosmos-sdk/types"
+	authtypes "github.com/cosmos/cosmos-sdk/x/auth/types"
+	govtypes "github.com/cosmos/cosmos-sdk/x/gov/types"
 
 	"github.com/burnt-labs/xion/x/dkim/types"
 )
@@ -170,8 +172,8 @@ func TestMsgRemoveDkimPubKey(t *testing.T) {
 }
 
 func TestMsgRevokeDkimPubKey(t *testing.T) {
-	addrs := simtestutil.CreateIncrementalAccounts(1)
-	addr := addrs[0]
+	// Revocation is governance-only, so the signer is the gov module account.
+	addr := authtypes.NewModuleAddress(govtypes.ModuleName)
 	validAddress := addr.String()
 
 	t.Run("NewMsgRevokeDkimPubKey", func(t *testing.T) {

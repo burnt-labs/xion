@@ -22,6 +22,7 @@ func RegisterLegacyAminoCodec(cdc *codec.LegacyAmino) {
 	legacy.RegisterAminoMsg(cdc, &MsgAddDkimPubKeys{}, ModuleName+"/MsgAddDkimPubKeys")
 	legacy.RegisterAminoMsg(cdc, &MsgRemoveDkimPubKey{}, ModuleName+"/MsgRemoveDkimPubKey")
 	legacy.RegisterAminoMsg(cdc, &MsgRevokeDkimPubKey{}, ModuleName+"/MsgRevokeDkimPubKey")
+	legacy.RegisterAminoMsg(cdc, &MsgUnrevokeDkimPubKey{}, ModuleName+"/MsgUnrevokeDkimPubKey")
 	legacy.RegisterAminoMsg(cdc, &MsgUpdateParams{}, ModuleName+"/MsgUpdateParams")
 }
 
@@ -33,6 +34,7 @@ func RegisterInterfaces(registry types.InterfaceRegistry) {
 		&MsgAddDkimPubKeys{},
 		&MsgRemoveDkimPubKey{},
 		&MsgRevokeDkimPubKey{},
+		&MsgUnrevokeDkimPubKey{},
 		&MsgUpdateParams{},
 	)
 
