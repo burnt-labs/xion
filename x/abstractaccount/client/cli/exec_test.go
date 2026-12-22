@@ -48,6 +48,19 @@ type stubQueryServer struct {
 
 	accountAddressReq *types.QueryAccountAddressRequest
 	classical         *types.QueryClassicalPolicyResponse
+
+	byAuthenticator    *types.QueryAccountsByAuthenticatorResponse
+	byAuthenticatorReq *types.QueryAccountsByAuthenticatorRequest
+	indexStatus        *types.QueryAuthenticatorIndexStatusResponse
+}
+
+func (s *stubQueryServer) AccountsByAuthenticator(_ context.Context, req *types.QueryAccountsByAuthenticatorRequest) (*types.QueryAccountsByAuthenticatorResponse, error) {
+	s.byAuthenticatorReq = req
+	return s.byAuthenticator, nil
+}
+
+func (s *stubQueryServer) AuthenticatorIndexStatus(context.Context, *types.QueryAuthenticatorIndexStatusRequest) (*types.QueryAuthenticatorIndexStatusResponse, error) {
+	return s.indexStatus, nil
 }
 
 func (s *stubQueryServer) ClassicalPolicy(context.Context, *types.QueryClassicalPolicyRequest) (*types.QueryClassicalPolicyResponse, error) {
@@ -142,6 +155,8 @@ func TestQueryCommandsRejectMalformedNode(t *testing.T) {
 	}{
 		{name: "params"},
 		{name: "account-address", args: []string{"sender"}},
+		{name: "accounts-by-authenticator", args: []string{`{"Jwt":{"aud":"a","sub":"s"}}`}},
+		{name: "authenticator-index-status"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			cmd := subcommand(t, cli.GetQueryCmd(), tc.name)
@@ -279,4 +294,57 @@ func TestGuardianApproveRejectsUnknownModes(t *testing.T) {
 	mode, err := cli.ParseClassicalMode(" ALLOWED ")
 	require.NoError(t, err)
 	require.Equal(t, types.CLASSICAL_MODE_ALLOWED, mode)
+}
+
+func TestQueryAccountsByAuthenticatorPrintsResponse(t *testing.T) {
+	account := sdk.AccAddress("indexed-account-addr")
+	srv := &stubQueryServer{byAuthenticator: &types.QueryAccountsByAuthenticatorResponse{
+		Accounts:      []types.AccountAuthenticatorRef{{Address: account.String(), AuthenticatorId: 3}},
+		IndexComplete: true,
+	}}
+	clientCtx, out := newQueryClientContext(t, srv)
+
+	cmd := subcommand(t, cli.GetQueryCmd(), "accounts-by-authenticator")
+	withClientContext(cmd, clientCtx)
+	require.NoError(t, cmd.Flags().Set(flags.FlagLimit, "7"))
+
+	const lookup = `{"Jwt":{"aud":"a","sub":"s"}}`
+	require.NoError(t, cmd.RunE(cmd, []string{lookup}))
+
+	require.Equal(t, []byte(lookup), srv.byAuthenticatorReq.Authenticator)
+	require.Equal(t, uint64(7), srv.byAuthenticatorReq.Pagination.Limit)
+	var printed types.QueryAccountsByAuthenticatorResponse
+	require.NoError(t, clientCtx.Codec.UnmarshalJSON(out.Bytes(), &printed))
+	require.Equal(t, srv.byAuthenticator.Accounts, printed.Accounts)
+	require.True(t, printed.IndexComplete)
+}
+
+func TestQueryAccountsByAuthenticatorRejectsBadPagination(t *testing.T) {
+	clientCtx, _ := newQueryClientContext(t, &stubQueryServer{})
+	cmd := subcommand(t, cli.GetQueryCmd(), "accounts-by-authenticator")
+	withClientContext(cmd, clientCtx)
+	require.NoError(t, cmd.Flags().Set(flags.FlagPage, "2"))
+	require.NoError(t, cmd.Flags().Set(flags.FlagOffset, "3"))
+
+	require.Error(t, cmd.RunE(cmd, []string{`{"Jwt":{"aud":"a","sub":"s"}}`}))
+}
+
+func TestQueryAuthenticatorIndexStatusPrintsResponse(t *testing.T) {
+	want := types.AuthenticatorIndexState{
+		Status:          types.AuthenticatorIndexState_STATUS_RUNNING,
+		Cursor:          []byte("cursor"),
+		Visited:         10,
+		IndexedAccounts: 4,
+		StartedHeight:   100,
+	}
+	clientCtx, out := newQueryClientContext(t, &stubQueryServer{indexStatus: &types.QueryAuthenticatorIndexStatusResponse{State: want}})
+
+	cmd := subcommand(t, cli.GetQueryCmd(), "authenticator-index-status")
+	withClientContext(cmd, clientCtx)
+
+	require.NoError(t, cmd.RunE(cmd, nil))
+
+	var printed types.QueryAuthenticatorIndexStatusResponse
+	require.NoError(t, clientCtx.Codec.UnmarshalJSON(out.Bytes(), &printed))
+	require.Equal(t, want, printed.State)
 }

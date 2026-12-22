@@ -23,6 +23,8 @@ func GetQueryCmd() *cobra.Command {
 		paramsCmd(),
 		accountAddressCmd(),
 		classicalPolicyCmd(),
+		accountsByAuthenticatorCmd(),
+		authenticatorIndexStatusCmd(),
 	)
 
 	return cmd
@@ -113,6 +115,72 @@ func queryClassicalPolicy(cmd *cobra.Command, _ []string) error {
 	}
 
 	res, err := types.NewQueryClient(clientCtx).ClassicalPolicy(cmd.Context(), &types.QueryClassicalPolicyRequest{})
+	if err != nil {
+		return err
+	}
+
+	return clientCtx.PrintProto(res)
+}
+
+func accountsByAuthenticatorCmd() *cobra.Command {
+	cmd := &cobra.Command{
+		Use:   "accounts-by-authenticator [authenticator-json]",
+		Short: "Query the accounts that hold an authenticator",
+		Long: `Query the accounts that hold an authenticator, with the id each holds it under.
+The authenticator is given as the account contract stores it, for example
+{"Secp256K1":{"pubkey":"<base64>"}}, or for a passkey as
+{"Passkey":{"credential_id":"<base64url>"}}.`,
+		Args: cobra.ExactArgs(1),
+		RunE: queryAccountsByAuthenticator,
+	}
+
+	flags.AddQueryFlagsToCmd(cmd)
+	flags.AddPaginationFlagsToCmd(cmd, "accounts-by-authenticator")
+
+	return cmd
+}
+
+func queryAccountsByAuthenticator(cmd *cobra.Command, args []string) error {
+	clientCtx, err := client.GetClientQueryContext(cmd)
+	if err != nil {
+		return err
+	}
+	pageReq, err := client.ReadPageRequest(cmd.Flags())
+	if err != nil {
+		return err
+	}
+
+	res, err := types.NewQueryClient(clientCtx).AccountsByAuthenticator(cmd.Context(), &types.QueryAccountsByAuthenticatorRequest{
+		Authenticator: []byte(args[0]),
+		Pagination:    pageReq,
+	})
+	if err != nil {
+		return err
+	}
+
+	return clientCtx.PrintProto(res)
+}
+
+func authenticatorIndexStatusCmd() *cobra.Command {
+	cmd := &cobra.Command{
+		Use:   "authenticator-index-status",
+		Short: "Query the progress of the authenticator index sweep",
+		Args:  cobra.NoArgs,
+		RunE:  queryAuthenticatorIndexStatus,
+	}
+
+	flags.AddQueryFlagsToCmd(cmd)
+
+	return cmd
+}
+
+func queryAuthenticatorIndexStatus(cmd *cobra.Command, _ []string) error {
+	clientCtx, err := client.GetClientQueryContext(cmd)
+	if err != nil {
+		return err
+	}
+
+	res, err := types.NewQueryClient(clientCtx).AuthenticatorIndexStatus(cmd.Context(), &types.QueryAuthenticatorIndexStatusRequest{})
 	if err != nil {
 		return err
 	}
