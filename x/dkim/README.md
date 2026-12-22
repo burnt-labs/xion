@@ -79,6 +79,27 @@ Allows governance to remove a DKIM public key for a specific selector and domain
   - `domain`: Associated domain of the DKIM key.
 - **Response**: `MsgRemoveDkimPubKeyResponse`
 
+#### 4. `RevokeDkimPubKey`
+
+Allows governance to revoke a key. Every record for `domain` whose public key matches the submitted private key is removed, and the key is added to the revoked set even if no record holds it. A revoked key cannot be registered again by `AddDkimPubKeys` until governance unrevokes it. Records whose stored key cannot be read are skipped and left in place.
+
+- **Request**: `MsgRevokeDkimPubKey`
+  - `signer`: Address of the governance account. Any other signer is rejected.
+  - `domain`: Domain whose matching records are removed.
+  - `priv_key`: PEM-encoded RSA private key (PKCS#1 or PKCS#8), at most 8 KiB, with a modulus of at most 4096 bits.
+- **Response**: `MsgRevokeDkimPubKeyResponse`
+- **Event**: `dkim_pubkey_revoked` with `domain`, `key_hash` (the revoked set entry), one `selector` per removed record, and `removed_count`.
+
+#### 5. `UnrevokeDkimPubKey`
+
+Allows governance to remove a key from the revoked set. It fails if the key is not revoked. It does not restore any record: a proposal that restores a key also carries `MsgAddDkimPubKeys`, after the unrevoke.
+
+- **Request**: `MsgUnrevokeDkimPubKey`
+  - `authority`: Address of the governance account.
+  - `pub_key`: Base64-encoded RSA public key (PKIX or PKCS#1), the format `MsgAddDkimPubKeys` accepts.
+- **Response**: `MsgUnrevokeDkimPubKeyResponse`
+- **Event**: `dkim_pubkey_unrevoked` with `key_hash`.
+
 ## Data Structures
 
 ### Messages
@@ -91,6 +112,8 @@ Allows governance to remove a DKIM public key for a specific selector and domain
 - **`MsgUpdateParams` / `MsgUpdateParamsResponse`**: Used by governance to update parameters.
 - **`MsgAddDkimPubKey` / `MsgAddDkimPubKeyResponse`**: For adding new DKIM public keys via governance.
 - **`MsgRemoveDkimPubKey` / `MsgRemoveDkimPubKeyResponse`**: For removing existing DKIM public keys.
+- **`MsgRevokeDkimPubKey` / `MsgRevokeDkimPubKeyResponse`**: For revoking a key so it cannot be registered again.
+- **`MsgUnrevokeDkimPubKey` / `MsgUnrevokeDkimPubKeyResponse`**: For restoring a revoked key.
 
 ## Example Usage
 
@@ -99,6 +122,18 @@ Allows governance to remove a DKIM public key for a specific selector and domain
 To add a new DKIM public key:
 
 1. Create and submit a `MsgAddDkimPubKey` message with the authority and DKIM public key details.
+
+### Revoking and Restoring a DKIM Public Key
+
+Revocation goes through governance. Put a `MsgRevokeDkimPubKey` with `signer` set to the gov module address in a proposal. The `revoke-dkim` command builds the message:
+
+```bash
+xiond tx dkim revoke-dkim <domain> <priv_key> --from <gov_module_address> --generate-only
+```
+
+Copy the message into the proposal file's `messages` and submit it with `xiond tx gov submit-proposal`.
+
+To restore a revoked key, submit a proposal whose messages are a `MsgUnrevokeDkimPubKey` for the key followed by a `MsgAddDkimPubKeys` that registers the record again.
 
 ### Querying a DKIM Public Key
 

@@ -44684,6 +44684,16 @@
                 },
                 "description": "QueryParamsResponse is the response type for the Query/Params RPC method."
             },
+            "xion.v1.PQSignatureAlgorithm": {
+                "type": "string",
+                "enum": [
+                    "PQ_SIGNATURE_ALGORITHM_UNSPECIFIED",
+                    "PQ_SIGNATURE_ALGORITHM_ML_DSA_65",
+                    "PQ_SIGNATURE_ALGORITHM_SLH_DSA_SHA2_128S"
+                ],
+                "default": "PQ_SIGNATURE_ALGORITHM_UNSPECIFIED",
+                "description": "PQSignatureAlgorithm selects the signature scheme for VerifyPQSignature.\n\n - PQ_SIGNATURE_ALGORITHM_UNSPECIFIED: PQ_SIGNATURE_ALGORITHM_UNSPECIFIED is rejected.\n - PQ_SIGNATURE_ALGORITHM_ML_DSA_65: PQ_SIGNATURE_ALGORITHM_ML_DSA_65 is ML-DSA-65 (FIPS 204), pure mode.\n - PQ_SIGNATURE_ALGORITHM_SLH_DSA_SHA2_128S: PQ_SIGNATURE_ALGORITHM_SLH_DSA_SHA2_128S is SLH-DSA-SHA2-128s (FIPS 205),\npure mode."
+            },
             "xion.v1.QueryPlatformMinimumResponse": {
                 "type": "object",
                 "properties": {
@@ -44716,6 +44726,16 @@
                     }
                 },
                 "title": "QueryPlatformPercentageResponse is the response type for querying platform\npercentage"
+            },
+            "xion.v1.QueryVerifyPQSignatureResponse": {
+                "type": "object",
+                "properties": {
+                    "verified": {
+                        "type": "boolean",
+                        "description": "verified is true only if the signature is valid for the inputs."
+                    }
+                },
+                "description": "QueryVerifyPQSignatureResponse is the response type for VerifyPQSignature."
             },
             "xion.v1.QueryWebAuthNVerifyAuthenticateResponse": {
                 "type": "object",
