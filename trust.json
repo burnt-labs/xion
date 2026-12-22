@@ -1,14 +1,14 @@
 {
   "files": {
     "dismissals.jsonl": "54ccc6de4a07b4b2b5941fc2e51146e2f27e78c05ab84b6120581265a947ec51",
-    "guidance.md": "c6f8456abc221f5ca31c52c4a016298c2b6f777f475afdc274ea087f19446e48",
+    "guidance.md": "1098495f581ec0ae08772414eaec4611d87bacf45ef4ab12e4c99c718e78c10e",
     "memory/INDEX.md": "74569b3d5985dfdfbc19b0e359ad53fb13c49cd42b99c935fce29edd9656e427",
     "memory/notes/dkim-genesis-module-entrypoint.md": "01864011b3152ec16f61600e2106843a6dc622e79b8dcd4641eca56c7e947880",
     "memory/notes/libwasmvm-staging-exit-code-contract.md": "d61b306ba7c6ca50b9f0a8015cb6ae3a5e7f820823568f3de784b9451c914df4",
     "memory/notes/upgrade-tests-pin-predecessor-image.md": "1d13056c842aad45ebb798b124c3ed71492634fbaf0f7ee4d0f7193c20f4236c",
     "memory/notes/zk-vkey-proof-system-validation.md": "a029aa9a1d33967bad28a2c79a51d10d3ed813f3a6b534a1de8556becad3f5ff",
-    "stats.json": "8346b30169455624c8593e5863dd024305881848d93fa6b535a7303eb68d86ab"
+    "stats.json": "ca936d23b19b231f07e234db71b633abf8729a024758256c56f0cdb6ae4945c2"
   },
-  "sealed": "eb7a33e5fb19150ba3f0754975b2a7241460ad2c",
+  "sealed": "d2904bed70944e83e069fc9499f09db5043345e7",
   "version": 1
 }
