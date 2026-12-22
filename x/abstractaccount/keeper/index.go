@@ -106,16 +106,17 @@ func (k Keeper) ReconcileAccountIndex(ctx sdk.Context, account sdk.AccAddress) e
 	if err := k.readForwardEntries(ctx, prefix, storetypes.PrefixEndBytes(prefix), map[string]*forwardEntries{string(account): have}); err != nil {
 		return err
 	}
-	return k.reconcile(ctx, account, have)
-}
-
-// reconcile brings the account's entries from have to its contract's current
-// authenticators. Every read happens before the first write.
-func (k Keeper) reconcile(ctx sdk.Context, account sdk.AccAddress, have *forwardEntries) error {
 	stored, err := k.ContractAuthenticators(ctx, account)
 	if err != nil {
 		return err
 	}
+	k.reconcile(ctx, account, have, stored)
+	return nil
+}
+
+// reconcile brings the account's entries from have to stored, its contract's
+// current authenticators.
+func (k Keeper) reconcile(ctx sdk.Context, account sdk.AccAddress, have *forwardEntries, stored map[uint8][]byte) {
 	want := make(map[uint8]RefKey, len(stored))
 	for id, raw := range stored {
 		a, err := authenticator.Parse(raw)
@@ -160,7 +161,6 @@ func (k Keeper) reconcile(ctx sdk.Context, account sdk.AccAddress, have *forward
 			store.Set(authenticatorIndexKey(ref, account, id), []byte{})
 		}
 	}
-	return nil
 }
 
 // HasAuthenticatorIndexEntry reports whether the index records that account
@@ -228,7 +228,8 @@ func (k Keeper) StartAuthenticatorIndexBackfill(ctx sdk.Context) {
 }
 
 // RunAuthenticatorIndexBackfill visits up to maxVisits x/auth accounts after the cursor and
-// reconciles each AbstractAccount; marks COMPLETE when the iterator ends.
+// reconciles each AbstractAccount; marks COMPLETE when the iterator ends. It stops early once
+// reading authenticators has used types.IndexBackfillBlockReadGas, and the next call resumes there.
 func (k Keeper) RunAuthenticatorIndexBackfill(ctx sdk.Context, maxVisits int) error {
 	state, err := k.getAuthenticatorIndexState(ctx)
 	if err != nil {
@@ -245,6 +246,7 @@ func (k Keeper) RunAuthenticatorIndexBackfill(ctx sdk.Context, maxVisits int) er
 	if len(state.Cursor) > 0 {
 		ranger = new(collections.Range[sdk.AccAddress]).StartExclusive(sdk.AccAddress(state.Cursor))
 	}
+	start := state.Visited
 	batch, done, err := k.collectBatch(ctx, ranger, maxVisits, &state)
 	if err != nil {
 		return err
@@ -255,7 +257,8 @@ func (k Keeper) RunAuthenticatorIndexBackfill(ctx sdk.Context, maxVisits int) er
 	// holds little beyond the batch's own accounts.
 	entries := make(map[string]*forwardEntries, len(batch))
 	bounds := map[int][2]sdk.AccAddress{}
-	for _, address := range batch {
+	for _, visit := range batch {
+		address := visit.address
 		if validateIndexedAddress(address) != nil {
 			continue
 		}
@@ -282,16 +285,26 @@ func (k Keeper) RunAuthenticatorIndexBackfill(ctx sdk.Context, maxVisits int) er
 		}
 	}
 
-	for _, address := range batch {
+	var readGas storetypes.Gas
+	for i, visit := range batch {
+		if readGas >= types.IndexBackfillBlockReadGas {
+			// Resume after the last account handled.
+			last := batch[i-1]
+			state.Cursor, state.Visited, done = last.address, start+last.visits, false
+			break
+		}
+		address := visit.address
 		have, ok := entries[string(address)]
 		if !ok {
 			k.Logger(ctx).Info("authenticator index sweep: account skipped",
 				"account", address.String(), "error", "address cannot be indexed")
 			continue
 		}
-		if k.reconcileIsolated(ctx, address, have) {
+		indexed, gas := k.reconcileIsolated(ctx, address, have)
+		if indexed {
 			state.IndexedAccounts++
 		}
+		readGas += gas
 	}
 	if done {
 		state.Status = types.AuthenticatorIndexState_STATUS_COMPLETE
@@ -301,19 +314,26 @@ func (k Keeper) RunAuthenticatorIndexBackfill(ctx sdk.Context, maxVisits int) er
 	return nil
 }
 
+// sweepVisit is an abstract account of a batch, and how many accounts the
+// batch had visited when it reached it, itself included.
+type sweepVisit struct {
+	address sdk.AccAddress
+	visits  uint64
+}
+
 // collectBatch visits up to maxVisits x/auth accounts in ranger, advancing
 // state's cursor and visit count, and returns the abstract accounts among
 // them and whether the accounts are exhausted.
 func (k Keeper) collectBatch(
 	ctx sdk.Context, ranger collections.Ranger[sdk.AccAddress], maxVisits int, state *types.AuthenticatorIndexState,
-) ([]sdk.AccAddress, bool, error) {
+) ([]sweepVisit, bool, error) {
 	iter, err := k.accounts.Iterate(ctx, ranger)
 	if err != nil {
 		return nil, false, err
 	}
 	defer iter.Close()
 
-	var batch []sdk.AccAddress
+	var batch []sweepVisit
 	for visits := 0; iter.Valid() && visits < maxVisits; iter.Next() {
 		visits++
 		address, err := iter.Key()
@@ -330,27 +350,37 @@ func (k Keeper) collectBatch(
 			continue
 		}
 		if _, ok := account.(*types.AbstractAccount); ok {
-			batch = append(batch, sdk.AccAddress(state.Cursor))
+			batch = append(batch, sweepVisit{address: sdk.AccAddress(state.Cursor), visits: uint64(visits)})
 		}
 	}
 	return batch, !iter.Valid(), nil
 }
 
 // reconcileIsolated reconciles one account so that its state never stops the
-// sweep. reconcile does every read before its first write, so an account
-// whose state fails to read or parse is skipped with nothing written.
-func (k Keeper) reconcileIsolated(ctx sdk.Context, account sdk.AccAddress, have *forwardEntries) (ok bool) {
+// sweep, and returns the gas its contract read used. That read is limited to
+// types.IndexBackfillAccountReadGas and ends before the first write, so an
+// account whose state is too large or fails to read is skipped with nothing
+// written.
+func (k Keeper) reconcileIsolated(ctx sdk.Context, account sdk.AccAddress, have *forwardEntries) (ok bool, readGas storetypes.Gas) {
+	meter := storetypes.NewGasMeter(types.IndexBackfillAccountReadGas)
 	defer func() {
+		readGas = meter.GasConsumed()
 		if r := recover(); r != nil {
 			k.Logger(ctx).Error("authenticator index sweep: account skipped",
 				"account", account.String(), "panic", fmt.Sprint(r))
 			ok = false
 		}
 	}()
-	if err := k.reconcile(ctx, account, have); err != nil {
+	stored, err := func() (map[uint8][]byte, error) {
+		// ctx's meter is charged for the read even when it ends at the limit.
+		defer func() { ctx.GasMeter().ConsumeGas(meter.GasConsumed(), "authenticator index sweep read") }()
+		return k.ContractAuthenticators(ctx.WithGasMeter(meter), account)
+	}()
+	if err != nil {
 		k.Logger(ctx).Info("authenticator index sweep: account skipped",
 			"account", account.String(), "error", err.Error())
-		return false
+		return false, 0
 	}
-	return true
+	k.reconcile(ctx, account, have, stored)
+	return true, 0
 }

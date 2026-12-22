@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
+	"fmt"
 	"os"
 	"testing"
 	"time"
@@ -14,6 +15,7 @@ import (
 
 	"github.com/cosmos/cosmos-sdk/crypto/keys/secp256k1"
 	"github.com/cosmos/cosmos-sdk/store/v2/prefix"
+	storetypes "github.com/cosmos/cosmos-sdk/store/v2/types"
 	sdk "github.com/cosmos/cosmos-sdk/types"
 
 	xionapp "github.com/burnt-labs/xion/app"
@@ -149,12 +151,83 @@ func TestContractAuthenticatorsReadsOnlyTheMap(t *testing.T) {
 	}, entries)
 }
 
+// setOtherContractState writes n keys of other contract state that sort before
+// the authenticators map, and n that sort after it.
+func setOtherContractState(app *xionapp.WasmApp, ctx sdk.Context, account sdk.AccAddress, n int) {
+	store := prefix.NewStore(ctx.KVStore(app.GetKey(wasmtypes.StoreKey)), wasmtypes.GetContractStorePrefix(account))
+	for i := range n {
+		store.Set(fmt.Appendf([]byte{0x00, 0x01, 'a'}, "%08d", i), []byte("before the map"))
+		store.Set(fmt.Appendf(nil, "zz%08d", i), []byte("after the map"))
+	}
+}
+
+// The gas meter charges every key the read touches, so equal gas means equal
+// reads.
+func TestContractAuthenticatorsReadsDoNotGrowWithOtherState(t *testing.T) {
+	app := xionapp.Setup(t)
+	ctx := app.NewContext(false)
+	account := xionapp.RandomAccAddress()
+	setContractAuthenticator(app, ctx, account, 0, `{"Secp256K1":{"pubkey":"AQID"}}`)
+	setContractAuthenticator(app, ctx, account, 255, `{"Jwt":{"aud":"a","sub":"s"}}`)
+
+	read := func() (map[uint8][]byte, storetypes.Gas) {
+		ctx := ctx.WithGasMeter(storetypes.NewInfiniteGasMeter())
+		entries, err := app.AbstractAccountKeeper.ContractAuthenticators(ctx, account)
+		require.NoError(t, err)
+		return entries, ctx.GasMeter().GasConsumed()
+	}
+	alone, gasAlone := read()
+	require.Len(t, alone, 2)
+	require.NotZero(t, gasAlone)
+
+	setOtherContractState(app, ctx, account, 20_000)
+	entries, gas := read()
+	require.Equal(t, alone, entries)
+	require.Equal(t, gasAlone, gas)
+}
+
+func TestContractAuthenticatorsReadsAFullMap(t *testing.T) {
+	app := xionapp.Setup(t)
+	ctx := app.NewContext(false)
+	k := app.AbstractAccountKeeper
+	account := xionapp.RandomAccAddress()
+	for id := range 256 {
+		setContractAuthenticator(app, ctx, account, uint8(id), fmt.Sprintf(`{"Jwt":{"aud":"a","sub":"%d"}}`, id))
+	}
+	entries, err := k.ContractAuthenticators(ctx, account)
+	require.NoError(t, err)
+	require.Len(t, entries, 256)
+	require.Equal(t, `{"Jwt":{"aud":"a","sub":"255"}}`, string(entries[255]))
+
+	// A key after the last id is malformed, and is still reported.
+	store := prefix.NewStore(ctx.KVStore(app.GetKey(wasmtypes.StoreKey)), wasmtypes.GetContractStorePrefix(account))
+	store.Set(append(keeper.ContractAuthenticatorKey(255), 0x00), []byte(`{}`))
+	entries, err = k.ContractAuthenticators(ctx, account)
+	require.ErrorIs(t, err, types.ErrAuthenticatorState)
+	require.ErrorContains(t, err, "has 18 bytes, expected 17")
+	require.Nil(t, entries)
+
+	// However many follow, the read stops at the first.
+	readGas := func() storetypes.Gas {
+		ctx := ctx.WithGasMeter(storetypes.NewInfiniteGasMeter())
+		_, err := k.ContractAuthenticators(ctx, account)
+		require.ErrorIs(t, err, types.ErrAuthenticatorState)
+		return ctx.GasMeter().GasConsumed()
+	}
+	gas := readGas()
+	for i := range 1_000 {
+		store.Set(fmt.Appendf(keeper.ContractAuthenticatorKey(255), "%08d", i), []byte(`{}`))
+	}
+	require.Equal(t, gas, readGas())
+}
+
 func TestContractAuthenticatorsRejectsMalformedEntries(t *testing.T) {
 	for name, entry := range map[string]struct {
 		key   []byte
 		value []byte
 	}{
 		"key longer than one id byte": {append(keeper.ContractAuthenticatorKey(1), 0x00), []byte(`{}`)},
+		"key without an id byte":      {keeper.ContractAuthenticatorKey(0)[:len(keeper.ContractAuthenticatorKey(0))-1], []byte(`{}`)},
 		"empty value":                 {keeper.ContractAuthenticatorKey(2), []byte{}},
 	} {
 		t.Run(name, func(t *testing.T) {

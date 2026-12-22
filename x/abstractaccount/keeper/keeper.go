@@ -27,7 +27,7 @@ type Keeper struct {
 	transientStoreKey storetypes.StoreKey
 	ak                authkeeper.AccountKeeperI
 	ck                wasmtypes.ContractOpsKeeperWithAddressHash
-	vk                wasmtypes.ViewKeeper
+	vk                types.WasmViewKeeper
 	jwk               types.JwkKeeper
 	authority         string
 
@@ -38,7 +38,7 @@ type Keeper struct {
 
 func NewKeeper(
 	cdc codec.BinaryCodec, storeKey storetypes.StoreKey, transientStoreKey storetypes.StoreKey,
-	ak authkeeper.AccountKeeperI, ck wasmtypes.ContractOpsKeeperWithAddressHash, vk wasmtypes.ViewKeeper,
+	ak authkeeper.AccountKeeperI, ck wasmtypes.ContractOpsKeeperWithAddressHash, vk types.WasmViewKeeper,
 	authority string, jwkKeeper types.JwkKeeper,
 ) Keeper {
 	if ak == nil {

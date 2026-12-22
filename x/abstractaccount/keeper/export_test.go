@@ -11,5 +11,6 @@ var ParseAccountAddressKey = parseAccountAddressKey
 // ReconcileIsolated exposes reconcileIsolated to the keeper_test package, for
 // an account with no index entries.
 func (k Keeper) ReconcileIsolated(ctx sdk.Context, account sdk.AccAddress) bool {
-	return k.reconcileIsolated(ctx, account, &forwardEntries{refs: map[uint8]RefKey{}})
+	ok, _ := k.reconcileIsolated(ctx, account, &forwardEntries{refs: map[uint8]RefKey{}})
+	return ok
 }
