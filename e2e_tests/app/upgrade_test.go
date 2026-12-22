@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"crypto/rsa"
 	"encoding/json"
+	"slices"
 	"testing"
 
 	"github.com/lestrrat-go/jwx/v2/jwa"
@@ -26,6 +27,22 @@ var upgradeGenesisKVMods = append(append([]cosmos.GenesisKV{}, testlib.UpgradeGe
 	cosmos.NewGenesisKV("app_state.globalfee.params.max_total_bypass_min_fee_msg_gas_usage", "2000000"),
 	cosmos.NewGenesisKV("app_state.jwk.params.time_offset", "60000000000"),
 )
+
+// xionDenomMetadata is the uxion bank metadata both networks held before v37.
+// TestAppUpgradeNetwork starts from it and TestAppUpgradeNetworkWithFeatures
+// starts with no uxion metadata, so the v37 handler is tested from both.
+var xionDenomMetadata = cosmos.NewGenesisKV("app_state.bank.denom_metadata", []map[string]interface{}{{
+	"description": "The native token of the Xion network.",
+	"denom_units": []map[string]interface{}{
+		{"denom": "uxion", "exponent": 0, "aliases": []string{"microxion", "uverona", "microverona"}},
+		{"denom": "mxion", "exponent": 3, "aliases": []string{"millixion", "mverona", "milliverona"}},
+		{"denom": "XION", "exponent": 6, "aliases": []string{"xion", "verona", "VERONA"}},
+	},
+	"base":    "uxion",
+	"display": "XION",
+	"name":    "xion",
+	"symbol":  "XION",
+}})
 
 // withUpgradeAudience adds a genesis audience with a fresh RS256 key, so the
 // upgrade's audience check compares a real record rather than an empty list.
@@ -72,7 +89,7 @@ func TestAppUpgradeNetwork(t *testing.T) {
 			UIDGID:     "1000:1000",
 		},
 	}
-	chainSpec.ModifyGenesis = cosmos.ModifyGenesis(withUpgradeAudience(t, upgradeGenesisKVMods))
+	chainSpec.ModifyGenesis = cosmos.ModifyGenesis(withUpgradeAudience(t, append(slices.Clip(upgradeGenesisKVMods), xionDenomMetadata)))
 
 	// Build chain starting with the "from" image
 	xion := testlib.BuildXionChainWithSpec(t, chainSpec)

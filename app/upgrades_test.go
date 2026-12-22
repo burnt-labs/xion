@@ -29,8 +29,11 @@ import (
 	sdk "github.com/cosmos/cosmos-sdk/types"
 	authtypes "github.com/cosmos/cosmos-sdk/x/auth/types"
 	banktypes "github.com/cosmos/cosmos-sdk/x/bank/types"
+	minttypes "github.com/cosmos/cosmos-sdk/x/mint/types"
+	stakingtypes "github.com/cosmos/cosmos-sdk/x/staking/types"
 	upgradetypes "github.com/cosmos/cosmos-sdk/x/upgrade/types"
 
+	globalfeetypes "github.com/burnt-labs/xion/x/globalfee/types"
 	jwktypes "github.com/burnt-labs/xion/x/jwk/types"
 )
 
@@ -206,7 +209,8 @@ func TestNextUpgradeHandlerJWKAndVoteExtensions(t *testing.T) {
 
 // The state the v37 handler leaves behind survives an export and a fresh
 // InitChain from that export: the vote-extension enable height, every audience
-// with its key and admin, the migrated jwk params, and no trusted issuer.
+// with its key and admin, the migrated jwk params, no trusted issuer, and the
+// Verona token metadata.
 func TestNextUpgradeHandlerExportImportRoundTrip(t *testing.T) {
 	pubKey, err := mock.NewPV().GetPubKey()
 	require.NoError(t, err)
@@ -281,4 +285,121 @@ func TestNextUpgradeHandlerExportImportRoundTrip(t *testing.T) {
 	require.Equal(t, jwktypes.DefaultParams().MaxKeysPerIssuer, params.MaxKeysPerIssuer)
 	require.Equal(t, jwktypes.DefaultParams().ObservationRecordInterval, params.ObservationRecordInterval)
 	require.Empty(t, newApp.JwkKeeper.GetAllTrustedIssuers(newCtx), "the upgrade adds no trusted issuer")
+
+	metadata, found := newApp.BankKeeper.GetDenomMetaData(newCtx, "uxion")
+	require.True(t, found, "uxion metadata missing after import")
+	require.Equal(t, veronaDenomMetadata(), metadata)
+}
+
+// liveUxionMetadata reads a network's uxion metadata as its REST endpoint
+// (/cosmos/bank/v1beta1/denoms_metadata/uxion) returned it before v37.
+func liveUxionMetadata(t *testing.T, gapp *WasmApp, chainID string) banktypes.Metadata {
+	t.Helper()
+	bz, err := os.ReadFile(filepath.Join("testdata", "uxion_metadata_"+chainID+".json"))
+	require.NoError(t, err)
+	var res banktypes.QueryDenomMetadataResponse
+	require.NoError(t, gapp.AppCodec().UnmarshalJSON(bz, &res))
+	require.Equal(t, "uxion", res.Metadata.Base)
+	require.Equal(t, "XION", res.Metadata.Display)
+	return res.Metadata
+}
+
+// The v37 handler renames the native token to Verona on both networks, writes
+// the same record on a chain that has none, and changes nothing else in the
+// bank, staking and globalfee stores.
+func TestNextUpgradeHandlerVeronaDenomMetadata(t *testing.T) {
+	want := banktypes.Metadata{
+		Description: "The native token of the Verona network.",
+		DenomUnits: []*banktypes.DenomUnit{
+			{Denom: "uxion", Exponent: 0, Aliases: []string{"microxion", "uverona", "microverona"}},
+			{Denom: "mxion", Exponent: 3, Aliases: []string{"millixion", "mverona", "milliverona"}},
+			{Denom: "VERONA", Exponent: 6, Aliases: []string{"XION", "xion", "verona"}},
+		},
+		Base:    "uxion",
+		Display: "VERONA",
+		Name:    "Verona",
+		Symbol:  "VERONA",
+	}
+
+	for _, tc := range []struct {
+		name    string
+		chainID string
+		live    bool
+	}{
+		{name: "mainnet metadata", chainID: "xion-mainnet-1", live: true},
+		{name: "testnet metadata", chainID: "xion-testnet-2", live: true},
+		{name: "no metadata", chainID: "xion-local-1"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			gapp := Setup(t)
+			ctx := gapp.NewContext(false).WithChainID(tc.chainID).WithBlockHeight(100)
+
+			holder := sdk.AccAddress(bytes.Repeat([]byte{9}, 20))
+			coins := sdk.NewCoins(sdk.NewInt64Coin("uxion", 123456789))
+			require.NoError(t, gapp.BankKeeper.MintCoins(ctx, minttypes.ModuleName, coins))
+			require.NoError(t, gapp.BankKeeper.SendCoinsFromModuleToAccount(ctx, minttypes.ModuleName, holder, coins))
+
+			stakingParams, err := gapp.StakingKeeper.GetParams(ctx)
+			require.NoError(t, err)
+			stakingParams.BondDenom = "uxion"
+			require.NoError(t, gapp.StakingKeeper.SetParams(ctx, stakingParams))
+
+			other := banktypes.Metadata{
+				DenomUnits: []*banktypes.DenomUnit{{Denom: "factory/other"}},
+				Base:       "factory/other", Display: "factory/other", Name: "other", Symbol: "OTHER",
+			}
+			gapp.BankKeeper.SetDenomMetaData(ctx, other)
+			if tc.live {
+				before := liveUxionMetadata(t, gapp, tc.chainID)
+				require.NoError(t, before.Validate())
+				require.Equal(t, before.DenomUnits[:2], want.DenomUnits[:2], "the uxion and mxion units must not change")
+				gapp.BankKeeper.SetDenomMetaData(ctx, before)
+			} else {
+				require.False(t, gapp.BankKeeper.HasDenomMetaData(ctx, "uxion"))
+			}
+
+			// Every key of the three stores, except the uxion metadata record.
+			metadataKey := append(append([]byte{}, banktypes.DenomMetadataPrefix...), "uxion"...)
+			snapshot := func() map[string][][2][]byte {
+				out := make(map[string][][2][]byte)
+				for _, name := range []string{banktypes.StoreKey, stakingtypes.StoreKey, globalfeetypes.StoreKey} {
+					for _, kv := range rawStorePrefix(ctx.KVStore(gapp.GetKey(name)), nil) {
+						if name == banktypes.StoreKey && bytes.Equal(kv[0], metadataKey) {
+							continue
+						}
+						out[name] = append(out[name], kv)
+					}
+					require.NotEmpty(t, out[name], "%s store is empty", name)
+				}
+				return out
+			}
+			stateBefore := snapshot()
+			supplyBefore := gapp.BankKeeper.GetSupply(ctx, "uxion")
+
+			runHandler := func() banktypes.Metadata {
+				_, err := gapp.NextUpgradeHandler(ctx, upgradetypes.Plan{Name: UpgradeName, Height: 100}, gapp.ModuleManager.GetVersionMap())
+				require.NoError(t, err)
+				got, found := gapp.BankKeeper.GetDenomMetaData(ctx, "uxion")
+				require.True(t, found)
+				return got
+			}
+
+			got := runHandler()
+			require.NoError(t, got.Validate())
+			require.Equal(t, want, got)
+			rawMetadata := ctx.KVStore(gapp.GetKey(banktypes.StoreKey)).Get(metadataKey)
+			require.NotEmpty(t, rawMetadata, "the metadata key excluded from the snapshot must be the real one")
+
+			require.Equal(t, stateBefore, snapshot(), "only the uxion metadata record may change")
+			require.Equal(t, coins, gapp.BankKeeper.GetAllBalances(ctx, holder))
+			require.Equal(t, supplyBefore, gapp.BankKeeper.GetSupply(ctx, "uxion"))
+			bondDenom, err := gapp.StakingKeeper.BondDenom(ctx)
+			require.NoError(t, err)
+			require.Equal(t, "uxion", bondDenom)
+
+			require.Equal(t, want, runHandler(), "a second run must change nothing")
+			require.Equal(t, rawMetadata, ctx.KVStore(gapp.GetKey(banktypes.StoreKey)).Get(metadataKey))
+			require.Equal(t, stateBefore, snapshot())
+		})
+	}
 }

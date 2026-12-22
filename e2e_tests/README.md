@@ -103,8 +103,9 @@ e2e_tests/
 ## Running Tests
 
 The E2E module targets Cosmos SDK v0.55, CometBFT v0.40 and interchaintest v11.
-The upgrade tests use `app.UpgradeName` and compare globalfee and JWK params before
-and after the upgrade. Fee-whitelist changes use governance `MsgUpdateParams`.
+The upgrade tests use `app.UpgradeName` and compare globalfee, JWK and staking params
+and a validator's balance before and after the upgrade, and check that the `uxion`
+bank metadata reads Verona afterwards. Fee-whitelist changes use governance `MsgUpdateParams`.
 The upgrade tests (`TestAppUpgradeNetwork*`, `TestIBCUpgrade`) start from
 `XION_FROM_IMAGE` (`<repository>:<version>`) when it is set and fail if that image
 already contains the upgrade; CI pins it to the release the networks run. Without

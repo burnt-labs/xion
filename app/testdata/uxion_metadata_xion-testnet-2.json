@@ -1,0 +1,40 @@
+{
+  "metadata": {
+    "description": "The native staking token of the Xion network.",
+    "denom_units": [
+      {
+        "denom": "uxion",
+        "exponent": 0,
+        "aliases": [
+          "microxion",
+          "uverona",
+          "microverona"
+        ]
+      },
+      {
+        "denom": "mxion",
+        "exponent": 3,
+        "aliases": [
+          "millixion",
+          "mverona",
+          "milliverona"
+        ]
+      },
+      {
+        "denom": "XION",
+        "exponent": 6,
+        "aliases": [
+          "xion",
+          "verona",
+          "VERONA"
+        ]
+      }
+    ],
+    "base": "uxion",
+    "display": "XION",
+    "name": "xion",
+    "symbol": "XION",
+    "uri": "",
+    "uri_hash": ""
+  }
+}
