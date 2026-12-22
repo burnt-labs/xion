@@ -15,6 +15,8 @@ import (
 	ante "github.com/cosmos/cosmos-sdk/x/auth/ante"
 
 	aa "github.com/burnt-labs/xion/x/abstractaccount"
+	globalfeeante "github.com/burnt-labs/xion/x/globalfee/ante"
+	xiontypes "github.com/burnt-labs/xion/x/xion/types"
 )
 
 func TestNewAnteHandler_AllValidationErrors(t *testing.T) {
@@ -36,6 +38,13 @@ func TestNewAnteHandler_AllValidationErrors(t *testing.T) {
 			TXCounterStoreService: runtime.NewKVStoreService(app.keys[wasmtypes.StoreKey]),
 			GlobalFeeKeeper:       &app.GlobalFeeKeeper,
 			StakingKeeper:         app.StakingKeeper,
+			BypassPrecheck: globalfeeante.BypassPrecheckKeepers{
+				Bank:     app.BankKeeper,
+				Authz:    app.AuthzKeeper,
+				Feegrant: app.FeeGrantKeeper,
+				Xion:     app.XionKeeper,
+				Jwk:      app.JwkKeeper,
+			},
 		}
 	}
 
@@ -116,6 +125,17 @@ func TestNewAnteHandler_AllValidationErrors(t *testing.T) {
 		require.Contains(t, err.Error(), "wasm store service is required for ante builder")
 	})
 
+	// Test 8: incomplete bypass pre-check keepers
+	t.Run("missing bypass pre-check keeper", func(t *testing.T) {
+		opts := baseOptions()
+		opts.BypassPrecheck.Jwk = nil
+
+		handler, err := NewAnteHandler(opts)
+		require.Error(t, err)
+		require.Nil(t, handler)
+		require.Contains(t, err.Error(), "bypass pre-check needs the jwk keeper")
+	})
+
 	// Test 9: Success case - valid configuration
 	t.Run("success case", func(t *testing.T) {
 		opts := baseOptions()
@@ -164,6 +184,37 @@ func TestNewAnteHandler_AllValidationErrors(t *testing.T) {
 		// We expect this to fail but we want to exercise the code path for coverage
 		// The anonymous function should be called during fee processing
 	})
+}
+
+// The app's ante handler runs the globalfee bypass pre-check: a zero-fee
+// xion send from an account with no funds is refused before any later
+// decorator, and paying a fee moves the refusal to a later decorator.
+func TestAnteHandlerRejectsZeroFeeBypassThatCannotSucceed(t *testing.T) {
+	app := Setup(t)
+	ctx := app.NewContext(false).WithIsCheckTx(true)
+
+	from := sdk.AccAddress([]byte("unfunded_sender_____"))
+	to := sdk.AccAddress([]byte("receiver____________"))
+
+	build := func(fee sdk.Coins) sdk.Tx {
+		txBuilder := app.TxConfig().NewTxBuilder()
+		require.NoError(t, txBuilder.SetMsgs(&xiontypes.MsgSend{
+			FromAddress: from.String(),
+			ToAddress:   to.String(),
+			Amount:      sdk.NewCoins(sdk.NewInt64Coin("uxion", 1_000_000)),
+		}))
+		txBuilder.SetGasLimit(200_000)
+		txBuilder.SetFeeAmount(fee)
+		return txBuilder.GetTx()
+	}
+
+	_, err := app.AnteHandler()(ctx, build(nil), false)
+	require.Error(t, err)
+	require.Contains(t, err.Error(), "zero-fee bypass message would fail")
+
+	_, err = app.AnteHandler()(ctx, build(sdk.NewCoins(sdk.NewInt64Coin("uxion", 1_000))), false)
+	require.Error(t, err)
+	require.NotContains(t, err.Error(), "zero-fee bypass message would fail")
 }
 
 func TestSignerAddressTransient(t *testing.T) {
