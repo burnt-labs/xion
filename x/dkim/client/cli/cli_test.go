@@ -25,7 +25,9 @@ import (
 	sdk "github.com/cosmos/cosmos-sdk/types"
 	txtypes "github.com/cosmos/cosmos-sdk/types/tx"
 	"github.com/cosmos/cosmos-sdk/types/tx/signing"
+	authtypes "github.com/cosmos/cosmos-sdk/x/auth/types"
 	banktypes "github.com/cosmos/cosmos-sdk/x/bank/types"
+	govtypes "github.com/cosmos/cosmos-sdk/x/gov/types"
 
 	"github.com/burnt-labs/xion/app"
 	"github.com/burnt-labs/xion/x/dkim/client/cli"
@@ -301,7 +303,9 @@ func TestMsgRevokeDkimPubKey(t *testing.T) {
 	cmd := cli.MsgRevokeDkimPubKey()
 	require.NotNil(t, cmd)
 	require.Contains(t, cmd.Use, "revoke-dkim")
-	require.Equal(t, "Revoke a Dkim pubkey without governance.", cmd.Short)
+	require.Equal(t, "Build a governance message that revokes a Dkim pubkey.", cmd.Short)
+	require.Contains(t, cmd.Long, "governance-only")
+	require.NotContains(t, cmd.Long, "without governance")
 	require.NotEmpty(t, cmd.Aliases)
 	require.Contains(t, cmd.Aliases, "rdkim")
 	require.NotEmpty(t, cmd.Long)
@@ -357,6 +361,12 @@ func TestMsgRevokeDkimPubKey(t *testing.T) {
 	})
 }
 
+// govSigner is the module authority, the only signer the chain accepts for a
+// revocation.
+func govSigner() string {
+	return authtypes.NewModuleAddress(govtypes.ModuleName).String()
+}
+
 func TestParseAndValidateRevokeDkimMsg(t *testing.T) {
 	// Generate a valid RSA private key for testing
 	privateKey, err := rsa.GenerateKey(rand.Reader, 2048)
@@ -376,20 +386,20 @@ func TestParseAndValidateRevokeDkimMsg(t *testing.T) {
 
 	t.Run("valid private key", func(t *testing.T) {
 		msg, err := cli.ParseAndValidateRevokeDkimMsg(
-			"xion1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqnrql8a",
+			govSigner(),
 			"https://example.com",
 			privKeyStr,
 		)
 		require.NoError(t, err)
 		require.NotNil(t, msg)
-		require.Equal(t, "xion1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqnrql8a", msg.Signer)
+		require.Equal(t, govSigner(), msg.Signer)
 		require.Equal(t, "https://example.com", msg.Domain)
 		require.NotEmpty(t, msg.PrivKey)
 	})
 
 	t.Run("invalid private key", func(t *testing.T) {
 		msg, err := cli.ParseAndValidateRevokeDkimMsg(
-			"xion1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqnrql8a",
+			govSigner(),
 			"https://example.com",
 			"invalid-key-data",
 		)
@@ -399,7 +409,7 @@ func TestParseAndValidateRevokeDkimMsg(t *testing.T) {
 
 	t.Run("invalid private key - not base64", func(t *testing.T) {
 		msg, err := cli.ParseAndValidateRevokeDkimMsg(
-			"xion1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqnrql8a",
+			govSigner(),
 			"example.com",
 			"this-is-not-valid-base64!!!",
 		)
@@ -410,7 +420,7 @@ func TestParseAndValidateRevokeDkimMsg(t *testing.T) {
 
 	t.Run("empty private key", func(t *testing.T) {
 		msg, err := cli.ParseAndValidateRevokeDkimMsg(
-			"xion1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqnrql8a",
+			govSigner(),
 			"example.com",
 			"",
 		)
@@ -421,7 +431,7 @@ func TestParseAndValidateRevokeDkimMsg(t *testing.T) {
 
 	t.Run("invalid PEM block", func(t *testing.T) {
 		msg, err := cli.ParseAndValidateRevokeDkimMsg(
-			"xion1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqnrql8a",
+			govSigner(),
 			"example.com",
 			"notavalidpemblock",
 		)
@@ -433,7 +443,7 @@ func TestParseAndValidateRevokeDkimMsg(t *testing.T) {
 	t.Run("domain is parsed leniently", func(t *testing.T) {
 		// url.Parse is very lenient, so even "not a url" parses successfully
 		msg, err := cli.ParseAndValidateRevokeDkimMsg(
-			"xion1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqnrql8a",
+			govSigner(),
 			"not-a-url",
 			privKeyStr,
 		)
@@ -1184,7 +1194,9 @@ func TestMsgRevokeDkimPubKeyCommand(t *testing.T) {
 	t.Run("command structure", func(t *testing.T) {
 		require.NotNil(t, cmd)
 		require.Equal(t, "revoke-dkim <domain> <priv_key>", cmd.Use)
-		require.Equal(t, "Revoke a Dkim pubkey without governance.", cmd.Short)
+		require.Equal(t, "Build a governance message that revokes a Dkim pubkey.", cmd.Short)
+		require.Contains(t, cmd.Long, "governance-only")
+		require.NotContains(t, cmd.Long, "without governance")
 		require.Contains(t, cmd.Long, "PEM encoded private key")
 		require.Contains(t, cmd.Long, "without the headers")
 		require.Contains(t, cmd.Long, "contiguous string")
@@ -1318,7 +1330,7 @@ func TestParseAndValidateRevokeDkimMsgExtended(t *testing.T) {
 
 	t.Run("valid 2048-bit key", func(t *testing.T) {
 		msg, err := cli.ParseAndValidateRevokeDkimMsg(
-			"xion1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqnrql8a",
+			govSigner(),
 			"example.com",
 			getBase64Key(privateKey2048),
 		)
@@ -1329,7 +1341,7 @@ func TestParseAndValidateRevokeDkimMsgExtended(t *testing.T) {
 
 	t.Run("valid 4096-bit key", func(t *testing.T) {
 		msg, err := cli.ParseAndValidateRevokeDkimMsg(
-			"xion1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqnrql8a",
+			govSigner(),
 			"example.com",
 			getBase64Key(privateKey4096),
 		)
@@ -1340,7 +1352,7 @@ func TestParseAndValidateRevokeDkimMsgExtended(t *testing.T) {
 	t.Run("key with newlines should fail", func(t *testing.T) {
 		keyWithNewlines := "MIIBIjAN\nBgkqhkiG\n9w0BAQEF"
 		msg, err := cli.ParseAndValidateRevokeDkimMsg(
-			"xion1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqnrql8a",
+			govSigner(),
 			"example.com",
 			keyWithNewlines,
 		)
@@ -1351,7 +1363,7 @@ func TestParseAndValidateRevokeDkimMsgExtended(t *testing.T) {
 	t.Run("truncated key", func(t *testing.T) {
 		truncatedKey := getBase64Key(privateKey2048)[:50]
 		msg, err := cli.ParseAndValidateRevokeDkimMsg(
-			"xion1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqnrql8a",
+			govSigner(),
 			"example.com",
 			truncatedKey,
 		)
@@ -1361,7 +1373,7 @@ func TestParseAndValidateRevokeDkimMsgExtended(t *testing.T) {
 
 	t.Run("corrupted base64", func(t *testing.T) {
 		msg, err := cli.ParseAndValidateRevokeDkimMsg(
-			"xion1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqnrql8a",
+			govSigner(),
 			"example.com",
 			"!!!not-base64!!!",
 		)
@@ -1373,7 +1385,7 @@ func TestParseAndValidateRevokeDkimMsgExtended(t *testing.T) {
 	t.Run("valid base64 but not a key", func(t *testing.T) {
 		notAKey := base64.StdEncoding.EncodeToString([]byte("this is not a private key"))
 		msg, err := cli.ParseAndValidateRevokeDkimMsg(
-			"xion1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqnrql8a",
+			govSigner(),
 			"example.com",
 			notAKey,
 		)
@@ -1385,22 +1397,22 @@ func TestParseAndValidateRevokeDkimMsgExtended(t *testing.T) {
 		key := getBase64Key(privateKey2048)
 
 		// Simple domain
-		msg, err := cli.ParseAndValidateRevokeDkimMsg("signer", "example.com", key)
+		msg, err := cli.ParseAndValidateRevokeDkimMsg(govSigner(), "example.com", key)
 		require.NoError(t, err)
 		require.Equal(t, "example.com", msg.Domain)
 
 		// Subdomain
-		msg, err = cli.ParseAndValidateRevokeDkimMsg("signer", "mail.example.com", key)
+		msg, err = cli.ParseAndValidateRevokeDkimMsg(govSigner(), "mail.example.com", key)
 		require.NoError(t, err)
 		require.Equal(t, "mail.example.com", msg.Domain)
 
 		// URL with protocol
-		msg, err = cli.ParseAndValidateRevokeDkimMsg("signer", "https://example.com", key)
+		msg, err = cli.ParseAndValidateRevokeDkimMsg(govSigner(), "https://example.com", key)
 		require.NoError(t, err)
 		require.Equal(t, "https://example.com", msg.Domain)
 
 		// URL with path
-		msg, err = cli.ParseAndValidateRevokeDkimMsg("signer", "https://example.com/path", key)
+		msg, err = cli.ParseAndValidateRevokeDkimMsg(govSigner(), "https://example.com/path", key)
 		require.NoError(t, err)
 		require.Equal(t, "https://example.com/path", msg.Domain)
 	})
@@ -1410,12 +1422,12 @@ func TestParseAndValidateRevokeDkimMsgExtended(t *testing.T) {
 
 		// Valid bech32 address
 		msg, err := cli.ParseAndValidateRevokeDkimMsg(
-			"xion1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqnrql8a",
+			govSigner(),
 			"example.com",
 			key,
 		)
 		require.NoError(t, err)
-		require.Equal(t, "xion1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqnrql8a", msg.Signer)
+		require.Equal(t, govSigner(), msg.Signer)
 
 		// Empty signer (allowed at parse level)
 		msg, err = cli.ParseAndValidateRevokeDkimMsg("", "example.com", key)
@@ -1450,7 +1462,7 @@ func TestParseAndValidateRevokeDkimMsgExtended(t *testing.T) {
 		}
 
 		msg, err := cli.ParseAndValidateRevokeDkimMsg(
-			"xion1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqnrql8a",
+			govSigner(),
 			"example.com",
 			cleanKey,
 		)
