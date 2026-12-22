@@ -50,6 +50,10 @@ func (k Keeper) InitGenesis(ctx sdk.Context, gs *types.GenesisState) []abci.Vali
 
 	k.initClassicalGenesis(ctx, gs)
 
+	// The authenticator index is derived from the accounts' contracts and is
+	// not part of the genesis state: it is rebuilt from the imported accounts.
+	k.StartAuthenticatorIndexBackfill(ctx)
+
 	return []abci.ValidatorUpdate{}
 }
 
