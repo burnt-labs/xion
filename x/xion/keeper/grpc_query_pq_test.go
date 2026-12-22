@@ -18,8 +18,9 @@ import (
 )
 
 const (
-	pqMLDSA = types.PQSignatureAlgorithm_PQ_SIGNATURE_ALGORITHM_ML_DSA_65
-	pqSLH   = types.PQSignatureAlgorithm_PQ_SIGNATURE_ALGORITHM_SLH_DSA_SHA2_128S
+	pqMLDSA    = types.PQSignatureAlgorithm_PQ_SIGNATURE_ALGORITHM_ML_DSA_65
+	pqSLHSHA2  = types.PQSignatureAlgorithm_PQ_SIGNATURE_ALGORITHM_SLH_DSA_SHA2_128S
+	pqSLHSHAKE = types.PQSignatureAlgorithm_PQ_SIGNATURE_ALGORITHM_SLH_DSA_SHAKE_128S
 )
 
 func pqTestKeeper(t *testing.T) (Keeper, sdk.Context) {
@@ -40,15 +41,15 @@ func mldsaRequest(t *testing.T, msg, ctx []byte) *types.QueryVerifyPQSignatureRe
 	return &types.QueryVerifyPQSignatureRequest{Algorithm: pqMLDSA, PublicKey: pkb, Message: msg, Signature: sig, Context: ctx}
 }
 
-func slhRequest(t *testing.T, msg []byte) *types.QueryVerifyPQSignatureRequest {
+func slhRequest(t *testing.T, alg types.PQSignatureAlgorithm, id slhdsa.ID, msg []byte) *types.QueryVerifyPQSignatureRequest {
 	t.Helper()
-	pk, sk, err := slhdsa.GenerateKey(nil, slhdsa.SHA2_128s)
+	pk, sk, err := slhdsa.GenerateKey(nil, id)
 	require.NoError(t, err)
 	pkb, err := pk.MarshalBinary()
 	require.NoError(t, err)
 	sig, err := slhdsa.SignDeterministic(&sk, slhdsa.NewMessage(msg), nil)
 	require.NoError(t, err)
-	return &types.QueryVerifyPQSignatureRequest{Algorithm: pqSLH, PublicKey: pkb, Message: msg, Signature: sig}
+	return &types.QueryVerifyPQSignatureRequest{Algorithm: alg, PublicKey: pkb, Message: msg, Signature: sig}
 }
 
 // runPQ calls VerifyPQSignature and returns the response, error and gas charged.
@@ -89,21 +90,31 @@ func TestVerifyPQSignature(t *testing.T) {
 		require.Equal(t, uint64(6292), gas)
 	})
 
-	t.Run("SLH-DSA-SHA2-128s", func(t *testing.T) {
-		sreq := slhRequest(t, msg)
-		resp, gas, err := runPQ(k, ctx, sreq)
-		require.NoError(t, err)
-		require.True(t, resp.Verified)
-		require.Equal(t, uint64(10420), gas)
+	for _, tc := range []struct {
+		name string
+		alg  types.PQSignatureAlgorithm
+		id   slhdsa.ID
+		gas  uint64
+	}{
+		{"SLH-DSA-SHA2-128s", pqSLHSHA2, slhdsa.SHA2_128s, 10420},
+		{"SLH-DSA-SHAKE-128s", pqSLHSHAKE, slhdsa.SHAKE_128s, 14920},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			sreq := slhRequest(t, tc.alg, tc.id, msg)
+			resp, gas, err := runPQ(k, ctx, sreq)
+			require.NoError(t, err)
+			require.True(t, resp.Verified)
+			require.Equal(t, tc.gas, gas)
 
-		req := *sreq
-		req.Message = bytes.Clone(msg)
-		req.Message[0] ^= 0x01
-		resp, gas, err = runPQ(k, ctx, &req)
-		require.NoError(t, err)
-		require.False(t, resp.Verified)
-		require.Equal(t, uint64(10420), gas)
-	})
+			req := *sreq
+			req.Message = bytes.Clone(msg)
+			req.Message[0] ^= 0x01
+			resp, gas, err = runPQ(k, ctx, &req)
+			require.NoError(t, err)
+			require.False(t, resp.Verified)
+			require.Equal(t, tc.gas, gas)
+		})
+	}
 
 	t.Run("gas grows by the message bytes", func(t *testing.T) {
 		req := mldsaRequest(t, bytes.Repeat([]byte{0xA5}, 32+1024), nil)

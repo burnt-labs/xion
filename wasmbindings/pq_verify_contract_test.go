@@ -65,15 +65,14 @@ func (suite *StargateTestSuite) TestPQVerifyThroughReflectContract() {
 		PublicKey: mpkb, Message: msg, Signature: msig,
 	}
 
-	spk, ssk, err := slhdsa.GenerateKey(nil, slhdsa.SHA2_128s)
-	suite.Require().NoError(err)
-	spkb, err := spk.MarshalBinary()
-	suite.Require().NoError(err)
-	ssig, err := slhdsa.SignDeterministic(&ssk, slhdsa.NewMessage(msg), nil)
-	suite.Require().NoError(err)
-	slhReq := &xiontypes.QueryVerifyPQSignatureRequest{
-		Algorithm: xiontypes.PQSignatureAlgorithm_PQ_SIGNATURE_ALGORITHM_SLH_DSA_SHA2_128S,
-		PublicKey: spkb, Message: msg, Signature: ssig,
+	slhRequest := func(alg xiontypes.PQSignatureAlgorithm, id slhdsa.ID) *xiontypes.QueryVerifyPQSignatureRequest {
+		pk, sk, err := slhdsa.GenerateKey(nil, id)
+		suite.Require().NoError(err)
+		pkb, err := pk.MarshalBinary()
+		suite.Require().NoError(err)
+		sig, err := slhdsa.SignDeterministic(&sk, slhdsa.NewMessage(msg), nil)
+		suite.Require().NoError(err)
+		return &xiontypes.QueryVerifyPQSignatureRequest{Algorithm: alg, PublicKey: pkb, Message: msg, Signature: sig}
 	}
 
 	// Stargate, valid ML-DSA-65.
@@ -89,10 +88,15 @@ func (suite *StargateTestSuite) TestPQVerifyThroughReflectContract() {
 	suite.Require().NoError(err)
 	suite.Require().JSONEq(`{"verified":false}`, string(out))
 
-	// Stargate, valid SLH-DSA-SHA2-128s.
-	out, err = stargate(ctx, slhReq)
-	suite.Require().NoError(err)
-	suite.Require().JSONEq(`{"verified":true}`, string(out))
+	// Stargate, valid SLH-DSA-SHA2-128s and SLH-DSA-SHAKE-128s.
+	for _, req := range []*xiontypes.QueryVerifyPQSignatureRequest{
+		slhRequest(xiontypes.PQSignatureAlgorithm_PQ_SIGNATURE_ALGORITHM_SLH_DSA_SHA2_128S, slhdsa.SHA2_128s),
+		slhRequest(xiontypes.PQSignatureAlgorithm_PQ_SIGNATURE_ALGORITHM_SLH_DSA_SHAKE_128S, slhdsa.SHAKE_128s),
+	} {
+		out, err = stargate(ctx, req)
+		suite.Require().NoError(err, req.Algorithm.String())
+		suite.Require().JSONEq(`{"verified":true}`, string(out), req.Algorithm.String())
+	}
 
 	// Grpc returns the protobuf-encoded response.
 	data, err := proto.Marshal(mldsaReq)

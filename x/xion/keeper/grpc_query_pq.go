@@ -13,9 +13,9 @@ import (
 	"github.com/burnt-labs/xion/x/xion/types"
 )
 
-// VerifyPQSignature verifies a pure-mode ML-DSA-65 or SLH-DSA-SHA2-128s
-// signature. It does NOT grant any permission or access; callers decide what
-// a valid signature authorizes.
+// VerifyPQSignature verifies a pure-mode ML-DSA-65, SLH-DSA-SHA2-128s or
+// SLH-DSA-SHAKE-128s signature. It does NOT grant any permission or access;
+// callers decide what a valid signature authorizes.
 //
 // Malformed requests (no request, unknown algorithm) and oversized inputs are
 // errors and charge no gas. Otherwise the query charges pqverify.Gas before

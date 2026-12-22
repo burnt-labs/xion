@@ -14,10 +14,11 @@ func TestPQSignatureAlgorithmToPQVerify(t *testing.T) {
 		want pqverify.Algorithm
 		ok   bool
 	}{
-		types.PQSignatureAlgorithm_PQ_SIGNATURE_ALGORITHM_UNSPECIFIED:       {pqverify.AlgorithmUnspecified, false},
-		types.PQSignatureAlgorithm_PQ_SIGNATURE_ALGORITHM_ML_DSA_65:         {pqverify.MLDSA65, true},
-		types.PQSignatureAlgorithm_PQ_SIGNATURE_ALGORITHM_SLH_DSA_SHA2_128S: {pqverify.SLHDSASHA2128s, true},
-		types.PQSignatureAlgorithm(42):                                      {pqverify.AlgorithmUnspecified, false},
+		types.PQSignatureAlgorithm_PQ_SIGNATURE_ALGORITHM_UNSPECIFIED:        {pqverify.AlgorithmUnspecified, false},
+		types.PQSignatureAlgorithm_PQ_SIGNATURE_ALGORITHM_ML_DSA_65:          {pqverify.MLDSA65, true},
+		types.PQSignatureAlgorithm_PQ_SIGNATURE_ALGORITHM_SLH_DSA_SHA2_128S:  {pqverify.SLHDSASHA2128s, true},
+		types.PQSignatureAlgorithm_PQ_SIGNATURE_ALGORITHM_SLH_DSA_SHAKE_128S: {pqverify.SLHDSASHAKE128s, true},
+		types.PQSignatureAlgorithm(42):                                       {pqverify.AlgorithmUnspecified, false},
 	}
 	for alg, want := range cases {
 		got, ok := alg.ToPQVerify()

@@ -40,9 +40,10 @@ type QueryClient interface {
 	PlatformPercentage(ctx context.Context, in *QueryPlatformPercentageRequest, opts ...grpc.CallOption) (*QueryPlatformPercentageResponse, error)
 	// PlatformMinimum queries the platform minimum fees
 	PlatformMinimum(ctx context.Context, in *QueryPlatformMinimumRequest, opts ...grpc.CallOption) (*QueryPlatformMinimumResponse, error)
-	// VerifyPQSignature verifies a post-quantum (ML-DSA-65 or SLH-DSA-SHA2-128s)
-	// signature in pure mode. It charges gas before verifying and does not grant
-	// any permission; callers decide what a valid signature authorizes.
+	// VerifyPQSignature verifies a post-quantum (ML-DSA-65, SLH-DSA-SHA2-128s or
+	// SLH-DSA-SHAKE-128s) signature in pure mode. It charges gas before verifying
+	// and does not grant any permission; callers decide what a valid signature
+	// authorizes.
 	VerifyPQSignature(ctx context.Context, in *QueryVerifyPQSignatureRequest, opts ...grpc.CallOption) (*QueryVerifyPQSignatureResponse, error)
 }
 
@@ -118,9 +119,10 @@ type QueryServer interface {
 	PlatformPercentage(context.Context, *QueryPlatformPercentageRequest) (*QueryPlatformPercentageResponse, error)
 	// PlatformMinimum queries the platform minimum fees
 	PlatformMinimum(context.Context, *QueryPlatformMinimumRequest) (*QueryPlatformMinimumResponse, error)
-	// VerifyPQSignature verifies a post-quantum (ML-DSA-65 or SLH-DSA-SHA2-128s)
-	// signature in pure mode. It charges gas before verifying and does not grant
-	// any permission; callers decide what a valid signature authorizes.
+	// VerifyPQSignature verifies a post-quantum (ML-DSA-65, SLH-DSA-SHA2-128s or
+	// SLH-DSA-SHAKE-128s) signature in pure mode. It charges gas before verifying
+	// and does not grant any permission; callers decide what a valid signature
+	// authorizes.
 	VerifyPQSignature(context.Context, *QueryVerifyPQSignatureRequest) (*QueryVerifyPQSignatureResponse, error)
 	mustEmbedUnimplementedQueryServer()
 }

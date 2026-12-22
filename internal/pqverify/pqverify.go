@@ -1,9 +1,9 @@
 // Package pqverify verifies post-quantum signatures for on-chain queries.
 //
-// It supports ML-DSA-65 (FIPS 204) and SLH-DSA-SHA2-128s (FIPS 205) in pure
-// mode only, with an optional context string of at most 255 bytes. Pre-hash
-// variants (HashML-DSA, HashSLH-DSA), external-mu and the internal interfaces
-// are not exposed.
+// It supports ML-DSA-65 (FIPS 204), SLH-DSA-SHA2-128s and SLH-DSA-SHAKE-128s
+// (FIPS 205) in pure mode only, with an optional context string of at most 255
+// bytes. Pre-hash variants (HashML-DSA, HashSLH-DSA), external-mu and the
+// internal interfaces are not exposed.
 //
 // It wraps github.com/cloudflare/circl, the same library and version that the
 // chain's ML-DSA account and validator keys use (CometBFT crypto/mldsa65 and
@@ -41,6 +41,8 @@ const (
 	MLDSA65 Algorithm = 1
 	// SLHDSASHA2128s is SLH-DSA-SHA2-128s (FIPS 205), pure mode.
 	SLHDSASHA2128s Algorithm = 2
+	// SLHDSASHAKE128s is SLH-DSA-SHAKE-128s (FIPS 205), pure mode.
+	SLHDSASHAKE128s Algorithm = 3
 )
 
 // String returns the FIPS name of the algorithm.
@@ -50,6 +52,8 @@ func (a Algorithm) String() string {
 		return "ML-DSA-65"
 	case SLHDSASHA2128s:
 		return "SLH-DSA-SHA2-128s"
+	case SLHDSASHAKE128s:
+		return "SLH-DSA-SHAKE-128s"
 	default:
 		return fmt.Sprintf("Algorithm(%d)", uint8(a))
 	}
@@ -77,6 +81,9 @@ const (
 	// SLHDSASHA2128sBaseGas is the fixed charge for one SLH-DSA-SHA2-128s
 	// verification.
 	SLHDSASHA2128sBaseGas uint64 = 2_500
+	// SLHDSASHAKE128sBaseGas is the fixed charge for one SLH-DSA-SHAKE-128s
+	// verification.
+	SLHDSASHAKE128sBaseGas uint64 = 7_000
 
 	// MLDSA65PublicKeySize is the encoded ML-DSA-65 public key size.
 	MLDSA65PublicKeySize = 1952
@@ -86,6 +93,10 @@ const (
 	SLHDSASHA2128sPublicKeySize = 32
 	// SLHDSASHA2128sSignatureSize is the encoded SLH-DSA-SHA2-128s signature size.
 	SLHDSASHA2128sSignatureSize = 7856
+	// SLHDSASHAKE128sPublicKeySize is the encoded SLH-DSA-SHAKE-128s public key size.
+	SLHDSASHAKE128sPublicKeySize = 32
+	// SLHDSASHAKE128sSignatureSize is the encoded SLH-DSA-SHAKE-128s signature size.
+	SLHDSASHAKE128sSignatureSize = 7856
 )
 
 var (
@@ -118,6 +129,8 @@ func baseGas(alg Algorithm) (uint64, bool) {
 		return MLDSA65BaseGas, true
 	case SLHDSASHA2128s:
 		return SLHDSASHA2128sBaseGas, true
+	case SLHDSASHAKE128s:
+		return SLHDSASHAKE128sBaseGas, true
 	default:
 		return 0, false
 	}
@@ -170,12 +183,23 @@ func Verify(alg Algorithm, publicKey, message, signature, context []byte) (bool,
 		if len(publicKey) != SLHDSASHA2128sPublicKeySize || len(signature) != SLHDSASHA2128sSignatureSize {
 			return false, nil
 		}
-		pk := slhdsa.PublicKey{ID: slhdsa.SHA2_128s}
-		if err := pk.UnmarshalBinary(publicKey); err != nil {
+		return verifySLHDSA(slhdsa.SHA2_128s, publicKey, message, signature, context), nil
+	case SLHDSASHAKE128s:
+		if len(publicKey) != SLHDSASHAKE128sPublicKeySize || len(signature) != SLHDSASHAKE128sSignatureSize {
 			return false, nil
 		}
-		return slhdsa.Verify(&pk, slhdsa.NewMessage(message), signature, context), nil
+		return verifySLHDSA(slhdsa.SHAKE_128s, publicKey, message, signature, context), nil
 	default:
 		return false, ErrUnsupportedAlgorithm
 	}
+}
+
+// verifySLHDSA verifies a pure-mode SLH-DSA signature for one parameter set.
+// The caller checks the key and signature lengths first.
+func verifySLHDSA(id slhdsa.ID, publicKey, message, signature, context []byte) bool {
+	pk := slhdsa.PublicKey{ID: id}
+	if err := pk.UnmarshalBinary(publicKey); err != nil {
+		return false
+	}
+	return slhdsa.Verify(&pk, slhdsa.NewMessage(message), signature, context)
 }

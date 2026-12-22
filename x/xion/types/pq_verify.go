@@ -10,6 +10,8 @@ func (a PQSignatureAlgorithm) ToPQVerify() (pqverify.Algorithm, bool) {
 		return pqverify.MLDSA65, true
 	case PQSignatureAlgorithm_PQ_SIGNATURE_ALGORITHM_SLH_DSA_SHA2_128S:
 		return pqverify.SLHDSASHA2128s, true
+	case PQSignatureAlgorithm_PQ_SIGNATURE_ALGORITHM_SLH_DSA_SHAKE_128S:
+		return pqverify.SLHDSASHAKE128s, true
 	default:
 		return pqverify.AlgorithmUnspecified, false
 	}

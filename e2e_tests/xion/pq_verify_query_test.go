@@ -22,8 +22,8 @@ import (
 
 // TestXionPQVerifyQuery stores wasmd's reflect contract on a real node and has
 // it call /xion.v1.Query/VerifyPQSignature over QueryRequest::Stargate, the
-// way a CosmWasm contract verifies an ML-DSA-65 or SLH-DSA-SHA2-128s
-// signature on chain.
+// way a CosmWasm contract verifies an ML-DSA-65, SLH-DSA-SHA2-128s or
+// SLH-DSA-SHAKE-128s signature on chain.
 func TestXionPQVerifyQuery(t *testing.T) {
 	if testing.Short() {
 		t.Skip("skipping in short mode")
@@ -86,16 +86,24 @@ func TestXionPQVerifyQuery(t *testing.T) {
 		}))
 	})
 
-	t.Run("SLH-DSA-SHA2-128s", func(t *testing.T) {
-		pk, sk, err := slhdsa.GenerateKey(nil, slhdsa.SHA2_128s)
-		require.NoError(t, err)
-		pkb, err := pk.MarshalBinary()
-		require.NoError(t, err)
-		sig, err := slhdsa.SignDeterministic(&sk, slhdsa.NewMessage(msg), nil)
-		require.NoError(t, err)
-		require.JSONEq(t, `{"verified":true}`, verify(&xiontypes.QueryVerifyPQSignatureRequest{
-			Algorithm: xiontypes.PQSignatureAlgorithm_PQ_SIGNATURE_ALGORITHM_SLH_DSA_SHA2_128S,
-			PublicKey: pkb, Message: msg, Signature: sig,
-		}))
-	})
+	for _, tc := range []struct {
+		name string
+		alg  xiontypes.PQSignatureAlgorithm
+		id   slhdsa.ID
+	}{
+		{"SLH-DSA-SHA2-128s", xiontypes.PQSignatureAlgorithm_PQ_SIGNATURE_ALGORITHM_SLH_DSA_SHA2_128S, slhdsa.SHA2_128s},
+		{"SLH-DSA-SHAKE-128s", xiontypes.PQSignatureAlgorithm_PQ_SIGNATURE_ALGORITHM_SLH_DSA_SHAKE_128S, slhdsa.SHAKE_128s},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			pk, sk, err := slhdsa.GenerateKey(nil, tc.id)
+			require.NoError(t, err)
+			pkb, err := pk.MarshalBinary()
+			require.NoError(t, err)
+			sig, err := slhdsa.SignDeterministic(&sk, slhdsa.NewMessage(msg), nil)
+			require.NoError(t, err)
+			require.JSONEq(t, `{"verified":true}`, verify(&xiontypes.QueryVerifyPQSignatureRequest{
+				Algorithm: tc.alg, PublicKey: pkb, Message: msg, Signature: sig,
+			}))
+		})
+	}
 }
