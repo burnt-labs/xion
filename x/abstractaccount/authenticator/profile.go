@@ -14,7 +14,14 @@ type Profile struct {
 	// PasskeyDisabled: the code refuses every Passkey credential before
 	// verifying it (mainnet code 5 panics on every Passkey credential).
 	PasskeyDisabled bool
+	// JWTQueryBroken: true = the code decodes the x/jwk ValidateJWT response
+	// into a type whose field name the chain's response does not use, so the
+	// contract rejects every Jwt credential once x/jwk has answered.
+	JWTQueryBroken bool
 }
+
+// jwtQueryBroken names the codes whose Profile.JWTQueryBroken is set.
+var jwtQueryBroken = map[string]bool{"mainnet-1": true}
 
 // profiles lists every deployed account code native verification knows,
 // keyed by the hex of its checksum. The EthAddressStrict values follow the
@@ -38,7 +45,10 @@ func init() {
 		if err != nil || len(checksum) != 32 {
 			panic("authenticator: malformed profile checksum for " + p.name)
 		}
-		profiles[p.checksum] = Profile{Name: p.name, Checksum: checksum, EthAddressStrict: p.ethStrict}
+		profiles[p.checksum] = Profile{
+			Name: p.name, Checksum: checksum, EthAddressStrict: p.ethStrict,
+			JWTQueryBroken: jwtQueryBroken[p.name],
+		}
 	}
 
 	// codes that refuse every Passkey credential
