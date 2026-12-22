@@ -41,9 +41,18 @@ type Case struct {
 	SignBytes      []byte                     `json:"sign_bytes"`              // base64 in JSON
 	CredBytes      []byte                     `json:"cred_bytes"`              // base64 in JSON
 	JWKAudiences   map[string]string          `json:"jwk_audiences,omitempty"` // aud -> stored x/jwk key string
+	DKIMPubKeys    []DKIMPubKey               `json:"dkim_pubkeys,omitempty"`  // x/dkim records the case needs
 	Expect         string                     `json:"expect"`                  // "accept" | "reject"
 	Kind           string                     `json:"kind"`                    // authenticator kind under test
 	Source         string                     `json:"source"`                  // "mainnet-tx:<hash>", "synthetic:<generator>/<variant>", "private:<label>"
+}
+
+// DKIMPubKey is an x/dkim record a case needs, for example the key of the
+// domain a ZKEmail proof was made for. The harness computes its Poseidon hash.
+type DKIMPubKey struct {
+	Domain   string `json:"domain"`
+	Selector string `json:"selector"`
+	PubKey   string `json:"pub_key"` // base64 DER, as x/dkim stores it
 }
 
 // NativeFunc is the native verdict for one case, evaluated on the harness context.
