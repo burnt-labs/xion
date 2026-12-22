@@ -795,7 +795,7 @@ func NewWasmApp(
 		upgrademodule.NewAppModule(app.UpgradeKeeper, app.AccountKeeper.AddressCodec()),
 		evidence.NewAppModule(app.EvidenceKeeper),
 		authzmodule.NewAppModule(appCodec, app.AuthzKeeper, app.AccountKeeper, app.BankKeeper, app.interfaceRegistry),
-		consensus.NewAppModule(appCodec, app.ConsensusParamsKeeper),
+		newConsensusModule(app.ConsensusParamsKeeper, app.StakingKeeper, app.SlashingKeeper, consensus.NewAppModule(appCodec, app.ConsensusParamsKeeper)),
 		// non sdk modules
 		tokenfactory.NewAppModule(app.TokenFactoryKeeper, app.AccountKeeper, app.BankKeeper),
 		jwk.NewAppModule(appCodec, app.JwkKeeper, runtime.NewKVStoreService(keys[legacyParamsStoreKey]), legacyAmino),
