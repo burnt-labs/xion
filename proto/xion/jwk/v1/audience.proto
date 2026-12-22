@@ -11,6 +11,9 @@ message Audience {
   string key = 2;
   // The admin address for this audience
   string admin = 3;
+  // The trusted issuer whose tracked key set verifies this audience's tokens.
+  // Empty means unbound: the audience verifies against key.
+  string issuer_id = 4;
 }
 
 // AudienceClaim represents a claim for an audience
