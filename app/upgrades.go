@@ -11,6 +11,7 @@ import (
 	storetypes "github.com/cosmos/cosmos-sdk/store/v2/types"
 	sdktypes "github.com/cosmos/cosmos-sdk/types"
 	"github.com/cosmos/cosmos-sdk/types/module"
+	banktypes "github.com/cosmos/cosmos-sdk/x/bank/types"
 	upgradetypes "github.com/cosmos/cosmos-sdk/x/upgrade/types"
 )
 
@@ -111,6 +112,7 @@ func (app *WasmApp) NextUpgradeHandler(ctx context.Context, plan upgradetypes.Pl
 	if err := app.enableVoteExtensions(sdkCtx); err != nil {
 		return nil, err
 	}
+	app.setVeronaDenomMetadata(sdkCtx)
 
 	sdkCtx.Logger().Info("upgrade complete", "name", plan.Name)
 	return migrations, err
@@ -148,6 +150,33 @@ func (app *WasmApp) enableVoteExtensions(ctx sdktypes.Context) error {
 
 	ctx.Logger().Info("vote extensions enabled", "enable_height", enableHeight)
 	return nil
+}
+
+// setVeronaDenomMetadata names the native token Verona in its bank metadata, the
+// record wallets and explorers read the name, symbol and display unit from. The
+// denom itself stays uxion, so balances, supply, staking and fees don't change.
+func (app *WasmApp) setVeronaDenomMetadata(ctx sdktypes.Context) {
+	app.BankKeeper.SetDenomMetaData(ctx, veronaDenomMetadata())
+	ctx.Logger().Info("set Verona denom metadata", "denom", "uxion")
+}
+
+// veronaDenomMetadata is the whole record rather than a patch of the stored
+// one, so the result doesn't depend on what a chain held before. The uxion and
+// mxion units are the ones both networks have had since v31. XION stays an
+// alias of the display unit.
+func veronaDenomMetadata() banktypes.Metadata {
+	return banktypes.Metadata{
+		Description: "The native token of the Verona network.",
+		Base:        "uxion",
+		Display:     "VERONA",
+		Name:        "Verona",
+		Symbol:      "VERONA",
+		DenomUnits: []*banktypes.DenomUnit{
+			{Denom: "uxion", Exponent: 0, Aliases: []string{"microxion", "uverona", "microverona"}},
+			{Denom: "mxion", Exponent: 3, Aliases: []string{"millixion", "mverona", "milliverona"}},
+			{Denom: "VERONA", Exponent: 6, Aliases: []string{"XION", "xion", "verona"}},
+		},
+	}
 }
 
 // isModuleInitialized checks if a module has been initialized by checking if its params exist.

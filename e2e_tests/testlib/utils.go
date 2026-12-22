@@ -1097,6 +1097,13 @@ func CosmosChainUpgradeTest(t *testing.T, xion *cosmos.CosmosChain, upgradeConta
 	consensusBefore, err := ExecQuery(t, ctx, chain.GetNode(), "consensus", "params")
 	require.NoError(t, err)
 	t.Logf("consensus params before the upgrade: %v", consensusBefore)
+	stakingBefore, err := ExecQuery(t, ctx, chain.GetNode(), "staking", "params")
+	require.NoError(t, err)
+	// The validator sends no transaction between here and the check after the
+	// upgrade, so its balance can only change if the upgrade changes it.
+	balanceBefore, err := chain.GetBalance(ctx, validatorAddr, "uxion")
+	require.NoError(t, err)
+	require.True(t, balanceBefore.IsPositive(), "validator balance before the upgrade: %s", balanceBefore)
 
 	// bring down nodes to prepare for upgrade
 	err = chain.StopAllNodes(ctx)
@@ -1146,6 +1153,57 @@ func CosmosChainUpgradeTest(t *testing.T, xion *cosmos.CosmosChain, upgradeConta
 		"tokenfactory", "params")
 	require.NoError(t, err)
 	t.Logf("tokenfactory params response: %v", tokenFactoryParams)
+
+	stakingAfter, err := ExecQuery(t, ctx, chain.GetNode(), "staking", "params")
+	require.NoError(t, err)
+	requireStakingParamsUnchanged(t, stakingBefore, stakingAfter)
+	balanceAfter, err := chain.GetBalance(ctx, validatorAddr, "uxion")
+	require.NoError(t, err)
+	require.Equal(t, balanceBefore.String(), balanceAfter.String(), "validator balance must survive the upgrade")
+	RequireVeronaDenomMetadata(t, ctx, chain.GetNode())
+}
+
+// RequireVeronaDenomMetadata checks that the bank metadata names uxion Verona,
+// as the v37 upgrade handler sets it.
+func RequireVeronaDenomMetadata(t *testing.T, ctx context.Context, node *cosmos.ChainNode) {
+	t.Helper()
+	res, err := ExecQuery(t, ctx, node, "bank", "denom-metadata", "uxion")
+	require.NoError(t, err)
+	metadata, ok := res["metadata"].(map[string]interface{})
+	require.True(t, ok, "denom metadata response: %v", res)
+	for field, want := range map[string]string{
+		"base":        "uxion",
+		"display":     "VERONA",
+		"name":        "Verona",
+		"symbol":      "VERONA",
+		"description": "The native token of the Verona network.",
+	} {
+		require.Equal(t, want, metadata[field], "uxion metadata field %s", field)
+	}
+
+	units, ok := metadata["denom_units"].([]interface{})
+	require.True(t, ok, "uxion denom units: %v", metadata)
+	require.Len(t, units, 3)
+	displayUnit, ok := units[2].(map[string]interface{})
+	require.True(t, ok, "uxion display unit: %v", units[2])
+	require.Equal(t, "VERONA", displayUnit["denom"])
+	require.Equal(t, "6", fmt.Sprint(displayUnit["exponent"]))
+	require.Equal(t, []interface{}{"XION", "xion", "verona"}, displayUnit["aliases"])
+}
+
+// requireStakingParamsUnchanged checks that every x/staking param the old
+// binary reported, the bond denom included, keeps its value. Params that later
+// releases add are not compared.
+func requireStakingParamsUnchanged(t *testing.T, before, after map[string]interface{}) {
+	t.Helper()
+	b, ok := before["params"].(map[string]interface{})
+	require.True(t, ok, "staking params before the upgrade: %v", before)
+	a, ok := after["params"].(map[string]interface{})
+	require.True(t, ok, "staking params after the upgrade: %v", after)
+	require.Equal(t, "uxion", b["bond_denom"])
+	for key, value := range b {
+		require.Equal(t, value, a[key], "staking param %s must survive the upgrade", key)
+	}
 }
 
 // VoteExtensionsEnableHeight reads abci.vote_extensions_enable_height from a
