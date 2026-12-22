@@ -30,7 +30,7 @@ A manual run must target an existing release tag, never a branch: `check-ref` re
 
 **Homebrew** (`burnt-labs/homebrew-xion`) is updated automatically by GoReleaser in `create-release.yaml` via `HOMEBREW_TAP_TOKEN` — it pushes a branch and creates a PR in homebrew-xion with the release tarballs' checksums. `publish-release.yaml` skips Homebrew: it re-packs the binaries, so its archives hash differently from the release assets.
 
-To republish only the apt/yum/apk packages for a release that is already out (for example after a failed Gemfury upload), dispatch `publish-release.yaml` with `packages_only`; it builds from the release tag itself and skips every downstream dispatch: `gh workflow run publish-release.yaml -R burnt-labs/xion --ref main -f release_tag=v31.0.1 -f packages_only=true`.
+To republish only the apt/yum/apk packages for a release that is already out (for example after a failed Gemfury upload), dispatch `publish-release.yaml` with `packages_only`; it builds from the release tag itself and skips every downstream dispatch: `gh workflow run publish-release.yaml -R burnt-labs/xion --ref main -f release_tag=v31.0.1 -f packages_only=true`. It is also the only way to get a historical release's packages into the repositories; run those one at a time, because a new dispatch on the same ref cancels the one in progress.
 
 ### Reusable Workflows (called by other jobs)
 
