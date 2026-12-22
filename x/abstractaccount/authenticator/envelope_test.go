@@ -277,3 +277,28 @@ func TestReasonIsHardening(t *testing.T) {
 		require.False(t, r.IsHardening(), r)
 	}
 }
+
+// signBytesGasVerifier is a fakeVerifier whose schedule grows with the sign bytes.
+type signBytesGasVerifier struct {
+	*fakeVerifier
+	lastSignBytes []byte
+}
+
+func (f *signBytesGasVerifier) GasForSignBytes(_ Authenticator, sig, signBytes []byte) uint64 {
+	f.lastSignBytes = append([]byte(nil), signBytes...)
+	return f.gas + uint64(len(sig)) + uint64(len(signBytes))
+}
+
+func TestVerifyBeforeTxRecordsSignBytesGas(t *testing.T) {
+	f := &signBytesGasVerifier{fakeVerifier: &fakeVerifier{kind: types.AuthenticatorMlDsa65, outcome: OutcomeReject, reason: ReasonMLDSARejected, gas: 1000}}
+	reg := &Registry{verifiers: map[types.AuthenticatorKind]Verifier{types.AuthenticatorMlDsa65: f}}
+	lookup := lookupOf(map[uint8]Authenticator{7: {Kind: types.AuthenticatorMlDsa65}})
+	in := directInput(cred(7, 100))
+
+	got := VerifyBeforeTx(in, lookup, reg)
+	require.Equal(t, Verdict{
+		Outcome: OutcomeReject, Reason: ReasonMLDSARejected, Kind: types.AuthenticatorMlDsa65, AuthenticatorID: 7,
+		Gas: 1000 + 100 + uint64(len(in.SignBytes)),
+	}, got)
+	require.Equal(t, in.SignBytes, f.lastSignBytes)
+}
