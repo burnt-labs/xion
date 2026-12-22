@@ -49,10 +49,15 @@ type BeforeTxDecorator struct {
 	aak             keeper.Keeper
 	ak              authante.AccountKeeper
 	signModeHandler *txsign.HandlerMap
+	observer        TxObserver
 }
 
-func NewBeforeTxDecorator(aak keeper.Keeper, ak authante.AccountKeeper, signModeHandler *txsign.HandlerMap) BeforeTxDecorator {
-	return BeforeTxDecorator{aak, ak, signModeHandler}
+func NewBeforeTxDecorator(aak keeper.Keeper, ak authante.AccountKeeper, signModeHandler *txsign.HandlerMap, opts ...BeforeTxOption) BeforeTxDecorator {
+	d := BeforeTxDecorator{aak: aak, ak: ak, signModeHandler: signModeHandler}
+	for _, opt := range opts {
+		opt(&d)
+	}
+	return d
 }
 
 func (d BeforeTxDecorator) AnteHandle(ctx sdk.Context, tx sdk.Tx, simulate bool, next sdk.AnteHandler) (newCtx sdk.Context, err error) {
@@ -120,7 +125,10 @@ func (d BeforeTxDecorator) handleAATransaction(
 	}
 
 	// invoke the account contract's before_tx handler
-	return d.invokeBeforeTx(ctx, tx, signerAcc, simulate)
+	gasBefore := ctx.GasMeter().GasConsumed()
+	contractErr := d.invokeBeforeTx(ctx, tx, signerAcc, simulate)
+	d.observe(ctx, tx, signerAcc, sig, simulate, contractErr, ctx.GasMeter().GasConsumed()-gasBefore)
+	return contractErr
 }
 
 // invokeBeforeTx prepares the SudoMsg and invokes the account contract's before_tx handler.
