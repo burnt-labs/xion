@@ -3,12 +3,12 @@ package keeper
 import (
 	"context"
 	"crypto/rsa"
-	"crypto/x509"
-	"encoding/pem"
+	"strconv"
 
 	"cosmossdk.io/collections"
 	"cosmossdk.io/errors"
 
+	sdk "github.com/cosmos/cosmos-sdk/types"
 	govtypes "github.com/cosmos/cosmos-sdk/x/gov/types"
 
 	"github.com/burnt-labs/xion/x/dkim/types"
@@ -90,75 +90,130 @@ func (ms msgServer) RemoveDkimPubKey(ctx context.Context, msg *types.MsgRemoveDk
 	return &types.MsgRemoveDkimPubKeyResponse{}, nil
 }
 
-// RevokeDkimPubKey implements types.MsgServer.
+// RevokeDkimPubKey implements types.MsgServer. Only the module authority may
+// revoke. Every record for msg.Domain whose key matches the submitted private
+// key is removed, and the key is recorded in RevokedKeys even when no record
+// matches, so it cannot be registered later.
 func (ms msgServer) RevokeDkimPubKey(ctx context.Context, msg *types.MsgRevokeDkimPubKey) (*types.MsgRevokeDkimPubKeyResponse, error) {
-	// providing a domain and private key revokes all pubkeys for that domain
-	// that match the private key
+	if ms.k.authority != msg.Signer {
+		return nil, errors.Wrapf(govtypes.ErrInvalidSigner, "invalid authority; expected %s, got %s", ms.k.authority, msg.Signer)
+	}
 
-	params, err := ms.k.GetParams(ctx)
+	privateKey, err := types.ParseRevocationPrivateKey(msg.PrivKey)
 	if err != nil {
 		return nil, err
 	}
-
-	var privateKey *rsa.PrivateKey
-	d, _ := pem.Decode(msg.PrivKey)
-	if d == nil {
-		return nil, errors.Wrap(types.ErrParsingPrivKey, "failed to decode pem private key")
-	}
-	if key, err := x509.ParsePKCS1PrivateKey(d.Bytes); err != nil {
-		if key, err := x509.ParsePKCS8PrivateKey(d.Bytes); err != nil {
-			return nil, errors.Wrap(types.ErrParsingPrivKey, "failed to parse private key")
-		} else {
-			rsaKey, ok := key.(*rsa.PrivateKey)
-			if !ok {
-				return nil, errors.Wrap(types.ErrParsingPrivKey, "key is not an RSA private key")
-			}
-			privateKey = rsaKey
-		}
-	} else {
-		privateKey = key
-	}
-
 	publicKey := &privateKey.PublicKey
 	canonicalKey, err := types.CanonicalizeRSAPublicKey(publicKey)
 	if err != nil {
 		return nil, err
 	}
 
-	iter, err := ms.k.DkimPubKeys.Iterate(ctx, collections.NewPrefixedPairRange[string, string](msg.Domain))
+	matches, err := ms.matchingRecords(ctx, msg.Domain, publicKey)
+	if err != nil {
+		return nil, err
+	}
+
+	attrs := []sdk.Attribute{
+		sdk.NewAttribute(types.AttributeKeyDomain, msg.Domain),
+		sdk.NewAttribute(types.AttributeKeyKeyHash, canonicalKey),
+	}
+	for _, key := range matches {
+		if err := ms.k.DkimPubKeys.Remove(ctx, key); err != nil {
+			return nil, err
+		}
+		attrs = append(attrs, sdk.NewAttribute(types.AttributeKeySelector, key.K2()))
+	}
+
+	if err := ms.k.RevokedKeys.Set(ctx, canonicalKey, true); err != nil {
+		return nil, err
+	}
+
+	attrs = append(attrs, sdk.NewAttribute(types.AttributeKeyRemovedCount, strconv.Itoa(len(matches))))
+	sdk.UnwrapSDKContext(ctx).EventManager().EmitEvent(sdk.NewEvent(types.EventTypeRevokeDkimPubKey, attrs...))
+
+	return &types.MsgRevokeDkimPubKeyResponse{}, nil
+}
+
+// matchingRecords returns the keys of the records for domain whose public key
+// equals publicKey. A record that cannot be decoded, or whose key cannot be
+// read as RSA, cannot match: it is logged and skipped so it does not block
+// revoking the others. Keys are collected before any record is removed, so the
+// store does not change while it is iterated.
+func (ms msgServer) matchingRecords(ctx context.Context, domain string, publicKey *rsa.PublicKey) ([]collections.Pair[string, string], error) {
+	iter, err := ms.k.DkimPubKeys.Iterate(ctx, collections.NewPrefixedPairRange[string, string](domain))
 	if err != nil {
 		return nil, err
 	}
 	defer iter.Close()
 
-	kvs, err := iter.KeyValues()
+	var matches []collections.Pair[string, string]
+	for ; iter.Valid(); iter.Next() {
+		key, err := iter.Key()
+		if err != nil {
+			ms.k.Logger().Warn("skipping DKIM record with an undecodable key during revocation",
+				"domain", domain, "error", err.Error())
+			continue
+		}
+		record, err := iter.Value()
+		if err != nil {
+			ms.k.Logger().Warn("skipping undecodable DKIM record during revocation",
+				"domain", key.K1(), "selector", key.K2(), "error", err.Error())
+			continue
+		}
+		storedKey, err := storedRSAPublicKey(record)
+		if err != nil {
+			ms.k.Logger().Warn("skipping DKIM record whose key cannot be read during revocation",
+				"domain", key.K1(), "selector", key.K2(), "error", err.Error())
+			continue
+		}
+		if storedKey.E == publicKey.E && storedKey.N.Cmp(publicKey.N) == 0 {
+			matches = append(matches, key)
+		}
+	}
+	return matches, nil
+}
+
+// storedRSAPublicKey reads the RSA public key of a stored record. Stored
+// records were size-checked when they were registered, so no limit applies.
+func storedRSAPublicKey(record types.DkimPubKey) (*rsa.PublicKey, error) {
+	pubKeyBytes, err := types.DecodePubKey(record.PubKey)
 	if err != nil {
 		return nil, err
 	}
-	revoked := false
-	for i := range kvs {
-		pubKeyBytes, err := types.DecodePubKeyWithLimit(kvs[i].Value.PubKey, params.MaxPubkeySizeBytes)
-		if err != nil {
-			return nil, err
-		}
-		storedKey, err := types.ParseRSAPublicKey(pubKeyBytes)
-		if err != nil {
-			return nil, err
-		}
-		if storedKey.E == publicKey.E && storedKey.N.Cmp(publicKey.N) == 0 {
-			if err := ms.k.DkimPubKeys.Remove(ctx, kvs[i].Key); err != nil {
-				return nil, err
-			}
-			if !revoked {
-				if err := ms.k.RevokedKeys.Set(ctx, canonicalKey, true); err != nil {
-					return nil, err
-				}
-				revoked = true
-			}
-		}
+	return types.ParseRSAPublicKey(pubKeyBytes)
+}
+
+// UnrevokeDkimPubKey implements types.MsgServer. Only the module authority may
+// unrevoke. It removes the key from RevokedKeys and does not restore any
+// record: a proposal that restores a key also carries MsgAddDkimPubKeys.
+func (ms msgServer) UnrevokeDkimPubKey(ctx context.Context, msg *types.MsgUnrevokeDkimPubKey) (*types.MsgUnrevokeDkimPubKeyResponse, error) {
+	if ms.k.authority != msg.Authority {
+		return nil, errors.Wrapf(govtypes.ErrInvalidSigner, "invalid authority; expected %s, got %s", ms.k.authority, msg.Authority)
 	}
 
-	return &types.MsgRevokeDkimPubKeyResponse{}, nil
+	canonicalKey, err := types.ParseUnrevokePubKey(msg.PubKey)
+	if err != nil {
+		return nil, err
+	}
+
+	revoked, err := ms.k.RevokedKeys.Has(ctx, canonicalKey)
+	if err != nil {
+		return nil, err
+	}
+	if !revoked {
+		return nil, errors.Wrap(types.ErrKeyNotRevoked, canonicalKey)
+	}
+	if err := ms.k.RevokedKeys.Remove(ctx, canonicalKey); err != nil {
+		return nil, err
+	}
+
+	sdk.UnwrapSDKContext(ctx).EventManager().EmitEvent(sdk.NewEvent(
+		types.EventTypeUnrevokeDkimPubKey,
+		sdk.NewAttribute(types.AttributeKeyKeyHash, canonicalKey),
+	))
+
+	return &types.MsgUnrevokeDkimPubKeyResponse{}, nil
 }
 
 func (ms msgServer) UpdateParams(ctx context.Context, msg *types.MsgUpdateParams) (*types.MsgUpdateParamsResponse, error) {

@@ -50,3 +50,11 @@ func TestProfileForChecksumReturnsACopy(t *testing.T) {
 	require.True(t, ok)
 	require.Equal(t, checksum, again.Checksum)
 }
+
+// Only mainnet code 5 refuses Passkey credentials (the parity corpus's
+// mainnet-5 passkey cases are rejected by the deployed code).
+func TestProfilePasskeyDisabled(t *testing.T) {
+	for key, p := range profiles {
+		require.Equal(t, p.Name == "mainnet-5", p.PasskeyDisabled, key)
+	}
+}
