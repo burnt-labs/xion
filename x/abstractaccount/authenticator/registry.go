@@ -30,6 +30,13 @@ type Verifier interface {
 	Gas(a Authenticator, sig []byte) uint64
 }
 
+// SignBytesGasVerifier is implemented by verifiers whose schedule also grows
+// with the sign bytes. VerifyBeforeTx records GasForSignBytes for them instead
+// of Gas.
+type SignBytesGasVerifier interface {
+	GasForSignBytes(a Authenticator, sig, signBytes []byte) uint64
+}
+
 // JWKVerifier is the x/jwk verification entry point.
 type JWKVerifier interface {
 	ParseAndVerifyJWT(ctx sdk.Context, aud, sub, compact string) (jwt.Token, error)
