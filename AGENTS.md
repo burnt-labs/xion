@@ -116,5 +116,10 @@ These rules apply in xion, xion_private and every fork, to people, bots and auto
 ## Learned rules
 
 <!-- tribunal:learned-rules:start -->
+
 - When changing module state or genesis handling, add an export/import round-trip test through `AppModule.ExportGenesis` and `AppModule.InitGenesis` (or the application's `ExportAppStateAndValidators` and fresh `InitChain`), not only keeper helpers; assert that security state such as revoked keys and claims survives, and that custom account types unpack correctly.
+- When preparing a new upgrade release line, update `XION_FROM_IMAGE` in `.github/workflows/e2e-tests.yaml` to the published image the networks run immediately before that upgrade; do not substitute the latest GitHub release or an image that already contains the upgrade.
+
+- Tribunal's data for this repository (review guidance, memory notes and feedback records) is kept at https://github.com/burnt-labs/xion/tree/tribunal/data; what is kept and who can read it: https://github.com/burnt-labs/tribunal/blob/main/docs/data-policy.md. It is private: ask a Tribunal maintainer for read access.
+
 <!-- tribunal:learned-rules:end -->
