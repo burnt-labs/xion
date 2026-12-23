@@ -287,15 +287,24 @@ func (k BypassPrecheckKeepers) Validate() error {
 }
 
 // check runs, without writing state, the checks each bypass message's handler
-// would fail on. Sends are summed per sender before the balance check. Bypass
-// types it does not know pass through unchecked.
+// would fail on. Messages run in order, so a send may spend what an earlier
+// message paid to its sender, less the platform fee. Bypass types it does not
+// know pass through unchecked; they may move funds, so sends after one skip the
+// balance check.
 func (k BypassPrecheckKeepers) check(ctx sdk.Context, msgs []sdk.Msg) error {
+	type balanceKey struct{ addr, denom string }
 	var (
-		senders   []string
-		spend     = map[string]sdk.Coins{}
-		removed   = map[string]bool{}
-		minimums  sdk.Coins
-		minLoaded bool
+		// Keyed by address bytes: one account can be written as different strings.
+		spendable = map[balanceKey]math.Int{} // before the tx, read once
+		received  = map[string]sdk.Coins{}
+		spent     = map[string]sdk.Coins{}
+
+		removed      = map[string]bool{}
+		minimums     sdk.Coins
+		minLoaded    bool
+		percentage   math.Int
+		pctLoaded    bool
+		uncheckedMsg bool
 	)
 
 	meetsMinimum := func(i int, amt sdk.Coins) error {
@@ -312,7 +321,7 @@ func (k BypassPrecheckKeepers) check(ctx sdk.Context, msgs []sdk.Msg) error {
 		return nil
 	}
 
-	addSpend := func(i int, from string, amt sdk.Coins) error {
+	canSend := func(i int, from string, amt sdk.Coins) error {
 		if _, err := sdk.AccAddressFromBech32(from); err != nil {
 			return fmt.Errorf("message %d: invalid sender: %w", i, err)
 		}
@@ -322,11 +331,40 @@ func (k BypassPrecheckKeepers) check(ctx sdk.Context, msgs []sdk.Msg) error {
 		if err := k.Bank.IsSendEnabledCoins(ctx, amt...); err != nil {
 			return fmt.Errorf("message %d: %w", i, err)
 		}
-		if _, ok := spend[from]; !ok {
-			senders = append(senders, from)
-		}
-		spend[from] = spend[from].Add(amt...)
 		return nil
+	}
+
+	// debit fails when the sender cannot cover amt at this point in the tx.
+	debit := func(i int, from string, amt sdk.Coins) error {
+		if uncheckedMsg {
+			return nil
+		}
+		addr := sdk.MustAccAddressFromBech32(from) // parsed in canSend
+		acc := string(addr)
+		for _, need := range amt {
+			key := balanceKey{acc, need.Denom}
+			if _, ok := spendable[key]; !ok {
+				spendable[key] = k.Bank.SpendableCoin(ctx, addr, need.Denom).Amount
+			}
+			have := spendable[key].Add(received[acc].AmountOf(need.Denom)).Sub(spent[acc].AmountOf(need.Denom))
+			if have.LT(need.Amount) {
+				return fmt.Errorf("message %d: %s has %s%s spendable, needs %s", i, from, have, need.Denom, need)
+			}
+		}
+		spent[acc] = spent[acc].Add(amt...)
+		return nil
+	}
+
+	// credit records what a send pays its recipient once the platform fee is taken.
+	credit := func(i int, to string, amt sdk.Coins) {
+		if i == len(msgs)-1 {
+			return // no later message can spend it, so save the store read
+		}
+		if !pctLoaded {
+			percentage, pctLoaded = k.Xion.GetPlatformPercentage(ctx), true
+		}
+		acc := string(sdk.MustAccAddressFromBech32(to)) // parsed in canReceive
+		received[acc] = received[acc].Add(amt.Sub(xionkeeper.GetPlatformCoins(amt, percentage)...)...)
 	}
 
 	canReceive := func(i int, to string) error {
@@ -352,7 +390,7 @@ func (k BypassPrecheckKeepers) check(ctx sdk.Context, msgs []sdk.Msg) error {
 	for i, msg := range msgs {
 		switch m := msg.(type) {
 		case *xiontypes.MsgSend:
-			if err := addSpend(i, m.FromAddress, m.Amount); err != nil {
+			if err := canSend(i, m.FromAddress, m.Amount); err != nil {
 				return err
 			}
 			if err := canReceive(i, m.ToAddress); err != nil {
@@ -361,13 +399,17 @@ func (k BypassPrecheckKeepers) check(ctx sdk.Context, msgs []sdk.Msg) error {
 			if err := meetsMinimum(i, m.Amount); err != nil {
 				return err
 			}
+			if err := debit(i, m.FromAddress, m.Amount); err != nil {
+				return err
+			}
+			credit(i, m.ToAddress, m.Amount)
 
 		case *xiontypes.MsgMultiSend:
 			if len(m.Inputs) != 1 {
 				return fmt.Errorf("message %d: multi-send needs exactly one input, got %d", i, len(m.Inputs))
 			}
 			in := m.Inputs[0]
-			if err := addSpend(i, in.Address, in.Coins); err != nil {
+			if err := canSend(i, in.Address, in.Coins); err != nil {
 				return err
 			}
 			for _, out := range m.Outputs {
@@ -377,6 +419,12 @@ func (k BypassPrecheckKeepers) check(ctx sdk.Context, msgs []sdk.Msg) error {
 			}
 			if err := meetsMinimum(i, in.Coins); err != nil {
 				return err
+			}
+			if err := debit(i, in.Address, in.Coins); err != nil {
+				return err
+			}
+			for _, out := range m.Outputs {
+				credit(i, out.Address, out.Coins)
 			}
 
 		case *authz.MsgRevoke:
@@ -432,16 +480,9 @@ func (k BypassPrecheckKeepers) check(ctx sdk.Context, msgs []sdk.Msg) error {
 			if claim.Signer != m.Admin {
 				return fmt.Errorf("message %d: %s is not the claim signer", i, m.Admin)
 			}
-		}
-	}
 
-	for _, from := range senders {
-		addr := sdk.MustAccAddressFromBech32(from) // parsed in addSpend
-		for _, need := range spend[from] {
-			have := k.Bank.SpendableCoin(ctx, addr, need.Denom)
-			if have.Amount.LT(need.Amount) {
-				return fmt.Errorf("%s has %s spendable, needs %s", from, have, need)
-			}
+		default:
+			uncheckedMsg = true
 		}
 	}
 

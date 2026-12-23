@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	"strings"
 	"testing"
 	"time"
 
@@ -31,6 +32,7 @@ type precheckState struct {
 	blocked      map[string]bool
 	sendDisabled map[string]bool
 	minimums     sdk.Coins
+	percentage   int64 // platform fee in basis points
 	grants       map[string]bool
 	allowances   map[string]bool
 	audiences    map[string]jwktypes.Audience
@@ -66,6 +68,10 @@ func (s *precheckState) IsSendEnabledCoins(_ context.Context, coins ...sdk.Coin)
 func (s *precheckState) BlockedAddr(addr sdk.AccAddress) bool { return s.blocked[addr.String()] }
 
 func (s *precheckState) GetPlatformMinimums(sdk.Context) (sdk.Coins, error) { return s.minimums, nil }
+
+func (s *precheckState) GetPlatformPercentage(sdk.Context) math.Int {
+	return math.NewInt(s.percentage)
+}
 
 func (s *precheckState) GetAuthorization(_ context.Context, grantee, granter sdk.AccAddress, msgType string) (authz.Authorization, *time.Time) {
 	if s.grants[granter.String()+"|"+grantee.String()+"|"+msgType] {
@@ -248,6 +254,80 @@ func TestBypassPrecheck(t *testing.T) {
 		require.ErrorContains(t, err, "transfers are currently disabled")
 		require.False(t, called)
 	})
+}
+
+// Messages run in order, so a send may spend what an earlier message in the same
+// tx paid to its sender, less the platform fee. sender starts with 100,000 uxion
+// and everyone else with nothing.
+func TestBypassPrecheckCountsEarlierCredits(t *testing.T) {
+	a, b, c := testAddr("sender"), testAddr("b"), testAddr("c")
+	unknown := &banktypes.MsgSend{}
+
+	uxion := func(amt int64) sdk.Coins { return sdk.NewCoins(sdk.NewInt64Coin("uxion", amt)) }
+	send := func(from, to sdk.AccAddress, amt int64) sdk.Msg {
+		return &xiontypes.MsgSend{FromAddress: from.String(), ToAddress: to.String(), Amount: uxion(amt)}
+	}
+	multiSend := func(from sdk.AccAddress, outs ...banktypes.Output) sdk.Msg {
+		var total sdk.Coins
+		for _, out := range outs {
+			total = total.Add(out.Coins...)
+		}
+		return &xiontypes.MsgMultiSend{Inputs: []banktypes.Input{banktypes.NewInput(from, total)}, Outputs: outs}
+	}
+	out := func(to sdk.AccAddress, amt int64) banktypes.Output { return banktypes.NewOutput(to, uxion(amt)) }
+
+	for _, tc := range []struct {
+		name       string
+		percentage int64
+		msgs       []sdk.Msg
+		reason     string // empty when the tx must pass
+	}{
+		{"A to B to C, no platform fee", 0, []sdk.Msg{send(a, b, 100_000), send(b, c, 100_000)}, ""},
+		{"A to B to C within what is left after the fee", 100, []sdk.Msg{send(a, b, 100_000), send(b, c, 99_000)}, ""},
+		{"A to B to C above what is left after the fee", 100, []sdk.Msg{send(a, b, 100_000), send(b, c, 99_001)}, "needs 99001uxion"},
+		{"credit arrives after the send that needs it", 0, []sdk.Msg{send(b, c, 100_000), send(a, b, 100_000)}, "needs 100000uxion"},
+		{"a credit is spent only once", 0, []sdk.Msg{send(a, b, 100_000), send(b, c, 60_000), send(b, c, 60_000)}, "needs 60000uxion"},
+		{"credit to another account does not help the sender", 0, []sdk.Msg{send(a, b, 60_000), send(a, c, 60_000)}, "needs 60000uxion"},
+		{"self-sends, no platform fee", 0, []sdk.Msg{send(a, a, 100_000), send(a, a, 100_000), send(a, a, 100_000)}, ""},
+		{"self-sends that still cover the amount after each fee", 100, []sdk.Msg{send(a, a, 90_000), send(a, a, 90_000)}, ""},
+		{"self-sends that the fee leaves short", 100, []sdk.Msg{send(a, a, 100_000), send(a, a, 100_000)}, "needs 100000uxion"},
+		{"multi-send funds a later send", 0, []sdk.Msg{multiSend(a, out(b, 50_000), out(c, 50_000)), send(b, c, 50_000), send(c, a, 100_000)}, ""},
+		{"multi-send charges the fee on each output", 100, []sdk.Msg{multiSend(a, out(b, 50_050), out(b, 49_950)), send(b, c, 98_999)}, ""},
+		{"multi-send output above what is left after the fee", 100, []sdk.Msg{multiSend(a, out(b, 50_050), out(b, 49_950)), send(b, c, 99_000)}, "needs 99000uxion"},
+		{"send funds a later multi-send", 0, []sdk.Msg{send(a, b, 100_000), multiSend(b, out(a, 40_000), out(c, 60_000))}, ""},
+		{"an address in upper case is the same account", 0, []sdk.Msg{
+			&xiontypes.MsgSend{FromAddress: a.String(), ToAddress: strings.ToUpper(b.String()), Amount: uxion(100_000)},
+			send(b, c, 100_000),
+		}, ""},
+		{"an unchecked message may have paid the sender", 0, []sdk.Msg{unknown, send(b, c, 100_000)}, ""},
+		{"an unchecked message after the send changes nothing", 0, []sdk.Msg{send(b, c, 100_000), unknown}, "needs 100000uxion"},
+	} {
+		for _, checkTx := range []bool{true, false} {
+			t.Run(fmt.Sprintf("%s/checkTx=%t", tc.name, checkTx), func(t *testing.T) {
+				s := newPrecheckState()
+				s.spendable[a.String()] = uxion(100_000)
+				s.percentage = tc.percentage
+				decorator, ctx := newBypassDecorator(t, &types.Params{
+					BypassMinFeeMsgTypes:            append([]string{sdk.MsgTypeURL(unknown)}, types.DefaultBypassMinFeeMsgTypes...),
+					MaxTotalBypassMinFeeMsgGasUsage: types.DefaultmaxTotalBypassMinFeeMsgGasUsage,
+				})
+				called := false
+				_, err := decorator.WithBypassPrecheck(s.keepers()).AnteHandle(ctx.WithIsCheckTx(checkTx), mockFeeTx{gas: 200_000, msgs: tc.msgs}, false,
+					func(ctx sdk.Context, _ sdk.Tx, _ bool) (sdk.Context, error) {
+						called = true
+						return ctx, nil
+					})
+				if tc.reason == "" {
+					require.NoError(t, err)
+					require.True(t, called)
+					return
+				}
+				require.ErrorIs(t, err, sdkerrors.ErrInsufficientFee)
+				require.ErrorContains(t, err, tc.reason)
+				require.False(t, called, "next handler must not run")
+			})
+		}
+	}
 }
 
 func TestBypassPrecheckKeepersValidate(t *testing.T) {

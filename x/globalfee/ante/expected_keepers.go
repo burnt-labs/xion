@@ -4,6 +4,8 @@ import (
 	"context"
 	"time"
 
+	"cosmossdk.io/math"
+
 	sdk "github.com/cosmos/cosmos-sdk/types"
 	"github.com/cosmos/cosmos-sdk/x/auth/types"
 	"github.com/cosmos/cosmos-sdk/x/authz"
@@ -47,9 +49,11 @@ type BypassFeegrantKeeper interface {
 	GetAllowance(ctx context.Context, granter, grantee sdk.AccAddress) (feegrant.FeeAllowanceI, error)
 }
 
-// BypassXionKeeper reads the platform minimums a xion send must meet.
+// BypassXionKeeper reads the platform minimums a xion send must meet and the
+// platform fee, in basis points, taken from what it pays out.
 type BypassXionKeeper interface {
 	GetPlatformMinimums(ctx sdk.Context) (sdk.Coins, error)
+	GetPlatformPercentage(ctx sdk.Context) math.Int
 }
 
 // BypassJwkKeeper looks up the audience or claim a jwk delete would remove.
