@@ -6,6 +6,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/cosmos/cosmos-sdk/crypto/keys/mldsa65"
+	cryptotypes "github.com/cosmos/cosmos-sdk/crypto/types"
 	multisigtypes "github.com/cosmos/cosmos-sdk/crypto/types/multisig"
 	storetypes "github.com/cosmos/cosmos-sdk/store/v2/types"
 	sdk "github.com/cosmos/cosmos-sdk/types"
@@ -79,4 +80,23 @@ func TestRecheckFlagSurvivesVerification(t *testing.T) {
 		require.True(t, called)
 		require.Equal(t, recheck, out.IsReCheckTx())
 	}
+}
+
+// TestAccountKeysView checks that the view swaps the public key only for the
+// signers that use registered keys, and never lets the swapped account be
+// stored.
+func TestAccountKeysView(t *testing.T) {
+	app, ctx := classicalCtx(t)
+	user, other := newSecpSigner(t, app, ctx).acc, newSecpSigner(t, app, ctx).acc
+	registered := types.AccountKeys{Threshold: 1, Keys: []types.AccountKey{{Scheme: types.KEY_SCHEME_ML_DSA_87, Key: make([]byte, 2592)}}}.PubKey()
+	view := abstractaccount.WithAccountKeys(app.AccountKeeper, map[string]cryptotypes.PubKey{string(user.GetAddress()): registered})
+
+	seen := view.GetAccount(ctx, user.GetAddress())
+	require.Equal(t, registered, seen.GetPubKey())
+	require.Equal(t, user.GetAccountNumber(), seen.GetAccountNumber())
+	require.Equal(t, other.GetPubKey(), view.GetAccount(ctx, other.GetAddress()).GetPubKey())
+	require.Nil(t, view.GetAccount(ctx, sdk.AccAddress("no_such_account_____")))
+
+	require.Panics(t, func() { view.SetAccount(ctx, seen) })
+	require.Equal(t, user.GetPubKey(), app.AccountKeeper.GetAccount(ctx, user.GetAddress()).GetPubKey())
 }

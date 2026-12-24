@@ -106,3 +106,27 @@ func TestSetAccountKeysAccountTypes(t *testing.T) {
 	genesis.AccountKeys[0].Address = noKey.String()
 	require.Panics(t, func() { k.InitGenesis(ctx, genesis) })
 }
+
+// TestAccountKeysForAnte checks that the ante handler's read finds the same
+// record as GetAccountKeys and leaves the transaction's gas alone.
+func TestAccountKeysForAnte(t *testing.T) {
+	app := xionapp.Setup(t)
+	ctx := app.NewContext(false)
+	k := app.AbstractAccountKeeper
+	pk := secp256k1.GenPrivKey().PubKey()
+	acc := app.AccountKeeper.NewAccountWithAddress(ctx, sdk.AccAddress(pk.Address()))
+	require.NoError(t, acc.SetPubKey(pk))
+	app.AccountKeeper.SetAccount(ctx, acc)
+	key, _ := newMLDSA65Key(t)
+	keys := types.AccountKeys{Address: acc.GetAddress().String(), Threshold: 1, Keys: []types.AccountKey{key}}
+	require.NoError(t, k.SetAccountKeys(ctx, keys))
+
+	// A meter with no gas left panics on any charge.
+	ctx = ctx.WithGasMeter(storetypes.NewGasMeter(0))
+	require.Panics(t, func() { k.GetAccountKeys(ctx, acc.GetAddress()) })
+	got, found := k.AccountKeysForAnte(ctx, acc.GetAddress())
+	require.True(t, found)
+	require.Equal(t, keys, got)
+	_, found = k.AccountKeysForAnte(ctx, xionapp.RandomAccAddress())
+	require.False(t, found)
+}
