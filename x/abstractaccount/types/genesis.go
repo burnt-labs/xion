@@ -10,10 +10,16 @@ import (
 	sdk "github.com/cosmos/cosmos-sdk/types"
 )
 
+// NewGenesisState returns a genesis state with the default classical policy
+// (allowed for both account classes) and no guardians.
 func NewGenesisState(nextAccountID uint64, params *Params) *GenesisState {
+	policy := DefaultClassicalPolicy()
+	guardians := EmptyGuardianSet()
 	return &GenesisState{
-		NextAccountId: nextAccountID,
-		Params:        params,
+		NextAccountId:   nextAccountID,
+		Params:          params,
+		ClassicalPolicy: &policy,
+		GuardianSet:     &guardians,
 	}
 }
 
@@ -31,7 +37,59 @@ func (gs *GenesisState) Validate() error {
 	if len(gs.AccountAddresses) > 0 && !gs.Params.RegistrationConfigured() {
 		return errors.New("account address registry requires configured address derivation")
 	}
-	return validateAccountAddresses(gs.AccountAddresses)
+	if err := validateAccountAddresses(gs.AccountAddresses); err != nil {
+		return err
+	}
+	if err := gs.validateClassical(); err != nil {
+		return err
+	}
+	return validateGenesisAccountKeys(gs.AccountKeys)
+}
+
+func validateGenesisAccountKeys(entries []AccountKeys) error {
+	seen := make(map[string]struct{}, len(entries))
+	for _, entry := range entries {
+		if err := entry.Validate(); err != nil {
+			return err
+		}
+		if _, dup := seen[entry.Address]; dup {
+			return ErrInvalidAccountKeys.Wrapf("duplicate genesis entry for %s", entry.Address)
+		}
+		seen[entry.Address] = struct{}{}
+	}
+	return nil
+}
+
+// validateClassical checks the classical policy, the guardian set and the
+// pending approvals. An unset policy or guardian set is valid and stands for
+// the default: genesis files written before these fields existed still load.
+func (gs *GenesisState) validateClassical() error {
+	if gs.ClassicalPolicy != nil {
+		if err := gs.ClassicalPolicy.Validate(); err != nil {
+			return err
+		}
+	}
+	guardians := EmptyGuardianSet()
+	if gs.GuardianSet != nil {
+		guardians = *gs.GuardianSet
+	}
+	if err := guardians.Validate(); err != nil {
+		return err
+	}
+	seen := make(map[string]struct{}, len(gs.GuardianApprovals))
+	for _, approval := range gs.GuardianApprovals {
+		if err := approval.Validate(); err != nil {
+			return err
+		}
+		if !guardians.Contains(approval.Guardian) {
+			return ErrNotGuardian.Wrapf("genesis approval from %s", approval.Guardian)
+		}
+		if _, dup := seen[approval.Guardian]; dup {
+			return ErrInvalidGuardianSet.Wrapf("duplicate genesis approval from %s", approval.Guardian)
+		}
+		seen[approval.Guardian] = struct{}{}
+	}
+	return nil
 }
 
 func validateAccountAddresses(entries []*AccountAddress) error {

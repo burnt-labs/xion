@@ -3,10 +3,13 @@ package cli_test
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"net"
+	"strings"
 	"testing"
 
+	"github.com/cloudflare/circl/sign/mldsa/mldsa87"
 	"github.com/spf13/cobra"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc"
@@ -16,6 +19,7 @@ import (
 	"github.com/cosmos/cosmos-sdk/client"
 	"github.com/cosmos/cosmos-sdk/client/flags"
 	"github.com/cosmos/cosmos-sdk/codec"
+	"github.com/cosmos/cosmos-sdk/crypto/keys/mldsa65"
 	sdk "github.com/cosmos/cosmos-sdk/types"
 
 	xionapp "github.com/burnt-labs/xion/app"
@@ -47,6 +51,32 @@ type stubQueryServer struct {
 	address *types.QueryAccountAddressResponse
 
 	accountAddressReq *types.QueryAccountAddressRequest
+	classical         *types.QueryClassicalPolicyResponse
+
+	byAuthenticator    *types.QueryAccountsByAuthenticatorResponse
+	byAuthenticatorReq *types.QueryAccountsByAuthenticatorRequest
+	indexStatus        *types.QueryAuthenticatorIndexStatusResponse
+
+	accountKeys    *types.QueryAccountKeysResponse
+	accountKeysReq *types.QueryAccountKeysRequest
+}
+
+func (s *stubQueryServer) AccountKeys(_ context.Context, req *types.QueryAccountKeysRequest) (*types.QueryAccountKeysResponse, error) {
+	s.accountKeysReq = req
+	return s.accountKeys, nil
+}
+
+func (s *stubQueryServer) AccountsByAuthenticator(_ context.Context, req *types.QueryAccountsByAuthenticatorRequest) (*types.QueryAccountsByAuthenticatorResponse, error) {
+	s.byAuthenticatorReq = req
+	return s.byAuthenticator, nil
+}
+
+func (s *stubQueryServer) AuthenticatorIndexStatus(context.Context, *types.QueryAuthenticatorIndexStatusRequest) (*types.QueryAuthenticatorIndexStatusResponse, error) {
+	return s.indexStatus, nil
+}
+
+func (s *stubQueryServer) ClassicalPolicy(context.Context, *types.QueryClassicalPolicyRequest) (*types.QueryClassicalPolicyResponse, error) {
+	return s.classical, nil
 }
 
 func (s *stubQueryServer) Params(context.Context, *types.QueryParamsRequest) (*types.QueryParamsResponse, error) {
@@ -137,6 +167,8 @@ func TestQueryCommandsRejectMalformedNode(t *testing.T) {
 	}{
 		{name: "params"},
 		{name: "account-address", args: []string{"sender"}},
+		{name: "accounts-by-authenticator", args: []string{`{"Jwt":{"aud":"a","sub":"s"}}`}},
+		{name: "authenticator-index-status"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			cmd := subcommand(t, cli.GetQueryCmd(), tc.name)
@@ -222,6 +254,8 @@ func TestTxCommandsRejectMalformedNode(t *testing.T) {
 	}{
 		{name: "register", args: []string{"1", "{}"}},
 		{name: "update-params", args: []string{"{}"}},
+		{name: "guardian-approve", args: []string{"frozen", "frozen"}},
+		{name: "set-account-keys", args: []string{"ml-dsa-65:AA=="}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			cmd := subcommand(t, cli.GetTxCmd(), tc.name)
@@ -233,4 +267,171 @@ func TestTxCommandsRejectMalformedNode(t *testing.T) {
 			require.ErrorContains(t, err, "missing protocol scheme")
 		})
 	}
+}
+
+func TestQueryClassicalPolicyPrintsResponse(t *testing.T) {
+	want := &types.QueryClassicalPolicyResponse{
+		Policy: types.ClassicalPolicy{SmartAccounts: types.CLASSICAL_MODE_FROZEN, BaseAccounts: types.CLASSICAL_MODE_ALLOWED},
+	}
+	clientCtx, out := newQueryClientContext(t, &stubQueryServer{classical: want})
+
+	cmd := subcommand(t, cli.GetQueryCmd(), "classical-policy")
+	withClientContext(cmd, clientCtx)
+
+	require.NoError(t, cmd.RunE(cmd, nil))
+
+	var printed types.QueryClassicalPolicyResponse
+	require.NoError(t, clientCtx.Codec.UnmarshalJSON(out.Bytes(), &printed))
+	require.Equal(t, want.Policy, printed.Policy)
+}
+
+func TestGuardianApproveGeneratesTx(t *testing.T) {
+	clientCtx, out := newGenerateOnlyClientContext(t)
+	cmd := subcommand(t, cli.GetTxCmd(), "guardian-approve")
+
+	require.NoError(t, cli.GuardianApprove(clientCtx, cmd.Flags(), []string{"Frozen", "allowed"}))
+
+	msg, ok := decodeGeneratedTx(t, clientCtx, out.Bytes()).(*types.MsgGuardianApprove)
+	require.True(t, ok)
+	require.Equal(t, clientCtx.GetFromAddress().String(), msg.Guardian)
+	require.Equal(t, types.ClassicalPolicy{SmartAccounts: types.CLASSICAL_MODE_FROZEN, BaseAccounts: types.CLASSICAL_MODE_ALLOWED}, msg.Target)
+}
+
+func TestGuardianApproveRejectsUnknownModes(t *testing.T) {
+	clientCtx, _ := newGenerateOnlyClientContext(t)
+	cmd := subcommand(t, cli.GetTxCmd(), "guardian-approve")
+
+	require.ErrorContains(t, cli.GuardianApprove(clientCtx, cmd.Flags(), []string{"enroll_only", "frozen"}), "smart accounts")
+	require.ErrorContains(t, cli.GuardianApprove(clientCtx, cmd.Flags(), []string{"frozen", "nope"}), "base accounts")
+
+	mode, err := cli.ParseClassicalMode(" ALLOWED ")
+	require.NoError(t, err)
+	require.Equal(t, types.CLASSICAL_MODE_ALLOWED, mode)
+}
+
+func TestQueryAccountsByAuthenticatorPrintsResponse(t *testing.T) {
+	account := sdk.AccAddress("indexed-account-addr")
+	srv := &stubQueryServer{byAuthenticator: &types.QueryAccountsByAuthenticatorResponse{
+		Accounts:      []types.AccountAuthenticatorRef{{Address: account.String(), AuthenticatorId: 3}},
+		IndexComplete: true,
+	}}
+	clientCtx, out := newQueryClientContext(t, srv)
+
+	cmd := subcommand(t, cli.GetQueryCmd(), "accounts-by-authenticator")
+	withClientContext(cmd, clientCtx)
+	require.NoError(t, cmd.Flags().Set(flags.FlagLimit, "7"))
+
+	const lookup = `{"Jwt":{"aud":"a","sub":"s"}}`
+	require.NoError(t, cmd.RunE(cmd, []string{lookup}))
+
+	require.Equal(t, []byte(lookup), srv.byAuthenticatorReq.Authenticator)
+	require.Equal(t, uint64(7), srv.byAuthenticatorReq.Pagination.Limit)
+	var printed types.QueryAccountsByAuthenticatorResponse
+	require.NoError(t, clientCtx.Codec.UnmarshalJSON(out.Bytes(), &printed))
+	require.Equal(t, srv.byAuthenticator.Accounts, printed.Accounts)
+	require.True(t, printed.IndexComplete)
+}
+
+func TestQueryAccountsByAuthenticatorRejectsBadPagination(t *testing.T) {
+	clientCtx, _ := newQueryClientContext(t, &stubQueryServer{})
+	cmd := subcommand(t, cli.GetQueryCmd(), "accounts-by-authenticator")
+	withClientContext(cmd, clientCtx)
+	require.NoError(t, cmd.Flags().Set(flags.FlagPage, "2"))
+	require.NoError(t, cmd.Flags().Set(flags.FlagOffset, "3"))
+
+	require.Error(t, cmd.RunE(cmd, []string{`{"Jwt":{"aud":"a","sub":"s"}}`}))
+}
+
+func TestQueryAuthenticatorIndexStatusPrintsResponse(t *testing.T) {
+	want := types.AuthenticatorIndexState{
+		Status:          types.AuthenticatorIndexState_STATUS_RUNNING,
+		Cursor:          []byte("cursor"),
+		Visited:         10,
+		IndexedAccounts: 4,
+		StartedHeight:   100,
+	}
+	clientCtx, out := newQueryClientContext(t, &stubQueryServer{indexStatus: &types.QueryAuthenticatorIndexStatusResponse{State: want}})
+
+	cmd := subcommand(t, cli.GetQueryCmd(), "authenticator-index-status")
+	withClientContext(cmd, clientCtx)
+
+	require.NoError(t, cmd.RunE(cmd, nil))
+
+	var printed types.QueryAuthenticatorIndexStatusResponse
+	require.NoError(t, clientCtx.Codec.UnmarshalJSON(out.Bytes(), &printed))
+	require.Equal(t, want, printed.State)
+}
+
+func TestSetAccountKeysGeneratesTx(t *testing.T) {
+	clientCtx, out := newGenerateOnlyClientContext(t)
+	clientCtx = clientCtx.WithChainID("proof-chain")
+	key65, err := mldsa65.GenPrivKey()
+	require.NoError(t, err)
+	pub87, key87, err := mldsa87.GenerateKey(nil)
+	require.NoError(t, err)
+	b64 := base64.StdEncoding.EncodeToString
+	arg65, arg87 := "ml-dsa-65:"+b64(key65.PubKey().Bytes()), "ML-DSA-87:"+b64(pub87.Bytes())
+
+	// Sign the bytes the helper command prints, as an outside signer does.
+	proofCmd := subcommand(t, cli.GetTxCmd(), "account-keys-proof-bytes")
+	require.Error(t, proofCmd.RunE(proofCmd, []string{clientCtx.GetFromAddress().String(), arg65}), "the chain ID is required")
+	require.NoError(t, proofCmd.Flags().Set(flags.FlagChainID, "proof-chain"))
+	require.NoError(t, proofCmd.Flags().Set("threshold", "2"))
+	var printedBytes bytes.Buffer
+	proofCmd.SetOut(&printedBytes)
+	require.NoError(t, proofCmd.RunE(proofCmd, []string{clientCtx.GetFromAddress().String(), arg65, arg87}))
+	toSign, err := base64.StdEncoding.DecodeString(strings.TrimSpace(printedBytes.String()))
+	require.NoError(t, err)
+	proof65, err := key65.Sign(toSign)
+	require.NoError(t, err)
+	proof87 := make([]byte, mldsa87.SignatureSize)
+	require.NoError(t, mldsa87.SignTo(key87, toSign, nil, false, proof87))
+
+	cmd := subcommand(t, cli.GetTxCmd(), "set-account-keys")
+	require.NoError(t, cmd.Flags().Set("threshold", "2"))
+	require.NoError(t, cli.SetAccountKeys(clientCtx, cmd.Flags(), []string{arg65 + ":" + b64(proof65), arg87 + ":" + b64(proof87)}))
+
+	msg, ok := decodeGeneratedTx(t, clientCtx, out.Bytes()).(*types.MsgSetAccountKeys)
+	require.True(t, ok)
+	require.Equal(t, &types.MsgSetAccountKeys{
+		Address:   clientCtx.GetFromAddress().String(),
+		Threshold: 2,
+		Keys: []types.AccountKey{
+			{Scheme: types.KEY_SCHEME_ML_DSA_65, Key: key65.PubKey().Bytes()},
+			{Scheme: types.KEY_SCHEME_ML_DSA_87, Key: pub87.Bytes()},
+		},
+		Proofs: [][]byte{proof65, proof87},
+	}, msg)
+
+	// A wrong proof is caught before anything is sent.
+	err = cli.SetAccountKeys(clientCtx, cmd.Flags(), []string{arg65 + ":" + b64(proof65), arg87 + ":" + b64(proof65)})
+	require.ErrorIs(t, err, types.ErrAccountKeyProof)
+	require.Error(t, cli.SetAccountKeys(clientCtx, cmd.Flags(), []string{arg65}))
+	require.Error(t, cli.SetAccountKeys(clientCtx, cmd.Flags(), []string{arg65 + ":!!"}))
+}
+
+func TestParseAccountKeyRejectsBadInput(t *testing.T) {
+	key65 := base64.StdEncoding.EncodeToString(make([]byte, 1952))
+	for _, arg := range []string{"", key65, "ml-dsa-44:" + key65, "ml-dsa-87:" + key65, "ml-dsa-65:!!", "ml-dsa-65:"} {
+		_, err := cli.ParseAccountKey(arg)
+		require.Error(t, err, arg)
+	}
+}
+
+func TestQueryAccountKeysPrintsResponse(t *testing.T) {
+	account := sdk.AccAddress("account-with-pq-keys")
+	srv := &stubQueryServer{accountKeys: &types.QueryAccountKeysResponse{AccountKeys: types.AccountKeys{
+		Address: account.String(), Threshold: 1,
+		Keys: []types.AccountKey{{Scheme: types.KEY_SCHEME_ML_DSA_87, Key: []byte{1, 2, 3}}},
+	}}}
+	clientCtx, out := newQueryClientContext(t, srv)
+	cmd := subcommand(t, cli.GetQueryCmd(), "account-keys")
+	withClientContext(cmd, clientCtx)
+
+	require.NoError(t, cmd.RunE(cmd, []string{account.String()}))
+
+	require.Equal(t, account.String(), srv.accountKeysReq.Address)
+	var printed types.QueryAccountKeysResponse
+	require.NoError(t, clientCtx.Codec.UnmarshalJSON(out.Bytes(), &printed))
+	require.Equal(t, srv.accountKeys.AccountKeys, printed.AccountKeys)
 }

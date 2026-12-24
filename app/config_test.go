@@ -5,9 +5,14 @@ import (
 	"testing"
 
 	wasmtypes "github.com/CosmWasm/wasmd/x/wasm/types"
+	"github.com/spf13/viper"
 	"github.com/stretchr/testify/require"
 
+	simtestutil "github.com/cosmos/cosmos-sdk/testutil/sims"
+
 	"github.com/burnt-labs/xion/indexer"
+	aa "github.com/burnt-labs/xion/x/abstractaccount"
+	aatypes "github.com/burnt-labs/xion/x/abstractaccount/types"
 	jwkfetcher "github.com/burnt-labs/xion/x/jwk/fetcher"
 )
 
@@ -74,4 +79,59 @@ func TestCustomConfig(t *testing.T) {
 	}
 
 	require.True(t, config.Indexer.Enabled)
+}
+
+func TestAbstractAccountConfigSection(t *testing.T) {
+	template := CustomconfigTemplate(wasmtypes.DefaultNodeConfig())
+	require.Contains(t, template, "[abstractaccount]")
+	require.Contains(t, template, `shadow-verify = "check"`)
+	require.Contains(t, template, `shadow-record-dir = "data/abstractaccount-shadow"`)
+	require.Contains(t, template, "shadow-record-max-bytes = 67108864")
+
+	_, cfg := DefaultConfig()
+	require.Equal(t, aa.DefaultShadowConfig(), cfg.(CustomConfig).AbstractAccount)
+
+	// The rendered section reads back as the configuration it was made from.
+	for _, want := range []aa.ShadowConfig{
+		aa.DefaultShadowConfig(),
+		{Mode: aa.ShadowCheckFinalize, RecordDir: "/var/lib/xion/shadow", RecordMaxBytes: 1024},
+		{Mode: aa.ShadowOff, RecordDir: "", RecordMaxBytes: 0},
+	} {
+		v := viper.New()
+		v.SetConfigType("toml")
+		require.NoError(t, v.ReadConfig(strings.NewReader(AbstractAccountConfigTemplate(want))))
+		got, err := ReadShadowConfig(v)
+		require.NoError(t, err)
+		require.Equal(t, want, got)
+	}
+}
+
+func TestReadShadowConfig(t *testing.T) {
+	got, err := ReadShadowConfig(simtestutil.AppOptionsMap{})
+	require.NoError(t, err)
+	require.Equal(t, aa.DefaultShadowConfig(), got, "absent keys keep the defaults")
+
+	got, err = ReadShadowConfig(simtestutil.AppOptionsMap{
+		FlagAbstractAccountShadowVerify:         " check+finalize ",
+		FlagAbstractAccountShadowRecordDir:      "shadow",
+		FlagAbstractAccountShadowRecordMaxBytes: "4096",
+	})
+	require.NoError(t, err)
+	require.Equal(t, aa.ShadowConfig{Mode: aa.ShadowCheckFinalize, RecordDir: "shadow", RecordMaxBytes: 4096}, got)
+
+	for name, opts := range map[string]simtestutil.AppOptionsMap{
+		"unknown mode":       {FlagAbstractAccountShadowVerify: "finalize"},
+		"empty mode":         {FlagAbstractAccountShadowVerify: ""},
+		"negative size":      {FlagAbstractAccountShadowRecordMaxBytes: -1},
+		"malformed size":     {FlagAbstractAccountShadowRecordMaxBytes: "lots"},
+		"malformed mode":     {FlagAbstractAccountShadowVerify: []int{1}},
+		"malformed location": {FlagAbstractAccountShadowRecordDir: []int{1}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, err := ReadShadowConfig(opts)
+			require.Error(t, err)
+		})
+	}
+	_, err = ReadShadowConfig(simtestutil.AppOptionsMap{FlagAbstractAccountShadowVerify: "finalize"})
+	require.ErrorIs(t, err, aatypes.ErrNativeVerifierConfig)
 }

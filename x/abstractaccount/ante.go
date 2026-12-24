@@ -9,6 +9,7 @@ import (
 	"cosmossdk.io/core/gas"
 	"cosmossdk.io/errors"
 
+	multisigtypes "github.com/cosmos/cosmos-sdk/crypto/types/multisig"
 	storetypes "github.com/cosmos/cosmos-sdk/store/v2/types"
 	sdk "github.com/cosmos/cosmos-sdk/types"
 	sdkerrors "github.com/cosmos/cosmos-sdk/types/errors"
@@ -35,12 +36,18 @@ func SigVerificationGasConsumer(
 	// If the pubkey is a NilPubKey, for now we do not consume any gas (the
 	// contract execution consumes it)
 	// Otherwise, we simply delegate to the default consumer
-	switch sig.PubKey.(type) {
+	switch pubKey := sig.PubKey.(type) {
 	case *types.NilPubKey:
 		return nil
-	default:
-		return authante.DefaultSigVerificationGasConsumer(meter, sig, params)
+	case *types.MlDsa87PubKey:
+		meter.ConsumeGas(mlDsa87VerifyCost(params), "ante verify: ml_dsa_87")
+		return nil
+	case multisigtypes.PubKey:
+		if holdsMlDsa87(pubKey) {
+			return consumeThresholdGas(meter, sig, pubKey, params)
+		}
 	}
+	return authante.DefaultSigVerificationGasConsumer(meter, sig, params)
 }
 
 // --------------------------------- BeforeTx ----------------------------------
@@ -49,13 +56,27 @@ type BeforeTxDecorator struct {
 	aak             keeper.Keeper
 	ak              authante.AccountKeeper
 	signModeHandler *txsign.HandlerMap
+	observer        TxObserver
 }
 
-func NewBeforeTxDecorator(aak keeper.Keeper, ak authante.AccountKeeper, signModeHandler *txsign.HandlerMap) BeforeTxDecorator {
-	return BeforeTxDecorator{aak, ak, signModeHandler}
+func NewBeforeTxDecorator(aak keeper.Keeper, ak authante.AccountKeeper, signModeHandler *txsign.HandlerMap, opts ...BeforeTxOption) BeforeTxDecorator {
+	d := BeforeTxDecorator{aak: aak, ak: ak, signModeHandler: signModeHandler}
+	for _, opt := range opts {
+		opt(&d)
+	}
+	return d
 }
 
 func (d BeforeTxDecorator) AnteHandle(ctx sdk.Context, tx sdk.Tx, simulate bool, next sdk.AnteHandler) (newCtx sdk.Context, err error) {
+	ctx = recordTxSigners(ctx, tx)
+
+	registered := accountKeySigners(ctx, tx, d.aak)
+	ctx = recordAccountKeySigners(ctx, registered)
+
+	if err := d.checkClassicalPolicy(ctx, tx, simulate, registered); err != nil {
+		return ctx, err
+	}
+
 	// first we need to determine whether the rules of account abstraction should
 	// apply to this tx. there are two criteria:
 	//
@@ -71,8 +92,7 @@ func (d BeforeTxDecorator) AnteHandle(ctx sdk.Context, tx sdk.Tx, simulate bool,
 	// if the tx isn't an AA tx, we simply delegate the ante task to the default
 	// SigVerificationDecorator
 	if !isAbstractAccountTx {
-		svd := authante.NewSigVerificationDecorator(d.ak, d.signModeHandler)
-		return svd.AnteHandle(ctx, tx, simulate, next)
+		return d.verifySignatures(ctx, tx, simulate, next, registered)
 	}
 
 	// handle the AA transaction validation and contract invocation
@@ -114,7 +134,10 @@ func (d BeforeTxDecorator) handleAATransaction(
 	}
 
 	// invoke the account contract's before_tx handler
-	return d.invokeBeforeTx(ctx, tx, signerAcc, simulate)
+	gasBefore := ctx.GasMeter().GasConsumed()
+	contractErr := d.invokeBeforeTx(ctx, tx, signerAcc, simulate)
+	d.observe(ctx, tx, signerAcc, sig, simulate, contractErr, ctx.GasMeter().GasConsumed()-gasBefore)
+	return contractErr
 }
 
 // invokeBeforeTx prepares the SudoMsg and invokes the account contract's before_tx handler.

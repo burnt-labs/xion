@@ -788,6 +788,11 @@ func TestPublishPackagesOnlySkipsDownstream(t *testing.T) {
 			t.Errorf("%s runs on a packages-only dispatch or a historical release: if=%q", name, j.If)
 		}
 	}
+	// Publishing a historical release leaves Gemfury alone; asking for its
+	// packages explicitly is allowed.
+	if got, want := jobs["publish-fury"].If, "github.repository == 'burnt-labs/xion' && (needs.resolve-tag.outputs.historical != 'true' || inputs.packages_only)"; got != want {
+		t.Errorf("publish-fury if=%q, want %q", got, want)
+	}
 	goreleaser, _ := releaseStepByName(t, jobs["publish-fury"], "Run GoReleaser (packages)")
 	args, _ := goreleaser.With["args"].(string)
 	if !strings.HasSuffix(args, "--skip=announce,validate,homebrew") {
@@ -1197,7 +1202,8 @@ func anyStrings(v any) []string {
 
 // A historical release (the tag's tree carries the release-line marker, or a
 // stable tag of a major below the latest release's) runs only Resolve Release
-// Tag: no Gemfury, xion-types, xion-assets or network-upgrade dispatch. An rc
+// Tag: no Gemfury, xion-types, xion-assets or network-upgrade dispatch (a
+// packages_only dispatch still publishes its packages to Gemfury). An rc
 // keeps its testnet dispatches, and a failed read of the latest release fails
 // the run rather than publishing.
 func TestPublishHistoricalGuard(t *testing.T) {
@@ -1259,7 +1265,8 @@ func TestPublishHistoricalGuard(t *testing.T) {
 			}
 		})
 	}
-	for _, name := range []string{"publish-fury", "trigger-types", "update-chain-registry", "upgrade-network"} {
+	// publish-fury has one exception, checked in TestPublishPackagesOnlySkipsDownstream.
+	for _, name := range []string{"trigger-types", "update-chain-registry", "upgrade-network"} {
 		if !strings.HasSuffix(jobs[name].If, " && needs.resolve-tag.outputs.historical != 'true'") {
 			t.Errorf("%s runs for a historical release: if=%q", name, jobs[name].If)
 		}

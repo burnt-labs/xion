@@ -93,3 +93,8 @@ jobs:
       - name: Test with race detector
         if: steps.changes.outputs.go == 'true'
         run: go test ./... -race -timeout=30m -tags='ledger test_ledger_mock' -ldflags="-w"
+
+      - name: Test e2e Docker port handling
+        if: steps.changes.outputs.go == 'true'
+        working-directory: e2e_tests
+        run: go test -race -count=1 ./testlib/dockerports

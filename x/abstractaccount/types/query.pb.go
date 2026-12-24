@@ -6,7 +6,8 @@ package types
 import (
 	context "context"
 	fmt "fmt"
-	_ "github.com/cosmos/cosmos-sdk/types/query"
+	query "github.com/cosmos/cosmos-sdk/types/query"
+	_ "github.com/cosmos/gogoproto/gogoproto"
 	grpc1 "github.com/cosmos/gogoproto/grpc"
 	proto "github.com/cosmos/gogoproto/proto"
 	_ "google.golang.org/genproto/googleapis/api/annotations"
@@ -225,43 +226,488 @@ func (m *QueryAccountAddressResponse) GetRegistered() bool {
 	return false
 }
 
+// QueryClassicalPolicyRequest is the request type for the
+// Query/ClassicalPolicy RPC method.
+type QueryClassicalPolicyRequest struct {
+}
+
+func (m *QueryClassicalPolicyRequest) Reset()         { *m = QueryClassicalPolicyRequest{} }
+func (m *QueryClassicalPolicyRequest) String() string { return proto.CompactTextString(m) }
+func (*QueryClassicalPolicyRequest) ProtoMessage()    {}
+func (*QueryClassicalPolicyRequest) Descriptor() ([]byte, []int) {
+	return fileDescriptor_0bdfa04de882a030, []int{4}
+}
+func (m *QueryClassicalPolicyRequest) XXX_Unmarshal(b []byte) error {
+	return m.Unmarshal(b)
+}
+func (m *QueryClassicalPolicyRequest) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	if deterministic {
+		return xxx_messageInfo_QueryClassicalPolicyRequest.Marshal(b, m, deterministic)
+	} else {
+		b = b[:cap(b)]
+		n, err := m.MarshalToSizedBuffer(b)
+		if err != nil {
+			return nil, err
+		}
+		return b[:n], nil
+	}
+}
+func (m *QueryClassicalPolicyRequest) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_QueryClassicalPolicyRequest.Merge(m, src)
+}
+func (m *QueryClassicalPolicyRequest) XXX_Size() int {
+	return m.Size()
+}
+func (m *QueryClassicalPolicyRequest) XXX_DiscardUnknown() {
+	xxx_messageInfo_QueryClassicalPolicyRequest.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_QueryClassicalPolicyRequest proto.InternalMessageInfo
+
+// QueryClassicalPolicyResponse is the response type for the
+// Query/ClassicalPolicy RPC method.
+type QueryClassicalPolicyResponse struct {
+	// policy is the current classical signature policy.
+	Policy ClassicalPolicy `protobuf:"bytes,1,opt,name=policy,proto3" json:"policy"`
+	// guardian_set is the current guardian set.
+	GuardianSet GuardianSet `protobuf:"bytes,2,opt,name=guardian_set,json=guardianSet,proto3" json:"guardian_set"`
+	// approvals are the pending guardian approvals.
+	Approvals []GuardianApproval `protobuf:"bytes,3,rep,name=approvals,proto3" json:"approvals"`
+}
+
+func (m *QueryClassicalPolicyResponse) Reset()         { *m = QueryClassicalPolicyResponse{} }
+func (m *QueryClassicalPolicyResponse) String() string { return proto.CompactTextString(m) }
+func (*QueryClassicalPolicyResponse) ProtoMessage()    {}
+func (*QueryClassicalPolicyResponse) Descriptor() ([]byte, []int) {
+	return fileDescriptor_0bdfa04de882a030, []int{5}
+}
+func (m *QueryClassicalPolicyResponse) XXX_Unmarshal(b []byte) error {
+	return m.Unmarshal(b)
+}
+func (m *QueryClassicalPolicyResponse) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	if deterministic {
+		return xxx_messageInfo_QueryClassicalPolicyResponse.Marshal(b, m, deterministic)
+	} else {
+		b = b[:cap(b)]
+		n, err := m.MarshalToSizedBuffer(b)
+		if err != nil {
+			return nil, err
+		}
+		return b[:n], nil
+	}
+}
+func (m *QueryClassicalPolicyResponse) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_QueryClassicalPolicyResponse.Merge(m, src)
+}
+func (m *QueryClassicalPolicyResponse) XXX_Size() int {
+	return m.Size()
+}
+func (m *QueryClassicalPolicyResponse) XXX_DiscardUnknown() {
+	xxx_messageInfo_QueryClassicalPolicyResponse.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_QueryClassicalPolicyResponse proto.InternalMessageInfo
+
+func (m *QueryClassicalPolicyResponse) GetPolicy() ClassicalPolicy {
+	if m != nil {
+		return m.Policy
+	}
+	return ClassicalPolicy{}
+}
+
+func (m *QueryClassicalPolicyResponse) GetGuardianSet() GuardianSet {
+	if m != nil {
+		return m.GuardianSet
+	}
+	return GuardianSet{}
+}
+
+func (m *QueryClassicalPolicyResponse) GetApprovals() []GuardianApproval {
+	if m != nil {
+		return m.Approvals
+	}
+	return nil
+}
+
+// QueryAccountsByAuthenticatorRequest is the request type for the
+// Query/AccountsByAuthenticator RPC method.
+type QueryAccountsByAuthenticatorRequest struct {
+	// authenticator is the authenticator as the account contract stores it, for
+	// example {"Secp256K1":{"pubkey":"<base64>"}}, or for a passkey the lookup
+	// form {"Passkey":{"credential_id":"<base64url>"}}.
+	Authenticator []byte `protobuf:"bytes,1,opt,name=authenticator,proto3" json:"authenticator,omitempty"`
+	// pagination defines an optional pagination for the request.
+	Pagination *query.PageRequest `protobuf:"bytes,2,opt,name=pagination,proto3" json:"pagination,omitempty"`
+}
+
+func (m *QueryAccountsByAuthenticatorRequest) Reset()         { *m = QueryAccountsByAuthenticatorRequest{} }
+func (m *QueryAccountsByAuthenticatorRequest) String() string { return proto.CompactTextString(m) }
+func (*QueryAccountsByAuthenticatorRequest) ProtoMessage()    {}
+func (*QueryAccountsByAuthenticatorRequest) Descriptor() ([]byte, []int) {
+	return fileDescriptor_0bdfa04de882a030, []int{6}
+}
+func (m *QueryAccountsByAuthenticatorRequest) XXX_Unmarshal(b []byte) error {
+	return m.Unmarshal(b)
+}
+func (m *QueryAccountsByAuthenticatorRequest) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	if deterministic {
+		return xxx_messageInfo_QueryAccountsByAuthenticatorRequest.Marshal(b, m, deterministic)
+	} else {
+		b = b[:cap(b)]
+		n, err := m.MarshalToSizedBuffer(b)
+		if err != nil {
+			return nil, err
+		}
+		return b[:n], nil
+	}
+}
+func (m *QueryAccountsByAuthenticatorRequest) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_QueryAccountsByAuthenticatorRequest.Merge(m, src)
+}
+func (m *QueryAccountsByAuthenticatorRequest) XXX_Size() int {
+	return m.Size()
+}
+func (m *QueryAccountsByAuthenticatorRequest) XXX_DiscardUnknown() {
+	xxx_messageInfo_QueryAccountsByAuthenticatorRequest.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_QueryAccountsByAuthenticatorRequest proto.InternalMessageInfo
+
+func (m *QueryAccountsByAuthenticatorRequest) GetAuthenticator() []byte {
+	if m != nil {
+		return m.Authenticator
+	}
+	return nil
+}
+
+func (m *QueryAccountsByAuthenticatorRequest) GetPagination() *query.PageRequest {
+	if m != nil {
+		return m.Pagination
+	}
+	return nil
+}
+
+// QueryAccountsByAuthenticatorResponse is the response type for the
+// Query/AccountsByAuthenticator RPC method.
+type QueryAccountsByAuthenticatorResponse struct {
+	// accounts are the accounts holding the authenticator.
+	Accounts []AccountAuthenticatorRef `protobuf:"bytes,1,rep,name=accounts,proto3" json:"accounts"`
+	// index_complete reports whether every existing account has been indexed.
+	// While it is false, accounts not yet visited by the sweep are missing.
+	IndexComplete bool `protobuf:"varint,2,opt,name=index_complete,json=indexComplete,proto3" json:"index_complete,omitempty"`
+	// pagination defines the pagination in the response.
+	Pagination *query.PageResponse `protobuf:"bytes,3,opt,name=pagination,proto3" json:"pagination,omitempty"`
+}
+
+func (m *QueryAccountsByAuthenticatorResponse) Reset()         { *m = QueryAccountsByAuthenticatorResponse{} }
+func (m *QueryAccountsByAuthenticatorResponse) String() string { return proto.CompactTextString(m) }
+func (*QueryAccountsByAuthenticatorResponse) ProtoMessage()    {}
+func (*QueryAccountsByAuthenticatorResponse) Descriptor() ([]byte, []int) {
+	return fileDescriptor_0bdfa04de882a030, []int{7}
+}
+func (m *QueryAccountsByAuthenticatorResponse) XXX_Unmarshal(b []byte) error {
+	return m.Unmarshal(b)
+}
+func (m *QueryAccountsByAuthenticatorResponse) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	if deterministic {
+		return xxx_messageInfo_QueryAccountsByAuthenticatorResponse.Marshal(b, m, deterministic)
+	} else {
+		b = b[:cap(b)]
+		n, err := m.MarshalToSizedBuffer(b)
+		if err != nil {
+			return nil, err
+		}
+		return b[:n], nil
+	}
+}
+func (m *QueryAccountsByAuthenticatorResponse) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_QueryAccountsByAuthenticatorResponse.Merge(m, src)
+}
+func (m *QueryAccountsByAuthenticatorResponse) XXX_Size() int {
+	return m.Size()
+}
+func (m *QueryAccountsByAuthenticatorResponse) XXX_DiscardUnknown() {
+	xxx_messageInfo_QueryAccountsByAuthenticatorResponse.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_QueryAccountsByAuthenticatorResponse proto.InternalMessageInfo
+
+func (m *QueryAccountsByAuthenticatorResponse) GetAccounts() []AccountAuthenticatorRef {
+	if m != nil {
+		return m.Accounts
+	}
+	return nil
+}
+
+func (m *QueryAccountsByAuthenticatorResponse) GetIndexComplete() bool {
+	if m != nil {
+		return m.IndexComplete
+	}
+	return false
+}
+
+func (m *QueryAccountsByAuthenticatorResponse) GetPagination() *query.PageResponse {
+	if m != nil {
+		return m.Pagination
+	}
+	return nil
+}
+
+// QueryAuthenticatorIndexStatusRequest is the request type for the
+// Query/AuthenticatorIndexStatus RPC method.
+type QueryAuthenticatorIndexStatusRequest struct {
+}
+
+func (m *QueryAuthenticatorIndexStatusRequest) Reset()         { *m = QueryAuthenticatorIndexStatusRequest{} }
+func (m *QueryAuthenticatorIndexStatusRequest) String() string { return proto.CompactTextString(m) }
+func (*QueryAuthenticatorIndexStatusRequest) ProtoMessage()    {}
+func (*QueryAuthenticatorIndexStatusRequest) Descriptor() ([]byte, []int) {
+	return fileDescriptor_0bdfa04de882a030, []int{8}
+}
+func (m *QueryAuthenticatorIndexStatusRequest) XXX_Unmarshal(b []byte) error {
+	return m.Unmarshal(b)
+}
+func (m *QueryAuthenticatorIndexStatusRequest) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	if deterministic {
+		return xxx_messageInfo_QueryAuthenticatorIndexStatusRequest.Marshal(b, m, deterministic)
+	} else {
+		b = b[:cap(b)]
+		n, err := m.MarshalToSizedBuffer(b)
+		if err != nil {
+			return nil, err
+		}
+		return b[:n], nil
+	}
+}
+func (m *QueryAuthenticatorIndexStatusRequest) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_QueryAuthenticatorIndexStatusRequest.Merge(m, src)
+}
+func (m *QueryAuthenticatorIndexStatusRequest) XXX_Size() int {
+	return m.Size()
+}
+func (m *QueryAuthenticatorIndexStatusRequest) XXX_DiscardUnknown() {
+	xxx_messageInfo_QueryAuthenticatorIndexStatusRequest.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_QueryAuthenticatorIndexStatusRequest proto.InternalMessageInfo
+
+// QueryAuthenticatorIndexStatusResponse is the response type for the
+// Query/AuthenticatorIndexStatus RPC method.
+type QueryAuthenticatorIndexStatusResponse struct {
+	// state is the progress of the index sweep.
+	State AuthenticatorIndexState `protobuf:"bytes,1,opt,name=state,proto3" json:"state"`
+}
+
+func (m *QueryAuthenticatorIndexStatusResponse) Reset()         { *m = QueryAuthenticatorIndexStatusResponse{} }
+func (m *QueryAuthenticatorIndexStatusResponse) String() string { return proto.CompactTextString(m) }
+func (*QueryAuthenticatorIndexStatusResponse) ProtoMessage()    {}
+func (*QueryAuthenticatorIndexStatusResponse) Descriptor() ([]byte, []int) {
+	return fileDescriptor_0bdfa04de882a030, []int{9}
+}
+func (m *QueryAuthenticatorIndexStatusResponse) XXX_Unmarshal(b []byte) error {
+	return m.Unmarshal(b)
+}
+func (m *QueryAuthenticatorIndexStatusResponse) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	if deterministic {
+		return xxx_messageInfo_QueryAuthenticatorIndexStatusResponse.Marshal(b, m, deterministic)
+	} else {
+		b = b[:cap(b)]
+		n, err := m.MarshalToSizedBuffer(b)
+		if err != nil {
+			return nil, err
+		}
+		return b[:n], nil
+	}
+}
+func (m *QueryAuthenticatorIndexStatusResponse) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_QueryAuthenticatorIndexStatusResponse.Merge(m, src)
+}
+func (m *QueryAuthenticatorIndexStatusResponse) XXX_Size() int {
+	return m.Size()
+}
+func (m *QueryAuthenticatorIndexStatusResponse) XXX_DiscardUnknown() {
+	xxx_messageInfo_QueryAuthenticatorIndexStatusResponse.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_QueryAuthenticatorIndexStatusResponse proto.InternalMessageInfo
+
+func (m *QueryAuthenticatorIndexStatusResponse) GetState() AuthenticatorIndexState {
+	if m != nil {
+		return m.State
+	}
+	return AuthenticatorIndexState{}
+}
+
+// QueryAccountKeysRequest is the request type for the Query/AccountKeys RPC
+// method.
+type QueryAccountKeysRequest struct {
+	// address is the account's address.
+	Address string `protobuf:"bytes,1,opt,name=address,proto3" json:"address,omitempty"`
+}
+
+func (m *QueryAccountKeysRequest) Reset()         { *m = QueryAccountKeysRequest{} }
+func (m *QueryAccountKeysRequest) String() string { return proto.CompactTextString(m) }
+func (*QueryAccountKeysRequest) ProtoMessage()    {}
+func (*QueryAccountKeysRequest) Descriptor() ([]byte, []int) {
+	return fileDescriptor_0bdfa04de882a030, []int{10}
+}
+func (m *QueryAccountKeysRequest) XXX_Unmarshal(b []byte) error {
+	return m.Unmarshal(b)
+}
+func (m *QueryAccountKeysRequest) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	if deterministic {
+		return xxx_messageInfo_QueryAccountKeysRequest.Marshal(b, m, deterministic)
+	} else {
+		b = b[:cap(b)]
+		n, err := m.MarshalToSizedBuffer(b)
+		if err != nil {
+			return nil, err
+		}
+		return b[:n], nil
+	}
+}
+func (m *QueryAccountKeysRequest) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_QueryAccountKeysRequest.Merge(m, src)
+}
+func (m *QueryAccountKeysRequest) XXX_Size() int {
+	return m.Size()
+}
+func (m *QueryAccountKeysRequest) XXX_DiscardUnknown() {
+	xxx_messageInfo_QueryAccountKeysRequest.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_QueryAccountKeysRequest proto.InternalMessageInfo
+
+func (m *QueryAccountKeysRequest) GetAddress() string {
+	if m != nil {
+		return m.Address
+	}
+	return ""
+}
+
+// QueryAccountKeysResponse is the response type for the Query/AccountKeys RPC
+// method.
+type QueryAccountKeysResponse struct {
+	// account_keys are the account's registered keys.
+	AccountKeys AccountKeys `protobuf:"bytes,1,opt,name=account_keys,json=accountKeys,proto3" json:"account_keys"`
+}
+
+func (m *QueryAccountKeysResponse) Reset()         { *m = QueryAccountKeysResponse{} }
+func (m *QueryAccountKeysResponse) String() string { return proto.CompactTextString(m) }
+func (*QueryAccountKeysResponse) ProtoMessage()    {}
+func (*QueryAccountKeysResponse) Descriptor() ([]byte, []int) {
+	return fileDescriptor_0bdfa04de882a030, []int{11}
+}
+func (m *QueryAccountKeysResponse) XXX_Unmarshal(b []byte) error {
+	return m.Unmarshal(b)
+}
+func (m *QueryAccountKeysResponse) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	if deterministic {
+		return xxx_messageInfo_QueryAccountKeysResponse.Marshal(b, m, deterministic)
+	} else {
+		b = b[:cap(b)]
+		n, err := m.MarshalToSizedBuffer(b)
+		if err != nil {
+			return nil, err
+		}
+		return b[:n], nil
+	}
+}
+func (m *QueryAccountKeysResponse) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_QueryAccountKeysResponse.Merge(m, src)
+}
+func (m *QueryAccountKeysResponse) XXX_Size() int {
+	return m.Size()
+}
+func (m *QueryAccountKeysResponse) XXX_DiscardUnknown() {
+	xxx_messageInfo_QueryAccountKeysResponse.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_QueryAccountKeysResponse proto.InternalMessageInfo
+
+func (m *QueryAccountKeysResponse) GetAccountKeys() AccountKeys {
+	if m != nil {
+		return m.AccountKeys
+	}
+	return AccountKeys{}
+}
+
 func init() {
 	proto.RegisterType((*QueryParamsRequest)(nil), "abstractaccount.v1.QueryParamsRequest")
 	proto.RegisterType((*QueryParamsResponse)(nil), "abstractaccount.v1.QueryParamsResponse")
 	proto.RegisterType((*QueryAccountAddressRequest)(nil), "abstractaccount.v1.QueryAccountAddressRequest")
 	proto.RegisterType((*QueryAccountAddressResponse)(nil), "abstractaccount.v1.QueryAccountAddressResponse")
+	proto.RegisterType((*QueryClassicalPolicyRequest)(nil), "abstractaccount.v1.QueryClassicalPolicyRequest")
+	proto.RegisterType((*QueryClassicalPolicyResponse)(nil), "abstractaccount.v1.QueryClassicalPolicyResponse")
+	proto.RegisterType((*QueryAccountsByAuthenticatorRequest)(nil), "abstractaccount.v1.QueryAccountsByAuthenticatorRequest")
+	proto.RegisterType((*QueryAccountsByAuthenticatorResponse)(nil), "abstractaccount.v1.QueryAccountsByAuthenticatorResponse")
+	proto.RegisterType((*QueryAuthenticatorIndexStatusRequest)(nil), "abstractaccount.v1.QueryAuthenticatorIndexStatusRequest")
+	proto.RegisterType((*QueryAuthenticatorIndexStatusResponse)(nil), "abstractaccount.v1.QueryAuthenticatorIndexStatusResponse")
+	proto.RegisterType((*QueryAccountKeysRequest)(nil), "abstractaccount.v1.QueryAccountKeysRequest")
+	proto.RegisterType((*QueryAccountKeysResponse)(nil), "abstractaccount.v1.QueryAccountKeysResponse")
 }
 
 func init() { proto.RegisterFile("abstractaccount/v1/query.proto", fileDescriptor_0bdfa04de882a030) }
 
 var fileDescriptor_0bdfa04de882a030 = []byte{
-	// 407 bytes of a gzipped FileDescriptorProto
-	0x1f, 0x8b, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0xff, 0x8c, 0x92, 0x31, 0x8f, 0xd3, 0x30,
-	0x14, 0xc7, 0xeb, 0x0a, 0x02, 0x18, 0xc4, 0x60, 0x10, 0xaa, 0xdc, 0xca, 0x54, 0x19, 0x68, 0x85,
-	0x20, 0x56, 0xc3, 0xc4, 0x58, 0x26, 0x90, 0x18, 0x20, 0x0b, 0x12, 0x0b, 0x72, 0x12, 0x2b, 0x44,
-	0x6a, 0xed, 0xd4, 0x76, 0xaa, 0x56, 0x88, 0xa5, 0x13, 0x23, 0x12, 0x5f, 0x83, 0x81, 0x9d, 0x2f,
-	0x70, 0x63, 0xa5, 0x5b, 0x6e, 0x3c, 0xb5, 0x27, 0xdd, 0xd7, 0x38, 0x5d, 0xec, 0xea, 0xae, 0x6d,
-	0xaa, 0xbb, 0xcd, 0x7e, 0xf9, 0xbf, 0xdf, 0xff, 0xef, 0xf7, 0x02, 0x09, 0x8b, 0xb5, 0x51, 0x2c,
-	0x31, 0x2c, 0x49, 0x64, 0x29, 0x0c, 0x9d, 0x0e, 0xe8, 0xa4, 0xe4, 0x6a, 0x1e, 0x14, 0x4a, 0x1a,
-	0x89, 0xd0, 0xce, 0xf7, 0x60, 0x3a, 0xc0, 0xcf, 0x6b, 0x7a, 0x0a, 0xa6, 0xd8, 0x58, 0xdb, 0x26,
-	0xdc, 0x4e, 0xa4, 0x1e, 0x4b, 0x6d, 0x41, 0x3b, 0x44, 0xdc, 0xc9, 0xa4, 0xcc, 0x46, 0x9c, 0xb2,
-	0x22, 0xa7, 0x4c, 0x08, 0x69, 0x98, 0xc9, 0xa5, 0x70, 0xad, 0xfe, 0x53, 0x88, 0x3e, 0x5f, 0x8a,
-	0x3f, 0x55, 0xbc, 0x88, 0x4f, 0x4a, 0xae, 0x8d, 0xff, 0x01, 0x3e, 0xd9, 0xaa, 0xea, 0x42, 0x0a,
-	0xcd, 0x51, 0x08, 0x3d, 0xeb, 0xdb, 0x02, 0x5d, 0xd0, 0x7f, 0x18, 0xe2, 0x60, 0x3f, 0x6d, 0xe0,
-	0x7a, 0x9c, 0xd2, 0x7f, 0x0f, 0x71, 0x85, 0x1a, 0x5a, 0xc5, 0x30, 0x4d, 0x15, 0xd7, 0x1b, 0x23,
-	0xf4, 0x0c, 0x7a, 0x9a, 0x8b, 0x94, 0xab, 0x8a, 0xf8, 0x20, 0x72, 0x37, 0x84, 0xe0, 0x1d, 0xcd,
-	0x46, 0xa6, 0xd5, 0xec, 0x82, 0xfe, 0xa3, 0xa8, 0x3a, 0xfb, 0x5f, 0x60, 0xbb, 0x96, 0xe4, 0xc2,
-	0xb5, 0xe0, 0x3d, 0x66, 0x4b, 0x8e, 0xb5, 0xb9, 0x22, 0x02, 0xa1, 0xe2, 0x59, 0xae, 0x0d, 0x57,
-	0x3c, 0xad, 0x90, 0xf7, 0xa3, 0x6b, 0x95, 0xf0, 0x7f, 0x13, 0xde, 0xad, 0xc8, 0x68, 0x01, 0xa0,
-	0x67, 0xf3, 0xa3, 0x17, 0x75, 0x6f, 0xdb, 0x1f, 0x15, 0xee, 0xdd, 0xa8, 0xb3, 0xf9, 0xfc, 0xde,
-	0xaf, 0xf3, 0x7f, 0x2f, 0xc1, 0xe2, 0xf8, 0xec, 0x4f, 0xb3, 0x83, 0x30, 0x3d, 0xb8, 0x53, 0xf4,
-	0x17, 0xc0, 0xc7, 0xdb, 0x6f, 0x44, 0xc1, 0x41, 0x93, 0xda, 0xb1, 0x62, 0x7a, 0x6b, 0xbd, 0x0b,
-	0xf7, 0xf6, 0x2a, 0x5c, 0x80, 0x5e, 0xd5, 0x85, 0x73, 0xc7, 0x6f, 0x6e, 0xa8, 0xf4, 0x87, 0xdd,
-	0xd4, 0xcf, 0x77, 0x1f, 0x8f, 0x56, 0x04, 0x2c, 0x57, 0x04, 0x9c, 0xae, 0x08, 0xf8, 0xbd, 0x26,
-	0x8d, 0xe5, 0x9a, 0x34, 0x4e, 0xd6, 0xa4, 0xf1, 0x35, 0xcc, 0x72, 0xf3, 0xbd, 0x8c, 0x83, 0x44,
-	0x8e, 0x69, 0x5c, 0x2a, 0x61, 0x5e, 0x8f, 0x58, 0xac, 0xe9, 0x2c, 0x97, 0x82, 0xce, 0xf6, 0x3c,
-	0xcc, 0xbc, 0xe0, 0x3a, 0xf6, 0xaa, 0xdf, 0xf2, 0xcd, 0x45, 0x00, 0x00, 0x00, 0xff, 0xff, 0x1a,
-	0xad, 0xbc, 0x1f, 0x28, 0x03, 0x00, 0x00,
+	// 911 bytes of a gzipped FileDescriptorProto
+	0x1f, 0x8b, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0xff, 0x9c, 0x56, 0xcf, 0x6f, 0xdc, 0x44,
+	0x14, 0xce, 0x34, 0xed, 0x92, 0xbe, 0x4d, 0x8b, 0x34, 0x54, 0x74, 0xe5, 0x06, 0x27, 0x72, 0xf3,
+	0x4b, 0x69, 0xea, 0x69, 0xb6, 0x87, 0x52, 0x38, 0x6d, 0x2a, 0x91, 0x54, 0x80, 0x14, 0xb6, 0x07,
+	0x24, 0x2e, 0xab, 0xb1, 0x77, 0x70, 0x2d, 0x1c, 0x8f, 0xeb, 0x19, 0x47, 0x59, 0x55, 0xbd, 0xf4,
+	0xc4, 0x11, 0xa9, 0x7f, 0x01, 0xe2, 0xc0, 0x85, 0x03, 0x7f, 0x46, 0x0e, 0x1c, 0x2a, 0x71, 0xe1,
+	0x84, 0x50, 0x02, 0xe2, 0x2f, 0xe0, 0x8e, 0x6c, 0x3f, 0xc7, 0xde, 0xac, 0xd7, 0x1b, 0xb8, 0x79,
+	0x9f, 0xdf, 0xfb, 0xde, 0xf7, 0xbe, 0x79, 0xf3, 0xad, 0xc1, 0xe4, 0x8e, 0xd2, 0x31, 0x77, 0x35,
+	0x77, 0x5d, 0x99, 0x84, 0x9a, 0x1d, 0xed, 0xb0, 0x17, 0x89, 0x88, 0x47, 0x76, 0x14, 0x4b, 0x2d,
+	0x29, 0xbd, 0xf0, 0xde, 0x3e, 0xda, 0x31, 0xd6, 0x6a, 0x6a, 0xf0, 0x71, 0xf0, 0x8d, 0x18, 0xa9,
+	0xbc, 0xd4, 0xb0, 0x6a, 0xd2, 0xdc, 0x80, 0x2b, 0xe5, 0xbb, 0x3c, 0xc0, 0x9c, 0xba, 0xf6, 0x7e,
+	0x38, 0x14, 0xc7, 0xf8, 0x7e, 0xb9, 0xe6, 0x7d, 0xc4, 0x63, 0x7e, 0x58, 0x34, 0xd9, 0x72, 0xa5,
+	0x3a, 0x94, 0x8a, 0x39, 0x5c, 0x89, 0x9c, 0x38, 0x3b, 0xda, 0x71, 0x84, 0xe6, 0x69, 0x9e, 0xe7,
+	0x87, 0x5c, 0xfb, 0x32, 0xc4, 0xdc, 0x3b, 0x98, 0x5b, 0xa4, 0x55, 0x07, 0x35, 0x6e, 0x79, 0xd2,
+	0x93, 0xd9, 0x23, 0x4b, 0x9f, 0x30, 0xba, 0xe4, 0x49, 0xe9, 0x05, 0x82, 0xf1, 0xc8, 0x67, 0x3c,
+	0x0c, 0xa5, 0xce, 0xf0, 0xb0, 0xb9, 0x75, 0x0b, 0xe8, 0x17, 0x29, 0xc4, 0x41, 0xc6, 0xa8, 0x2f,
+	0x5e, 0x24, 0x42, 0x69, 0xeb, 0x29, 0xbc, 0x37, 0x16, 0x55, 0x91, 0x0c, 0x95, 0xa0, 0x5d, 0x68,
+	0xe5, 0xcc, 0x3b, 0x64, 0x85, 0x6c, 0xb6, 0xbb, 0x86, 0x3d, 0x29, 0xad, 0x8d, 0x35, 0x98, 0x69,
+	0xed, 0x83, 0x91, 0x41, 0xf5, 0xf2, 0x8c, 0xde, 0x70, 0x18, 0x0b, 0x55, 0x34, 0xa2, 0xef, 0x43,
+	0x4b, 0x89, 0x70, 0x28, 0xe2, 0x0c, 0xf1, 0x7a, 0x1f, 0x7f, 0x51, 0x0a, 0x57, 0x15, 0x0f, 0x74,
+	0xe7, 0xca, 0x0a, 0xd9, 0x5c, 0xec, 0x67, 0xcf, 0xd6, 0x97, 0x70, 0xa7, 0x16, 0x09, 0xc9, 0x75,
+	0xe0, 0x1d, 0x9e, 0x87, 0x10, 0xab, 0xf8, 0x49, 0x4d, 0x80, 0x58, 0x78, 0xbe, 0xd2, 0x22, 0x16,
+	0xc3, 0x0c, 0x72, 0xa1, 0x5f, 0x89, 0x58, 0x1f, 0x20, 0xf0, 0x93, 0xe2, 0x64, 0x0f, 0x64, 0xe0,
+	0xbb, 0xa3, 0x42, 0x8c, 0x7f, 0x08, 0x2c, 0xd5, 0xbf, 0xc7, 0xce, 0x3d, 0x68, 0x45, 0x59, 0x04,
+	0x65, 0xb9, 0x5b, 0x27, 0xcb, 0x85, 0xe2, 0xdd, 0xab, 0x27, 0xbf, 0x2f, 0xcf, 0xf5, 0xb1, 0x90,
+	0xee, 0xc3, 0xa2, 0x97, 0xf0, 0x78, 0xe8, 0xf3, 0x70, 0xa0, 0x44, 0x3e, 0x77, 0xbb, 0xbb, 0x5c,
+	0x07, 0xb4, 0x87, 0x79, 0xcf, 0x84, 0x46, 0x90, 0xb6, 0x57, 0x86, 0xe8, 0x3e, 0x5c, 0xe7, 0x51,
+	0x14, 0xcb, 0x23, 0x1e, 0xa8, 0xce, 0xfc, 0xca, 0xfc, 0x66, 0xbb, 0xbb, 0xda, 0x04, 0xd3, 0xc3,
+	0x64, 0xc4, 0x2a, 0x8b, 0xad, 0x37, 0x04, 0xee, 0x56, 0x05, 0x57, 0xbb, 0xa3, 0x5e, 0xa2, 0x9f,
+	0x8b, 0x50, 0xfb, 0x2e, 0xd7, 0x32, 0x2e, 0xce, 0x70, 0x15, 0x6e, 0xf0, 0x6a, 0x3c, 0x53, 0x61,
+	0xb1, 0x3f, 0x1e, 0xa4, 0x9f, 0x00, 0x94, 0xdb, 0x8c, 0xf3, 0xad, 0xdb, 0xf9, 0x3a, 0xdb, 0xe9,
+	0xea, 0xdb, 0xf9, 0x2a, 0xe3, 0xea, 0xdb, 0x07, 0xdc, 0x13, 0xd8, 0xa1, 0x5f, 0xa9, 0xb4, 0xfe,
+	0x22, 0xb0, 0xda, 0xcc, 0x0a, 0x4f, 0xe5, 0x73, 0x58, 0xc0, 0x71, 0xd3, 0x85, 0x48, 0x75, 0xb8,
+	0x57, 0xa7, 0x43, 0xb1, 0x4d, 0xe3, 0x18, 0x5f, 0xa3, 0x1c, 0xe7, 0x10, 0x74, 0x0d, 0x6e, 0x66,
+	0xb7, 0x7a, 0xe0, 0xca, 0xc3, 0x28, 0x10, 0x5a, 0xe0, 0x22, 0xdd, 0xc8, 0xa2, 0x4f, 0x30, 0x48,
+	0xf7, 0xc6, 0xc6, 0x9c, 0xcf, 0xc6, 0xdc, 0x98, 0x39, 0x66, 0x4e, 0x79, 0x6c, 0xce, 0xf5, 0x62,
+	0xcc, 0x2a, 0xb1, 0xa7, 0x69, 0xaf, 0x67, 0x9a, 0xeb, 0xe4, 0xfc, 0xaa, 0x46, 0xb0, 0x36, 0x23,
+	0x0f, 0xf5, 0xd8, 0x83, 0x6b, 0x4a, 0x73, 0x2d, 0x70, 0x49, 0xeb, 0xc5, 0xa8, 0x05, 0x11, 0x28,
+	0x46, 0x5e, 0x6f, 0x3d, 0x84, 0xdb, 0xd5, 0x03, 0xf8, 0x54, 0x8c, 0xce, 0xaf, 0xf3, 0xd4, 0x3b,
+	0x68, 0x0d, 0xa1, 0x33, 0x59, 0x84, 0xcc, 0xf6, 0x61, 0xb1, 0xea, 0xbd, 0x48, 0x70, 0xb9, 0xe1,
+	0xb4, 0xd2, 0xf2, 0x62, 0xf9, 0x79, 0x19, 0xea, 0xfe, 0xb0, 0x00, 0xd7, 0xb2, 0x36, 0xf4, 0x35,
+	0x81, 0x56, 0xee, 0x44, 0x74, 0xbd, 0x0e, 0x68, 0xd2, 0xf4, 0x8c, 0x8d, 0x99, 0x79, 0x39, 0x5f,
+	0x6b, 0xe3, 0xdb, 0xbf, 0x7f, 0xde, 0x22, 0xaf, 0x7f, 0xfd, 0xf3, 0xcd, 0x95, 0x25, 0x6a, 0xb0,
+	0xa9, 0xfe, 0x4e, 0x7f, 0x22, 0x70, 0x73, 0xdc, 0xad, 0xa8, 0x3d, 0xb5, 0x49, 0xad, 0x41, 0x1a,
+	0xec, 0xd2, 0xf9, 0x48, 0xee, 0x71, 0x49, 0xce, 0xa6, 0xdb, 0xac, 0xe1, 0x7f, 0x0e, 0x8f, 0x86,
+	0xbd, 0xcc, 0x3d, 0xf7, 0x15, 0xfd, 0x91, 0xc0, 0xbb, 0x17, 0x6c, 0x8a, 0x4e, 0xef, 0x5f, 0xef,
+	0x96, 0xc6, 0x83, 0xcb, 0x17, 0x20, 0xe3, 0x9d, 0x92, 0xf1, 0x3a, 0x5d, 0x65, 0x4d, 0x7f, 0xb9,
+	0x03, 0xb4, 0xcb, 0x13, 0x02, 0xb7, 0xa7, 0xdc, 0x7f, 0xfa, 0x68, 0x96, 0x62, 0x53, 0x7c, 0xcc,
+	0xf8, 0xf0, 0xbf, 0x17, 0xe2, 0x04, 0x1f, 0x95, 0x13, 0x30, 0x7a, 0xbf, 0x41, 0x73, 0x35, 0x70,
+	0x46, 0x83, 0x71, 0x5f, 0xfc, 0x85, 0x40, 0x67, 0xda, 0xdd, 0xa5, 0x0d, 0x94, 0x9a, 0x6d, 0xc1,
+	0x78, 0xfc, 0x3f, 0x2a, 0x71, 0x9a, 0x8f, 0xcb, 0x69, 0x1e, 0x50, 0xbb, 0x76, 0x9a, 0x2a, 0xc4,
+	0x20, 0xb7, 0x45, 0x95, 0x33, 0xfe, 0x9e, 0x40, 0xbb, 0x72, 0x49, 0xe9, 0xbd, 0x59, 0xa2, 0x56,
+	0xec, 0xc3, 0xd8, 0xbe, 0x5c, 0x32, 0xf2, 0x7c, 0x54, 0xf2, 0xdc, 0xa6, 0x5b, 0x6c, 0xc6, 0x17,
+	0x1d, 0x7b, 0x89, 0xfb, 0xfe, 0x6a, 0xf7, 0xb3, 0x93, 0x53, 0x93, 0xbc, 0x3d, 0x35, 0xc9, 0x1f,
+	0xa7, 0x26, 0xf9, 0xee, 0xcc, 0x9c, 0x7b, 0x7b, 0x66, 0xce, 0xfd, 0x76, 0x66, 0xce, 0x7d, 0xd5,
+	0xf5, 0x7c, 0xfd, 0x3c, 0x71, 0x6c, 0x57, 0x1e, 0x32, 0x27, 0x89, 0x43, 0x7d, 0x3f, 0xe0, 0x8e,
+	0x62, 0xc7, 0xbe, 0x0c, 0xd9, 0xf1, 0x44, 0x07, 0x3d, 0x8a, 0x84, 0x72, 0x5a, 0xd9, 0x87, 0xd4,
+	0xc3, 0x7f, 0x03, 0x00, 0x00, 0xff, 0xff, 0xc3, 0xfc, 0x0d, 0x35, 0x87, 0x0a, 0x00, 0x00,
 }
 
 // Reference imports to suppress errors if they are not otherwise used.
@@ -281,6 +727,18 @@ type QueryClient interface {
 	// AccountAddress returns the registered address or predicts the stable
 	// address using the module-managed address derivation hash.
 	AccountAddress(ctx context.Context, in *QueryAccountAddressRequest, opts ...grpc.CallOption) (*QueryAccountAddressResponse, error)
+	// ClassicalPolicy returns the classical signature policy, the guardian set
+	// and the pending guardian approvals.
+	ClassicalPolicy(ctx context.Context, in *QueryClassicalPolicyRequest, opts ...grpc.CallOption) (*QueryClassicalPolicyResponse, error)
+	// AccountsByAuthenticator returns the accounts that hold an authenticator,
+	// with the id each holds it under.
+	AccountsByAuthenticator(ctx context.Context, in *QueryAccountsByAuthenticatorRequest, opts ...grpc.CallOption) (*QueryAccountsByAuthenticatorResponse, error)
+	// AuthenticatorIndexStatus returns the progress of the sweep that indexes
+	// the authenticators of existing accounts.
+	AuthenticatorIndexStatus(ctx context.Context, in *QueryAuthenticatorIndexStatusRequest, opts ...grpc.CallOption) (*QueryAuthenticatorIndexStatusResponse, error)
+	// AccountKeys returns the post-quantum keys registered for a regular
+	// account. It returns NotFound when there are none.
+	AccountKeys(ctx context.Context, in *QueryAccountKeysRequest, opts ...grpc.CallOption) (*QueryAccountKeysResponse, error)
 }
 
 type queryClient struct {
@@ -309,6 +767,42 @@ func (c *queryClient) AccountAddress(ctx context.Context, in *QueryAccountAddres
 	return out, nil
 }
 
+func (c *queryClient) ClassicalPolicy(ctx context.Context, in *QueryClassicalPolicyRequest, opts ...grpc.CallOption) (*QueryClassicalPolicyResponse, error) {
+	out := new(QueryClassicalPolicyResponse)
+	err := c.cc.Invoke(ctx, "/abstractaccount.v1.Query/ClassicalPolicy", in, out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *queryClient) AccountsByAuthenticator(ctx context.Context, in *QueryAccountsByAuthenticatorRequest, opts ...grpc.CallOption) (*QueryAccountsByAuthenticatorResponse, error) {
+	out := new(QueryAccountsByAuthenticatorResponse)
+	err := c.cc.Invoke(ctx, "/abstractaccount.v1.Query/AccountsByAuthenticator", in, out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *queryClient) AuthenticatorIndexStatus(ctx context.Context, in *QueryAuthenticatorIndexStatusRequest, opts ...grpc.CallOption) (*QueryAuthenticatorIndexStatusResponse, error) {
+	out := new(QueryAuthenticatorIndexStatusResponse)
+	err := c.cc.Invoke(ctx, "/abstractaccount.v1.Query/AuthenticatorIndexStatus", in, out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *queryClient) AccountKeys(ctx context.Context, in *QueryAccountKeysRequest, opts ...grpc.CallOption) (*QueryAccountKeysResponse, error) {
+	out := new(QueryAccountKeysResponse)
+	err := c.cc.Invoke(ctx, "/abstractaccount.v1.Query/AccountKeys", in, out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // QueryServer is the server API for Query service.
 type QueryServer interface {
 	// Params queries the module's parameters.
@@ -316,6 +810,18 @@ type QueryServer interface {
 	// AccountAddress returns the registered address or predicts the stable
 	// address using the module-managed address derivation hash.
 	AccountAddress(context.Context, *QueryAccountAddressRequest) (*QueryAccountAddressResponse, error)
+	// ClassicalPolicy returns the classical signature policy, the guardian set
+	// and the pending guardian approvals.
+	ClassicalPolicy(context.Context, *QueryClassicalPolicyRequest) (*QueryClassicalPolicyResponse, error)
+	// AccountsByAuthenticator returns the accounts that hold an authenticator,
+	// with the id each holds it under.
+	AccountsByAuthenticator(context.Context, *QueryAccountsByAuthenticatorRequest) (*QueryAccountsByAuthenticatorResponse, error)
+	// AuthenticatorIndexStatus returns the progress of the sweep that indexes
+	// the authenticators of existing accounts.
+	AuthenticatorIndexStatus(context.Context, *QueryAuthenticatorIndexStatusRequest) (*QueryAuthenticatorIndexStatusResponse, error)
+	// AccountKeys returns the post-quantum keys registered for a regular
+	// account. It returns NotFound when there are none.
+	AccountKeys(context.Context, *QueryAccountKeysRequest) (*QueryAccountKeysResponse, error)
 }
 
 // UnimplementedQueryServer can be embedded to have forward compatible implementations.
@@ -327,6 +833,18 @@ func (*UnimplementedQueryServer) Params(ctx context.Context, req *QueryParamsReq
 }
 func (*UnimplementedQueryServer) AccountAddress(ctx context.Context, req *QueryAccountAddressRequest) (*QueryAccountAddressResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method AccountAddress not implemented")
+}
+func (*UnimplementedQueryServer) ClassicalPolicy(ctx context.Context, req *QueryClassicalPolicyRequest) (*QueryClassicalPolicyResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method ClassicalPolicy not implemented")
+}
+func (*UnimplementedQueryServer) AccountsByAuthenticator(ctx context.Context, req *QueryAccountsByAuthenticatorRequest) (*QueryAccountsByAuthenticatorResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method AccountsByAuthenticator not implemented")
+}
+func (*UnimplementedQueryServer) AuthenticatorIndexStatus(ctx context.Context, req *QueryAuthenticatorIndexStatusRequest) (*QueryAuthenticatorIndexStatusResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method AuthenticatorIndexStatus not implemented")
+}
+func (*UnimplementedQueryServer) AccountKeys(ctx context.Context, req *QueryAccountKeysRequest) (*QueryAccountKeysResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method AccountKeys not implemented")
 }
 
 func RegisterQueryServer(s grpc1.Server, srv QueryServer) {
@@ -369,6 +887,78 @@ func _Query_AccountAddress_Handler(srv interface{}, ctx context.Context, dec fun
 	return interceptor(ctx, in, info, handler)
 }
 
+func _Query_ClassicalPolicy_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(QueryClassicalPolicyRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(QueryServer).ClassicalPolicy(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: "/abstractaccount.v1.Query/ClassicalPolicy",
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(QueryServer).ClassicalPolicy(ctx, req.(*QueryClassicalPolicyRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Query_AccountsByAuthenticator_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(QueryAccountsByAuthenticatorRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(QueryServer).AccountsByAuthenticator(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: "/abstractaccount.v1.Query/AccountsByAuthenticator",
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(QueryServer).AccountsByAuthenticator(ctx, req.(*QueryAccountsByAuthenticatorRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Query_AuthenticatorIndexStatus_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(QueryAuthenticatorIndexStatusRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(QueryServer).AuthenticatorIndexStatus(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: "/abstractaccount.v1.Query/AuthenticatorIndexStatus",
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(QueryServer).AuthenticatorIndexStatus(ctx, req.(*QueryAuthenticatorIndexStatusRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Query_AccountKeys_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(QueryAccountKeysRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(QueryServer).AccountKeys(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: "/abstractaccount.v1.Query/AccountKeys",
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(QueryServer).AccountKeys(ctx, req.(*QueryAccountKeysRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 var Query_serviceDesc = _Query_serviceDesc
 var _Query_serviceDesc = grpc.ServiceDesc{
 	ServiceName: "abstractaccount.v1.Query",
@@ -381,6 +971,22 @@ var _Query_serviceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "AccountAddress",
 			Handler:    _Query_AccountAddress_Handler,
+		},
+		{
+			MethodName: "ClassicalPolicy",
+			Handler:    _Query_ClassicalPolicy_Handler,
+		},
+		{
+			MethodName: "AccountsByAuthenticator",
+			Handler:    _Query_AccountsByAuthenticator_Handler,
+		},
+		{
+			MethodName: "AuthenticatorIndexStatus",
+			Handler:    _Query_AuthenticatorIndexStatus_Handler,
+		},
+		{
+			MethodName: "AccountKeys",
+			Handler:    _Query_AccountKeys_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},
@@ -522,6 +1128,306 @@ func (m *QueryAccountAddressResponse) MarshalToSizedBuffer(dAtA []byte) (int, er
 	return len(dAtA) - i, nil
 }
 
+func (m *QueryClassicalPolicyRequest) Marshal() (dAtA []byte, err error) {
+	size := m.Size()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBuffer(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *QueryClassicalPolicyRequest) MarshalTo(dAtA []byte) (int, error) {
+	size := m.Size()
+	return m.MarshalToSizedBuffer(dAtA[:size])
+}
+
+func (m *QueryClassicalPolicyRequest) MarshalToSizedBuffer(dAtA []byte) (int, error) {
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	return len(dAtA) - i, nil
+}
+
+func (m *QueryClassicalPolicyResponse) Marshal() (dAtA []byte, err error) {
+	size := m.Size()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBuffer(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *QueryClassicalPolicyResponse) MarshalTo(dAtA []byte) (int, error) {
+	size := m.Size()
+	return m.MarshalToSizedBuffer(dAtA[:size])
+}
+
+func (m *QueryClassicalPolicyResponse) MarshalToSizedBuffer(dAtA []byte) (int, error) {
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	if len(m.Approvals) > 0 {
+		for iNdEx := len(m.Approvals) - 1; iNdEx >= 0; iNdEx-- {
+			{
+				size, err := m.Approvals[iNdEx].MarshalToSizedBuffer(dAtA[:i])
+				if err != nil {
+					return 0, err
+				}
+				i -= size
+				i = encodeVarintQuery(dAtA, i, uint64(size))
+			}
+			i--
+			dAtA[i] = 0x1a
+		}
+	}
+	{
+		size, err := m.GuardianSet.MarshalToSizedBuffer(dAtA[:i])
+		if err != nil {
+			return 0, err
+		}
+		i -= size
+		i = encodeVarintQuery(dAtA, i, uint64(size))
+	}
+	i--
+	dAtA[i] = 0x12
+	{
+		size, err := m.Policy.MarshalToSizedBuffer(dAtA[:i])
+		if err != nil {
+			return 0, err
+		}
+		i -= size
+		i = encodeVarintQuery(dAtA, i, uint64(size))
+	}
+	i--
+	dAtA[i] = 0xa
+	return len(dAtA) - i, nil
+}
+
+func (m *QueryAccountsByAuthenticatorRequest) Marshal() (dAtA []byte, err error) {
+	size := m.Size()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBuffer(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *QueryAccountsByAuthenticatorRequest) MarshalTo(dAtA []byte) (int, error) {
+	size := m.Size()
+	return m.MarshalToSizedBuffer(dAtA[:size])
+}
+
+func (m *QueryAccountsByAuthenticatorRequest) MarshalToSizedBuffer(dAtA []byte) (int, error) {
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	if m.Pagination != nil {
+		{
+			size, err := m.Pagination.MarshalToSizedBuffer(dAtA[:i])
+			if err != nil {
+				return 0, err
+			}
+			i -= size
+			i = encodeVarintQuery(dAtA, i, uint64(size))
+		}
+		i--
+		dAtA[i] = 0x12
+	}
+	if len(m.Authenticator) > 0 {
+		i -= len(m.Authenticator)
+		copy(dAtA[i:], m.Authenticator)
+		i = encodeVarintQuery(dAtA, i, uint64(len(m.Authenticator)))
+		i--
+		dAtA[i] = 0xa
+	}
+	return len(dAtA) - i, nil
+}
+
+func (m *QueryAccountsByAuthenticatorResponse) Marshal() (dAtA []byte, err error) {
+	size := m.Size()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBuffer(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *QueryAccountsByAuthenticatorResponse) MarshalTo(dAtA []byte) (int, error) {
+	size := m.Size()
+	return m.MarshalToSizedBuffer(dAtA[:size])
+}
+
+func (m *QueryAccountsByAuthenticatorResponse) MarshalToSizedBuffer(dAtA []byte) (int, error) {
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	if m.Pagination != nil {
+		{
+			size, err := m.Pagination.MarshalToSizedBuffer(dAtA[:i])
+			if err != nil {
+				return 0, err
+			}
+			i -= size
+			i = encodeVarintQuery(dAtA, i, uint64(size))
+		}
+		i--
+		dAtA[i] = 0x1a
+	}
+	if m.IndexComplete {
+		i--
+		if m.IndexComplete {
+			dAtA[i] = 1
+		} else {
+			dAtA[i] = 0
+		}
+		i--
+		dAtA[i] = 0x10
+	}
+	if len(m.Accounts) > 0 {
+		for iNdEx := len(m.Accounts) - 1; iNdEx >= 0; iNdEx-- {
+			{
+				size, err := m.Accounts[iNdEx].MarshalToSizedBuffer(dAtA[:i])
+				if err != nil {
+					return 0, err
+				}
+				i -= size
+				i = encodeVarintQuery(dAtA, i, uint64(size))
+			}
+			i--
+			dAtA[i] = 0xa
+		}
+	}
+	return len(dAtA) - i, nil
+}
+
+func (m *QueryAuthenticatorIndexStatusRequest) Marshal() (dAtA []byte, err error) {
+	size := m.Size()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBuffer(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *QueryAuthenticatorIndexStatusRequest) MarshalTo(dAtA []byte) (int, error) {
+	size := m.Size()
+	return m.MarshalToSizedBuffer(dAtA[:size])
+}
+
+func (m *QueryAuthenticatorIndexStatusRequest) MarshalToSizedBuffer(dAtA []byte) (int, error) {
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	return len(dAtA) - i, nil
+}
+
+func (m *QueryAuthenticatorIndexStatusResponse) Marshal() (dAtA []byte, err error) {
+	size := m.Size()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBuffer(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *QueryAuthenticatorIndexStatusResponse) MarshalTo(dAtA []byte) (int, error) {
+	size := m.Size()
+	return m.MarshalToSizedBuffer(dAtA[:size])
+}
+
+func (m *QueryAuthenticatorIndexStatusResponse) MarshalToSizedBuffer(dAtA []byte) (int, error) {
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	{
+		size, err := m.State.MarshalToSizedBuffer(dAtA[:i])
+		if err != nil {
+			return 0, err
+		}
+		i -= size
+		i = encodeVarintQuery(dAtA, i, uint64(size))
+	}
+	i--
+	dAtA[i] = 0xa
+	return len(dAtA) - i, nil
+}
+
+func (m *QueryAccountKeysRequest) Marshal() (dAtA []byte, err error) {
+	size := m.Size()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBuffer(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *QueryAccountKeysRequest) MarshalTo(dAtA []byte) (int, error) {
+	size := m.Size()
+	return m.MarshalToSizedBuffer(dAtA[:size])
+}
+
+func (m *QueryAccountKeysRequest) MarshalToSizedBuffer(dAtA []byte) (int, error) {
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	if len(m.Address) > 0 {
+		i -= len(m.Address)
+		copy(dAtA[i:], m.Address)
+		i = encodeVarintQuery(dAtA, i, uint64(len(m.Address)))
+		i--
+		dAtA[i] = 0xa
+	}
+	return len(dAtA) - i, nil
+}
+
+func (m *QueryAccountKeysResponse) Marshal() (dAtA []byte, err error) {
+	size := m.Size()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBuffer(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *QueryAccountKeysResponse) MarshalTo(dAtA []byte) (int, error) {
+	size := m.Size()
+	return m.MarshalToSizedBuffer(dAtA[:size])
+}
+
+func (m *QueryAccountKeysResponse) MarshalToSizedBuffer(dAtA []byte) (int, error) {
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	{
+		size, err := m.AccountKeys.MarshalToSizedBuffer(dAtA[:i])
+		if err != nil {
+			return 0, err
+		}
+		i -= size
+		i = encodeVarintQuery(dAtA, i, uint64(size))
+	}
+	i--
+	dAtA[i] = 0xa
+	return len(dAtA) - i, nil
+}
+
 func encodeVarintQuery(dAtA []byte, offset int, v uint64) int {
 	offset -= sovQuery(v)
 	base := offset
@@ -585,6 +1491,117 @@ func (m *QueryAccountAddressResponse) Size() (n int) {
 	if m.Registered {
 		n += 2
 	}
+	return n
+}
+
+func (m *QueryClassicalPolicyRequest) Size() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	return n
+}
+
+func (m *QueryClassicalPolicyResponse) Size() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	l = m.Policy.Size()
+	n += 1 + l + sovQuery(uint64(l))
+	l = m.GuardianSet.Size()
+	n += 1 + l + sovQuery(uint64(l))
+	if len(m.Approvals) > 0 {
+		for _, e := range m.Approvals {
+			l = e.Size()
+			n += 1 + l + sovQuery(uint64(l))
+		}
+	}
+	return n
+}
+
+func (m *QueryAccountsByAuthenticatorRequest) Size() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	l = len(m.Authenticator)
+	if l > 0 {
+		n += 1 + l + sovQuery(uint64(l))
+	}
+	if m.Pagination != nil {
+		l = m.Pagination.Size()
+		n += 1 + l + sovQuery(uint64(l))
+	}
+	return n
+}
+
+func (m *QueryAccountsByAuthenticatorResponse) Size() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	if len(m.Accounts) > 0 {
+		for _, e := range m.Accounts {
+			l = e.Size()
+			n += 1 + l + sovQuery(uint64(l))
+		}
+	}
+	if m.IndexComplete {
+		n += 2
+	}
+	if m.Pagination != nil {
+		l = m.Pagination.Size()
+		n += 1 + l + sovQuery(uint64(l))
+	}
+	return n
+}
+
+func (m *QueryAuthenticatorIndexStatusRequest) Size() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	return n
+}
+
+func (m *QueryAuthenticatorIndexStatusResponse) Size() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	l = m.State.Size()
+	n += 1 + l + sovQuery(uint64(l))
+	return n
+}
+
+func (m *QueryAccountKeysRequest) Size() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	l = len(m.Address)
+	if l > 0 {
+		n += 1 + l + sovQuery(uint64(l))
+	}
+	return n
+}
+
+func (m *QueryAccountKeysResponse) Size() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	l = m.AccountKeys.Size()
+	n += 1 + l + sovQuery(uint64(l))
 	return n
 }
 
@@ -927,6 +1944,764 @@ func (m *QueryAccountAddressResponse) Unmarshal(dAtA []byte) error {
 				}
 			}
 			m.Registered = bool(v != 0)
+		default:
+			iNdEx = preIndex
+			skippy, err := skipQuery(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return ErrInvalidLengthQuery
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+func (m *QueryClassicalPolicyRequest) Unmarshal(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		for shift := uint(0); ; shift += 7 {
+			if shift >= 64 {
+				return ErrIntOverflowQuery
+			}
+			if iNdEx >= l {
+				return io.ErrUnexpectedEOF
+			}
+			b := dAtA[iNdEx]
+			iNdEx++
+			wire |= uint64(b&0x7F) << shift
+			if b < 0x80 {
+				break
+			}
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: QueryClassicalPolicyRequest: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: QueryClassicalPolicyRequest: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		default:
+			iNdEx = preIndex
+			skippy, err := skipQuery(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return ErrInvalidLengthQuery
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+func (m *QueryClassicalPolicyResponse) Unmarshal(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		for shift := uint(0); ; shift += 7 {
+			if shift >= 64 {
+				return ErrIntOverflowQuery
+			}
+			if iNdEx >= l {
+				return io.ErrUnexpectedEOF
+			}
+			b := dAtA[iNdEx]
+			iNdEx++
+			wire |= uint64(b&0x7F) << shift
+			if b < 0x80 {
+				break
+			}
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: QueryClassicalPolicyResponse: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: QueryClassicalPolicyResponse: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Policy", wireType)
+			}
+			var msglen int
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowQuery
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				msglen |= int(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			if msglen < 0 {
+				return ErrInvalidLengthQuery
+			}
+			postIndex := iNdEx + msglen
+			if postIndex < 0 {
+				return ErrInvalidLengthQuery
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			if err := m.Policy.Unmarshal(dAtA[iNdEx:postIndex]); err != nil {
+				return err
+			}
+			iNdEx = postIndex
+		case 2:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field GuardianSet", wireType)
+			}
+			var msglen int
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowQuery
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				msglen |= int(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			if msglen < 0 {
+				return ErrInvalidLengthQuery
+			}
+			postIndex := iNdEx + msglen
+			if postIndex < 0 {
+				return ErrInvalidLengthQuery
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			if err := m.GuardianSet.Unmarshal(dAtA[iNdEx:postIndex]); err != nil {
+				return err
+			}
+			iNdEx = postIndex
+		case 3:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Approvals", wireType)
+			}
+			var msglen int
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowQuery
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				msglen |= int(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			if msglen < 0 {
+				return ErrInvalidLengthQuery
+			}
+			postIndex := iNdEx + msglen
+			if postIndex < 0 {
+				return ErrInvalidLengthQuery
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.Approvals = append(m.Approvals, GuardianApproval{})
+			if err := m.Approvals[len(m.Approvals)-1].Unmarshal(dAtA[iNdEx:postIndex]); err != nil {
+				return err
+			}
+			iNdEx = postIndex
+		default:
+			iNdEx = preIndex
+			skippy, err := skipQuery(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return ErrInvalidLengthQuery
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+func (m *QueryAccountsByAuthenticatorRequest) Unmarshal(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		for shift := uint(0); ; shift += 7 {
+			if shift >= 64 {
+				return ErrIntOverflowQuery
+			}
+			if iNdEx >= l {
+				return io.ErrUnexpectedEOF
+			}
+			b := dAtA[iNdEx]
+			iNdEx++
+			wire |= uint64(b&0x7F) << shift
+			if b < 0x80 {
+				break
+			}
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: QueryAccountsByAuthenticatorRequest: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: QueryAccountsByAuthenticatorRequest: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Authenticator", wireType)
+			}
+			var byteLen int
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowQuery
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				byteLen |= int(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			if byteLen < 0 {
+				return ErrInvalidLengthQuery
+			}
+			postIndex := iNdEx + byteLen
+			if postIndex < 0 {
+				return ErrInvalidLengthQuery
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.Authenticator = append(m.Authenticator[:0], dAtA[iNdEx:postIndex]...)
+			if m.Authenticator == nil {
+				m.Authenticator = []byte{}
+			}
+			iNdEx = postIndex
+		case 2:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Pagination", wireType)
+			}
+			var msglen int
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowQuery
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				msglen |= int(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			if msglen < 0 {
+				return ErrInvalidLengthQuery
+			}
+			postIndex := iNdEx + msglen
+			if postIndex < 0 {
+				return ErrInvalidLengthQuery
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			if m.Pagination == nil {
+				m.Pagination = &query.PageRequest{}
+			}
+			if err := m.Pagination.Unmarshal(dAtA[iNdEx:postIndex]); err != nil {
+				return err
+			}
+			iNdEx = postIndex
+		default:
+			iNdEx = preIndex
+			skippy, err := skipQuery(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return ErrInvalidLengthQuery
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+func (m *QueryAccountsByAuthenticatorResponse) Unmarshal(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		for shift := uint(0); ; shift += 7 {
+			if shift >= 64 {
+				return ErrIntOverflowQuery
+			}
+			if iNdEx >= l {
+				return io.ErrUnexpectedEOF
+			}
+			b := dAtA[iNdEx]
+			iNdEx++
+			wire |= uint64(b&0x7F) << shift
+			if b < 0x80 {
+				break
+			}
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: QueryAccountsByAuthenticatorResponse: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: QueryAccountsByAuthenticatorResponse: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Accounts", wireType)
+			}
+			var msglen int
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowQuery
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				msglen |= int(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			if msglen < 0 {
+				return ErrInvalidLengthQuery
+			}
+			postIndex := iNdEx + msglen
+			if postIndex < 0 {
+				return ErrInvalidLengthQuery
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.Accounts = append(m.Accounts, AccountAuthenticatorRef{})
+			if err := m.Accounts[len(m.Accounts)-1].Unmarshal(dAtA[iNdEx:postIndex]); err != nil {
+				return err
+			}
+			iNdEx = postIndex
+		case 2:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field IndexComplete", wireType)
+			}
+			var v int
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowQuery
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				v |= int(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			m.IndexComplete = bool(v != 0)
+		case 3:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Pagination", wireType)
+			}
+			var msglen int
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowQuery
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				msglen |= int(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			if msglen < 0 {
+				return ErrInvalidLengthQuery
+			}
+			postIndex := iNdEx + msglen
+			if postIndex < 0 {
+				return ErrInvalidLengthQuery
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			if m.Pagination == nil {
+				m.Pagination = &query.PageResponse{}
+			}
+			if err := m.Pagination.Unmarshal(dAtA[iNdEx:postIndex]); err != nil {
+				return err
+			}
+			iNdEx = postIndex
+		default:
+			iNdEx = preIndex
+			skippy, err := skipQuery(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return ErrInvalidLengthQuery
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+func (m *QueryAuthenticatorIndexStatusRequest) Unmarshal(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		for shift := uint(0); ; shift += 7 {
+			if shift >= 64 {
+				return ErrIntOverflowQuery
+			}
+			if iNdEx >= l {
+				return io.ErrUnexpectedEOF
+			}
+			b := dAtA[iNdEx]
+			iNdEx++
+			wire |= uint64(b&0x7F) << shift
+			if b < 0x80 {
+				break
+			}
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: QueryAuthenticatorIndexStatusRequest: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: QueryAuthenticatorIndexStatusRequest: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		default:
+			iNdEx = preIndex
+			skippy, err := skipQuery(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return ErrInvalidLengthQuery
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+func (m *QueryAuthenticatorIndexStatusResponse) Unmarshal(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		for shift := uint(0); ; shift += 7 {
+			if shift >= 64 {
+				return ErrIntOverflowQuery
+			}
+			if iNdEx >= l {
+				return io.ErrUnexpectedEOF
+			}
+			b := dAtA[iNdEx]
+			iNdEx++
+			wire |= uint64(b&0x7F) << shift
+			if b < 0x80 {
+				break
+			}
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: QueryAuthenticatorIndexStatusResponse: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: QueryAuthenticatorIndexStatusResponse: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field State", wireType)
+			}
+			var msglen int
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowQuery
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				msglen |= int(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			if msglen < 0 {
+				return ErrInvalidLengthQuery
+			}
+			postIndex := iNdEx + msglen
+			if postIndex < 0 {
+				return ErrInvalidLengthQuery
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			if err := m.State.Unmarshal(dAtA[iNdEx:postIndex]); err != nil {
+				return err
+			}
+			iNdEx = postIndex
+		default:
+			iNdEx = preIndex
+			skippy, err := skipQuery(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return ErrInvalidLengthQuery
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+func (m *QueryAccountKeysRequest) Unmarshal(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		for shift := uint(0); ; shift += 7 {
+			if shift >= 64 {
+				return ErrIntOverflowQuery
+			}
+			if iNdEx >= l {
+				return io.ErrUnexpectedEOF
+			}
+			b := dAtA[iNdEx]
+			iNdEx++
+			wire |= uint64(b&0x7F) << shift
+			if b < 0x80 {
+				break
+			}
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: QueryAccountKeysRequest: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: QueryAccountKeysRequest: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Address", wireType)
+			}
+			var stringLen uint64
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowQuery
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				stringLen |= uint64(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			intStringLen := int(stringLen)
+			if intStringLen < 0 {
+				return ErrInvalidLengthQuery
+			}
+			postIndex := iNdEx + intStringLen
+			if postIndex < 0 {
+				return ErrInvalidLengthQuery
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.Address = string(dAtA[iNdEx:postIndex])
+			iNdEx = postIndex
+		default:
+			iNdEx = preIndex
+			skippy, err := skipQuery(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return ErrInvalidLengthQuery
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+func (m *QueryAccountKeysResponse) Unmarshal(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		for shift := uint(0); ; shift += 7 {
+			if shift >= 64 {
+				return ErrIntOverflowQuery
+			}
+			if iNdEx >= l {
+				return io.ErrUnexpectedEOF
+			}
+			b := dAtA[iNdEx]
+			iNdEx++
+			wire |= uint64(b&0x7F) << shift
+			if b < 0x80 {
+				break
+			}
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: QueryAccountKeysResponse: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: QueryAccountKeysResponse: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field AccountKeys", wireType)
+			}
+			var msglen int
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowQuery
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				msglen |= int(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			if msglen < 0 {
+				return ErrInvalidLengthQuery
+			}
+			postIndex := iNdEx + msglen
+			if postIndex < 0 {
+				return ErrInvalidLengthQuery
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			if err := m.AccountKeys.Unmarshal(dAtA[iNdEx:postIndex]); err != nil {
+				return err
+			}
+			iNdEx = postIndex
 		default:
 			iNdEx = preIndex
 			skippy, err := skipQuery(dAtA[iNdEx:])
