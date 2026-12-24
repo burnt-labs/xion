@@ -27,3 +27,7 @@ github.com/burnt-labs/xion/x/jwk/abci/cache.go:.*SetTargets
 # Wasm keeper metadata retrieval (requires full keeper setup for success path)
 # Error path is tested; success path needs integration test with real keeper
 github.com/burnt-labs/xion/app/keepers/wasm_keeper.go:.*GetXionContractMetadata
+
+# Account parity harness command entry points (their run functions are tested)
+github.com/burnt-labs/xion/x/abstractaccount/internal/parity/cmd/corpusgen/main.go:.*main
+github.com/burnt-labs/xion/x/abstractaccount/internal/parity/cmd/extract/main.go:.*main

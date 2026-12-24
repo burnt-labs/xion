@@ -36,6 +36,18 @@ func TestMigrator(t *testing.T) {
 		require.NotNil(t, params)
 	})
 
+	t.Run("Migrate3to4 adds the allowed classical policy", func(t *testing.T) {
+		store := ctx.KVStore(app.GetKey(types.StoreKey))
+		store.Delete(types.KeyClassicalPolicy)
+		store.Delete(types.KeyGuardianSet)
+
+		require.NoError(t, app.AbstractAccountKeeper.Migrator().Migrate3to4(ctx))
+
+		require.True(t, store.Has(types.KeyClassicalPolicy))
+		require.Equal(t, types.DefaultClassicalPolicy(), app.AbstractAccountKeeper.GetClassicalPolicy(ctx))
+		require.Equal(t, types.EmptyGuardianSet(), app.AbstractAccountKeeper.GetGuardianSet(ctx))
+	})
+
 	t.Run("Migrate2to3 pauses registration pending configuration", func(t *testing.T) {
 		migrator := app.AbstractAccountKeeper.Migrator()
 
