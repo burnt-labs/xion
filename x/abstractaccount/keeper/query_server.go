@@ -73,6 +73,11 @@ func (qs queryServer) ClassicalPolicy(goCtx context.Context, _ *types.QueryClass
 // most 64 KiB.
 const maxAuthenticatorLookupSize = 128 * 1024
 
+// maxAccountLookupPageSize bounds one page of a lookup. query.Paginate has no
+// maximum of its own, and any number of accounts can hold the same
+// authenticator.
+const maxAccountLookupPageSize = query.DefaultLimit
+
 func (qs queryServer) AccountsByAuthenticator(
 	goCtx context.Context, req *types.QueryAccountsByAuthenticatorRequest,
 ) (*types.QueryAccountsByAuthenticatorResponse, error) {
@@ -82,6 +87,10 @@ func (qs queryServer) AccountsByAuthenticator(
 	if len(req.Authenticator) == 0 || len(req.Authenticator) > maxAuthenticatorLookupSize {
 		return nil, types.ErrInvalidAuthenticatorLookup.Wrapf(
 			"authenticator must have 1 to %d bytes, got %d", maxAuthenticatorLookupSize, len(req.Authenticator))
+	}
+	if req.Pagination != nil && req.Pagination.Limit > maxAccountLookupPageSize {
+		return nil, types.ErrInvalidAuthenticatorLookup.Wrapf(
+			"page size must be at most %d, got %d", maxAccountLookupPageSize, req.Pagination.Limit)
 	}
 	ref, err := authenticator.LookupRefKey(req.Authenticator)
 	if err != nil {
