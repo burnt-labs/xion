@@ -3,6 +3,7 @@ package keeper
 import (
 	"bytes"
 	"encoding/base64"
+	"fmt"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -10,6 +11,7 @@ import (
 	storetypes "github.com/cosmos/cosmos-sdk/store/v2/types"
 	"github.com/cosmos/cosmos-sdk/testutil"
 
+	"github.com/burnt-labs/xion/internal/webauthntest"
 	"github.com/burnt-labs/xion/x/xion/types"
 )
 
@@ -37,22 +39,22 @@ func TestWebAuthN_ValidationHelpers(t *testing.T) {
 	if err := validateCredentialCreation(bytes.NewReader([]byte("not-json"))); err == nil {
 		t.Fatal("expected error")
 	}
-	if err := validateCredentialRequest(bytes.NewReader([]byte("not-json"))); err == nil {
+	if err := types.ValidateCredentialRequest(bytes.NewReader([]byte("not-json"))); err == nil {
 		t.Fatal("expected error")
 	}
 }
 
-// TestValidateCredentialRequestBranches covers all internal branches of validateCredentialRequest
+// TestValidateCredentialRequestBranches covers all branches of types.ValidateCredentialRequest
 func TestValidateCredentialRequestBranches(t *testing.T) {
 	// 1. Decode error (invalid JSON)
-	if err := validateCredentialRequest(bytes.NewReader([]byte("not-json"))); err == nil {
+	if err := types.ValidateCredentialRequest(bytes.NewReader([]byte("not-json"))); err == nil {
 		t.Fatal("expected decode error")
 	}
 
 	// 2. Missing authenticator data -> explicit error branch
 	// correct JSON uses "response" per struct tag
 	missingAuth := []byte(`{"response":{}}`)
-	if err := validateCredentialRequest(bytes.NewReader(missingAuth)); err == nil {
+	if err := types.ValidateCredentialRequest(bytes.NewReader(missingAuth)); err == nil {
 		t.Fatal("expected missing auth data error")
 	}
 
@@ -64,7 +66,7 @@ func TestValidateCredentialRequestBranches(t *testing.T) {
 	// flags (no extensions) already zeroed; counter bytes zeroed
 	encoded := base64.RawStdEncoding.EncodeToString(authData)
 	good := []byte(`{"response":{"authenticatorData":"` + encoded + `"}}`)
-	if err := validateCredentialRequest(bytes.NewReader(good)); err != nil {
+	if err := types.ValidateCredentialRequest(bytes.NewReader(good)); err != nil {
 		t.Fatalf("expected success, got %v", err)
 	}
 }
@@ -461,7 +463,7 @@ func TestWebAuthNVerifyAuthenticate_SuccessPathAttempt(t *testing.T) {
 func TestValidateAttestation_ErrorBranches(t *testing.T) {
 	// Test data too short (less than 37 bytes)
 	shortData := make([]byte, 36)
-	err := validateAttestation(shortData)
+	err := types.ValidateAuthenticatorData(shortData)
 	require.Error(t, err)
 	require.Contains(t, err.Error(), "expected data greater than 37 bytes")
 
@@ -479,7 +481,7 @@ func TestValidateAttestation_ErrorBranches(t *testing.T) {
 	validData[35] = 0x00
 	validData[36] = 0x01
 
-	err = validateAttestation(validData)
+	err = types.ValidateAuthenticatorData(validData)
 	require.NoError(t, err)
 
 	// Extensions flag set with extension data after the header: accepted.
@@ -487,13 +489,124 @@ func TestValidateAttestation_ErrorBranches(t *testing.T) {
 	copy(extensionsData, validData)
 	extensionsData[32] = 0x80 // ED flag (bit 7)
 	extensionsData[37] = 0xA0 // an empty CBOR map
-	require.NoError(t, validateAttestation(extensionsData))
+	require.NoError(t, types.ValidateAuthenticatorData(extensionsData))
 
 	// Extensions flag set but nothing after the header: rejected.
 	missingExtensions := make([]byte, 37)
 	copy(missingExtensions, validData)
 	missingExtensions[32] = 0x80
-	err = validateAttestation(missingExtensions)
+	err = types.ValidateAuthenticatorData(missingExtensions)
 	require.Error(t, err)
 	require.Contains(t, err.Error(), "extension data is missing")
+}
+
+// The verify queries charge WebAuthnVerifyGas before verifying and otherwise
+// answer exactly as the shared assertion check does.
+func TestWebAuthNVerifyAuthenticate_ChargesVerifyGas(t *testing.T) {
+	key := storetypes.NewKVStoreKey(types.StoreKey)
+	ctx := testutil.DefaultContextWithDB(t, key, storetypes.NewTransientStoreKey("transient_test")).Ctx
+	k := Keeper{storeKey: key}
+
+	const rp = "https://xion.test"
+	a := webauthntest.NewES256(t, nil)
+	challenge := base64.RawURLEncoding.EncodeToString([]byte("challenge"))
+	credential := a.Credential()
+	valid := a.Assertion(challenge, rp, nil)
+
+	for _, tc := range []struct {
+		name string
+		req  types.QueryWebAuthNVerifyAuthenticateRequest
+		ok   bool
+	}{
+		{name: "valid", req: types.QueryWebAuthNVerifyAuthenticateRequest{Rp: rp, Addr: "xion1a", Challenge: challenge, Credential: credential, Data: valid}, ok: true},
+		{name: "wrong challenge", req: types.QueryWebAuthNVerifyAuthenticateRequest{Rp: rp, Addr: "xion1a", Challenge: "other", Credential: credential, Data: valid}},
+		{name: "garbage data", req: types.QueryWebAuthNVerifyAuthenticateRequest{Rp: rp, Addr: "xion1a", Challenge: challenge, Credential: credential, Data: []byte("not json")}},
+		{name: "garbage credential", req: types.QueryWebAuthNVerifyAuthenticateRequest{Rp: rp, Addr: "xion1a", Challenge: challenge, Credential: []byte("not json"), Data: valid}},
+		{name: "bad rp", req: types.QueryWebAuthNVerifyAuthenticateRequest{Rp: "://bad", Addr: "xion1a", Challenge: challenge, Credential: credential, Data: valid}},
+		{name: "oversized data", req: types.QueryWebAuthNVerifyAuthenticateRequest{Rp: rp, Addr: "xion1a", Challenge: challenge, Credential: credential, Data: make([]byte, types.MaxWebAuthDataSize+1)}},
+		{name: "oversized credential", req: types.QueryWebAuthNVerifyAuthenticateRequest{Rp: rp, Addr: "xion1a", Challenge: challenge, Credential: make([]byte, types.MaxWebAuthDataSize+1), Data: valid}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx := ctx.WithGasMeter(storetypes.NewInfiniteGasMeter())
+			resp, err := k.WebAuthNVerifyAuthenticate(ctx, &tc.req)
+			require.Equal(t, types.WebAuthnVerifyGas(len(tc.req.Data), tc.req.Credential), ctx.GasMeter().GasConsumed())
+
+			want := types.VerifyWebAuthnAssertion(ctx, tc.req.Rp, tc.req.Addr, tc.req.Challenge, tc.req.Credential, tc.req.Data)
+			if tc.ok {
+				require.NoError(t, err)
+				require.NoError(t, want)
+				require.NotNil(t, resp)
+				return
+			}
+			require.Error(t, err)
+			require.Nil(t, resp)
+			require.Equal(t, fmt.Sprint(want), fmt.Sprint(err))
+		})
+	}
+}
+
+// The verify query charges a key type's surcharge, and charges it before the
+// signature check.
+func TestWebAuthNVerifyAuthenticate_ChargesTheKeyTypeSurcharge(t *testing.T) {
+	key := storetypes.NewKVStoreKey(types.StoreKey)
+	ctx := testutil.DefaultContextWithDB(t, key, storetypes.NewTransientStoreKey("transient_test")).Ctx
+	k := Keeper{storeKey: key}
+
+	const rp = "https://xion.test"
+	challenge := base64.RawURLEncoding.EncodeToString([]byte("challenge"))
+	for _, tc := range []struct {
+		name      string
+		a         *webauthntest.Authenticator
+		surcharge uint64
+	}{
+		{"ES384", webauthntest.NewES384(t), types.WebAuthnES384SurchargeGas},
+		{"ES512", webauthntest.NewES512(t), types.WebAuthnES512SurchargeGas},
+		{"RS256-4096 with a large exponent", webauthntest.NewRS256WithExponent(t, types.MaxWebAuthnRSAKeyBits, 1<<31-1), types.WebAuthnRSAExponentSurchargeGas},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			req := &types.QueryWebAuthNVerifyAuthenticateRequest{
+				Rp: rp, Addr: "xion1a", Challenge: challenge, Credential: tc.a.Credential(), Data: tc.a.Assertion(challenge, rp, nil),
+			}
+			want := types.WebAuthnVerifyBaseGas + uint64(len(req.Data)+len(req.Credential)) + tc.surcharge
+
+			exact := ctx.WithGasMeter(storetypes.NewGasMeter(want))
+			resp, err := k.WebAuthNVerifyAuthenticate(exact, req)
+			require.NoError(t, err)
+			require.NotNil(t, resp)
+			require.Equal(t, want, exact.GasMeter().GasConsumed())
+
+			require.PanicsWithValue(t, storetypes.ErrorOutOfGas{Descriptor: "webauthn verify authenticate"}, func() {
+				_, _ = k.WebAuthNVerifyAuthenticate(ctx.WithGasMeter(storetypes.NewGasMeter(want-1)), req)
+			})
+		})
+	}
+}
+
+func TestWebAuthNVerifyRegister_ChargesVerifyGas(t *testing.T) {
+	key := storetypes.NewKVStoreKey(types.StoreKey)
+	ctx := testutil.DefaultContextWithDB(t, key, storetypes.NewTransientStoreKey("transient_test")).Ctx
+	k := Keeper{storeKey: key}
+
+	for _, data := range [][]byte{nil, []byte("not json"), []byte(`{"some":1}`), make([]byte, types.MaxWebAuthDataSize+1)} {
+		ctx := ctx.WithGasMeter(storetypes.NewInfiniteGasMeter())
+		_, err := k.WebAuthNVerifyRegister(ctx, &types.QueryWebAuthNVerifyRegisterRequest{Rp: "https://xion.test", Addr: "xion1a", Challenge: "c", Data: data})
+		require.Error(t, err)
+		require.Equal(t, types.WebAuthnVerifyGas(len(data), nil), ctx.GasMeter().GasConsumed())
+	}
+}
+
+// With less gas than the charge the query stops before verifying anything.
+func TestWebAuthNVerifyQueries_OutOfGasBeforeVerifying(t *testing.T) {
+	key := storetypes.NewKVStoreKey(types.StoreKey)
+	ctx := testutil.DefaultContextWithDB(t, key, storetypes.NewTransientStoreKey("transient_test")).Ctx
+	k := Keeper{storeKey: key}
+
+	limited := ctx.WithGasMeter(storetypes.NewGasMeter(types.WebAuthnVerifyBaseGas - 1))
+	require.PanicsWithValue(t, storetypes.ErrorOutOfGas{Descriptor: "webauthn verify authenticate"}, func() {
+		_, _ = k.WebAuthNVerifyAuthenticate(limited, &types.QueryWebAuthNVerifyAuthenticateRequest{Rp: "https://xion.test"})
+	})
+	limited = ctx.WithGasMeter(storetypes.NewGasMeter(types.WebAuthnVerifyBaseGas - 1))
+	require.PanicsWithValue(t, storetypes.ErrorOutOfGas{Descriptor: "webauthn verify register"}, func() {
+		_, _ = k.WebAuthNVerifyRegister(limited, &types.QueryWebAuthNVerifyRegisterRequest{Rp: "https://xion.test"})
+	})
 }

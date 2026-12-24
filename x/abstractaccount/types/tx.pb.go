@@ -263,51 +263,370 @@ func (m *MsgRegisterAccountResponse) GetData() []byte {
 	return nil
 }
 
+// MsgSetClassicalPolicy sets the classical signature policy.
+type MsgSetClassicalPolicy struct {
+	// authority is the governance module address.
+	Authority string `protobuf:"bytes,1,opt,name=authority,proto3" json:"authority,omitempty"`
+	// policy is the new classical signature policy.
+	Policy ClassicalPolicy `protobuf:"bytes,2,opt,name=policy,proto3" json:"policy"`
+}
+
+func (m *MsgSetClassicalPolicy) Reset()         { *m = MsgSetClassicalPolicy{} }
+func (m *MsgSetClassicalPolicy) String() string { return proto.CompactTextString(m) }
+func (*MsgSetClassicalPolicy) ProtoMessage()    {}
+func (*MsgSetClassicalPolicy) Descriptor() ([]byte, []int) {
+	return fileDescriptor_4465d01d989b2415, []int{4}
+}
+func (m *MsgSetClassicalPolicy) XXX_Unmarshal(b []byte) error {
+	return m.Unmarshal(b)
+}
+func (m *MsgSetClassicalPolicy) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	if deterministic {
+		return xxx_messageInfo_MsgSetClassicalPolicy.Marshal(b, m, deterministic)
+	} else {
+		b = b[:cap(b)]
+		n, err := m.MarshalToSizedBuffer(b)
+		if err != nil {
+			return nil, err
+		}
+		return b[:n], nil
+	}
+}
+func (m *MsgSetClassicalPolicy) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_MsgSetClassicalPolicy.Merge(m, src)
+}
+func (m *MsgSetClassicalPolicy) XXX_Size() int {
+	return m.Size()
+}
+func (m *MsgSetClassicalPolicy) XXX_DiscardUnknown() {
+	xxx_messageInfo_MsgSetClassicalPolicy.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_MsgSetClassicalPolicy proto.InternalMessageInfo
+
+func (m *MsgSetClassicalPolicy) GetAuthority() string {
+	if m != nil {
+		return m.Authority
+	}
+	return ""
+}
+
+func (m *MsgSetClassicalPolicy) GetPolicy() ClassicalPolicy {
+	if m != nil {
+		return m.Policy
+	}
+	return ClassicalPolicy{}
+}
+
+// MsgSetClassicalPolicyResponse is the response message for
+// MsgSetClassicalPolicy.
+type MsgSetClassicalPolicyResponse struct {
+}
+
+func (m *MsgSetClassicalPolicyResponse) Reset()         { *m = MsgSetClassicalPolicyResponse{} }
+func (m *MsgSetClassicalPolicyResponse) String() string { return proto.CompactTextString(m) }
+func (*MsgSetClassicalPolicyResponse) ProtoMessage()    {}
+func (*MsgSetClassicalPolicyResponse) Descriptor() ([]byte, []int) {
+	return fileDescriptor_4465d01d989b2415, []int{5}
+}
+func (m *MsgSetClassicalPolicyResponse) XXX_Unmarshal(b []byte) error {
+	return m.Unmarshal(b)
+}
+func (m *MsgSetClassicalPolicyResponse) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	if deterministic {
+		return xxx_messageInfo_MsgSetClassicalPolicyResponse.Marshal(b, m, deterministic)
+	} else {
+		b = b[:cap(b)]
+		n, err := m.MarshalToSizedBuffer(b)
+		if err != nil {
+			return nil, err
+		}
+		return b[:n], nil
+	}
+}
+func (m *MsgSetClassicalPolicyResponse) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_MsgSetClassicalPolicyResponse.Merge(m, src)
+}
+func (m *MsgSetClassicalPolicyResponse) XXX_Size() int {
+	return m.Size()
+}
+func (m *MsgSetClassicalPolicyResponse) XXX_DiscardUnknown() {
+	xxx_messageInfo_MsgSetClassicalPolicyResponse.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_MsgSetClassicalPolicyResponse proto.InternalMessageInfo
+
+// MsgUpdateGuardianSet replaces the guardian set.
+type MsgUpdateGuardianSet struct {
+	// authority is the governance module address.
+	Authority string `protobuf:"bytes,1,opt,name=authority,proto3" json:"authority,omitempty"`
+	// guardian_set is the new guardian set.
+	GuardianSet GuardianSet `protobuf:"bytes,2,opt,name=guardian_set,json=guardianSet,proto3" json:"guardian_set"`
+}
+
+func (m *MsgUpdateGuardianSet) Reset()         { *m = MsgUpdateGuardianSet{} }
+func (m *MsgUpdateGuardianSet) String() string { return proto.CompactTextString(m) }
+func (*MsgUpdateGuardianSet) ProtoMessage()    {}
+func (*MsgUpdateGuardianSet) Descriptor() ([]byte, []int) {
+	return fileDescriptor_4465d01d989b2415, []int{6}
+}
+func (m *MsgUpdateGuardianSet) XXX_Unmarshal(b []byte) error {
+	return m.Unmarshal(b)
+}
+func (m *MsgUpdateGuardianSet) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	if deterministic {
+		return xxx_messageInfo_MsgUpdateGuardianSet.Marshal(b, m, deterministic)
+	} else {
+		b = b[:cap(b)]
+		n, err := m.MarshalToSizedBuffer(b)
+		if err != nil {
+			return nil, err
+		}
+		return b[:n], nil
+	}
+}
+func (m *MsgUpdateGuardianSet) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_MsgUpdateGuardianSet.Merge(m, src)
+}
+func (m *MsgUpdateGuardianSet) XXX_Size() int {
+	return m.Size()
+}
+func (m *MsgUpdateGuardianSet) XXX_DiscardUnknown() {
+	xxx_messageInfo_MsgUpdateGuardianSet.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_MsgUpdateGuardianSet proto.InternalMessageInfo
+
+func (m *MsgUpdateGuardianSet) GetAuthority() string {
+	if m != nil {
+		return m.Authority
+	}
+	return ""
+}
+
+func (m *MsgUpdateGuardianSet) GetGuardianSet() GuardianSet {
+	if m != nil {
+		return m.GuardianSet
+	}
+	return GuardianSet{}
+}
+
+// MsgUpdateGuardianSetResponse is the response message for
+// MsgUpdateGuardianSet.
+type MsgUpdateGuardianSetResponse struct {
+}
+
+func (m *MsgUpdateGuardianSetResponse) Reset()         { *m = MsgUpdateGuardianSetResponse{} }
+func (m *MsgUpdateGuardianSetResponse) String() string { return proto.CompactTextString(m) }
+func (*MsgUpdateGuardianSetResponse) ProtoMessage()    {}
+func (*MsgUpdateGuardianSetResponse) Descriptor() ([]byte, []int) {
+	return fileDescriptor_4465d01d989b2415, []int{7}
+}
+func (m *MsgUpdateGuardianSetResponse) XXX_Unmarshal(b []byte) error {
+	return m.Unmarshal(b)
+}
+func (m *MsgUpdateGuardianSetResponse) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	if deterministic {
+		return xxx_messageInfo_MsgUpdateGuardianSetResponse.Marshal(b, m, deterministic)
+	} else {
+		b = b[:cap(b)]
+		n, err := m.MarshalToSizedBuffer(b)
+		if err != nil {
+			return nil, err
+		}
+		return b[:n], nil
+	}
+}
+func (m *MsgUpdateGuardianSetResponse) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_MsgUpdateGuardianSetResponse.Merge(m, src)
+}
+func (m *MsgUpdateGuardianSetResponse) XXX_Size() int {
+	return m.Size()
+}
+func (m *MsgUpdateGuardianSetResponse) XXX_DiscardUnknown() {
+	xxx_messageInfo_MsgUpdateGuardianSetResponse.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_MsgUpdateGuardianSetResponse proto.InternalMessageInfo
+
+// MsgGuardianApprove is a guardian's approval of a stricter classical policy.
+type MsgGuardianApprove struct {
+	// guardian is the approving guardian's address.
+	Guardian string `protobuf:"bytes,1,opt,name=guardian,proto3" json:"guardian,omitempty"`
+	// target is the policy the guardian approves.
+	Target ClassicalPolicy `protobuf:"bytes,2,opt,name=target,proto3" json:"target"`
+}
+
+func (m *MsgGuardianApprove) Reset()         { *m = MsgGuardianApprove{} }
+func (m *MsgGuardianApprove) String() string { return proto.CompactTextString(m) }
+func (*MsgGuardianApprove) ProtoMessage()    {}
+func (*MsgGuardianApprove) Descriptor() ([]byte, []int) {
+	return fileDescriptor_4465d01d989b2415, []int{8}
+}
+func (m *MsgGuardianApprove) XXX_Unmarshal(b []byte) error {
+	return m.Unmarshal(b)
+}
+func (m *MsgGuardianApprove) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	if deterministic {
+		return xxx_messageInfo_MsgGuardianApprove.Marshal(b, m, deterministic)
+	} else {
+		b = b[:cap(b)]
+		n, err := m.MarshalToSizedBuffer(b)
+		if err != nil {
+			return nil, err
+		}
+		return b[:n], nil
+	}
+}
+func (m *MsgGuardianApprove) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_MsgGuardianApprove.Merge(m, src)
+}
+func (m *MsgGuardianApprove) XXX_Size() int {
+	return m.Size()
+}
+func (m *MsgGuardianApprove) XXX_DiscardUnknown() {
+	xxx_messageInfo_MsgGuardianApprove.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_MsgGuardianApprove proto.InternalMessageInfo
+
+func (m *MsgGuardianApprove) GetGuardian() string {
+	if m != nil {
+		return m.Guardian
+	}
+	return ""
+}
+
+func (m *MsgGuardianApprove) GetTarget() ClassicalPolicy {
+	if m != nil {
+		return m.Target
+	}
+	return ClassicalPolicy{}
+}
+
+// MsgGuardianApproveResponse is the response message for MsgGuardianApprove.
+type MsgGuardianApproveResponse struct {
+	// applied is true when this approval reached the threshold and the policy
+	// changed.
+	Applied bool `protobuf:"varint,1,opt,name=applied,proto3" json:"applied,omitempty"`
+	// matching_approvals is the number of unexpired approvals for the target.
+	MatchingApprovals uint32 `protobuf:"varint,2,opt,name=matching_approvals,json=matchingApprovals,proto3" json:"matching_approvals,omitempty"`
+}
+
+func (m *MsgGuardianApproveResponse) Reset()         { *m = MsgGuardianApproveResponse{} }
+func (m *MsgGuardianApproveResponse) String() string { return proto.CompactTextString(m) }
+func (*MsgGuardianApproveResponse) ProtoMessage()    {}
+func (*MsgGuardianApproveResponse) Descriptor() ([]byte, []int) {
+	return fileDescriptor_4465d01d989b2415, []int{9}
+}
+func (m *MsgGuardianApproveResponse) XXX_Unmarshal(b []byte) error {
+	return m.Unmarshal(b)
+}
+func (m *MsgGuardianApproveResponse) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	if deterministic {
+		return xxx_messageInfo_MsgGuardianApproveResponse.Marshal(b, m, deterministic)
+	} else {
+		b = b[:cap(b)]
+		n, err := m.MarshalToSizedBuffer(b)
+		if err != nil {
+			return nil, err
+		}
+		return b[:n], nil
+	}
+}
+func (m *MsgGuardianApproveResponse) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_MsgGuardianApproveResponse.Merge(m, src)
+}
+func (m *MsgGuardianApproveResponse) XXX_Size() int {
+	return m.Size()
+}
+func (m *MsgGuardianApproveResponse) XXX_DiscardUnknown() {
+	xxx_messageInfo_MsgGuardianApproveResponse.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_MsgGuardianApproveResponse proto.InternalMessageInfo
+
+func (m *MsgGuardianApproveResponse) GetApplied() bool {
+	if m != nil {
+		return m.Applied
+	}
+	return false
+}
+
+func (m *MsgGuardianApproveResponse) GetMatchingApprovals() uint32 {
+	if m != nil {
+		return m.MatchingApprovals
+	}
+	return 0
+}
+
 func init() {
 	proto.RegisterType((*MsgUpdateParams)(nil), "abstractaccount.v1.MsgUpdateParams")
 	proto.RegisterType((*MsgUpdateParamsResponse)(nil), "abstractaccount.v1.MsgUpdateParamsResponse")
 	proto.RegisterType((*MsgRegisterAccount)(nil), "abstractaccount.v1.MsgRegisterAccount")
 	proto.RegisterType((*MsgRegisterAccountResponse)(nil), "abstractaccount.v1.MsgRegisterAccountResponse")
+	proto.RegisterType((*MsgSetClassicalPolicy)(nil), "abstractaccount.v1.MsgSetClassicalPolicy")
+	proto.RegisterType((*MsgSetClassicalPolicyResponse)(nil), "abstractaccount.v1.MsgSetClassicalPolicyResponse")
+	proto.RegisterType((*MsgUpdateGuardianSet)(nil), "abstractaccount.v1.MsgUpdateGuardianSet")
+	proto.RegisterType((*MsgUpdateGuardianSetResponse)(nil), "abstractaccount.v1.MsgUpdateGuardianSetResponse")
+	proto.RegisterType((*MsgGuardianApprove)(nil), "abstractaccount.v1.MsgGuardianApprove")
+	proto.RegisterType((*MsgGuardianApproveResponse)(nil), "abstractaccount.v1.MsgGuardianApproveResponse")
 }
 
 func init() { proto.RegisterFile("abstractaccount/v1/tx.proto", fileDescriptor_4465d01d989b2415) }
 
 var fileDescriptor_4465d01d989b2415 = []byte{
-	// 532 bytes of a gzipped FileDescriptorProto
-	0x1f, 0x8b, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0xff, 0x8c, 0x53, 0x4f, 0x6b, 0x13, 0x4f,
-	0x18, 0xce, 0x36, 0x7f, 0xca, 0x6f, 0x12, 0x28, 0x0c, 0x3f, 0xec, 0x76, 0x85, 0x4d, 0x48, 0x41,
-	0x42, 0xa5, 0x33, 0x26, 0x9e, 0x14, 0x3c, 0x98, 0x78, 0xa9, 0x18, 0x94, 0x05, 0x11, 0xbc, 0xe8,
-	0xec, 0xce, 0x38, 0xae, 0x76, 0x77, 0xc2, 0xbe, 0x93, 0x34, 0xde, 0xc4, 0x4f, 0xe0, 0xa7, 0xf0,
-	0xe0, 0xa9, 0x1f, 0xa3, 0xc7, 0x1e, 0xf5, 0x12, 0x25, 0x39, 0xf4, 0x3b, 0x78, 0x92, 0x9d, 0x9d,
-	0x48, 0xbb, 0x6d, 0xa1, 0xa7, 0x79, 0x27, 0xef, 0xfb, 0x3e, 0xcf, 0x93, 0xe7, 0xd9, 0x41, 0xb7,
-	0x59, 0x08, 0x3a, 0x63, 0x91, 0x66, 0x51, 0xa4, 0xa6, 0xa9, 0xa6, 0xb3, 0x3e, 0xd5, 0x73, 0x32,
-	0xc9, 0x94, 0x56, 0x18, 0x97, 0x9a, 0x64, 0xd6, 0xf7, 0xda, 0x57, 0x2c, 0x4c, 0x58, 0xc6, 0x12,
-	0x28, 0x96, 0x3c, 0x3f, 0x52, 0x90, 0x28, 0xa0, 0x21, 0x03, 0x41, 0x67, 0xfd, 0x50, 0x68, 0xd6,
-	0xa7, 0x91, 0x8a, 0x53, 0xdb, 0xdf, 0xb6, 0xfd, 0x04, 0x64, 0xbe, 0x9b, 0x80, 0xb4, 0x8d, 0xff,
-	0xa5, 0x92, 0xca, 0x94, 0x34, 0xaf, 0x8a, 0x5f, 0xbb, 0x1f, 0xd0, 0xd6, 0x18, 0xe4, 0xcb, 0x09,
-	0x67, 0x5a, 0xbc, 0x30, 0x3c, 0xf8, 0x16, 0x6a, 0x80, 0x48, 0xb9, 0xc8, 0x5c, 0xa7, 0xe3, 0xf4,
-	0xfe, 0x0b, 0xec, 0x0d, 0x0f, 0x50, 0xa3, 0x50, 0xe2, 0x6e, 0x74, 0x9c, 0x5e, 0x73, 0xe0, 0x91,
-	0xcb, 0xfa, 0x49, 0x81, 0x11, 0xd8, 0xc9, 0x87, 0xcd, 0x2f, 0x67, 0xc7, 0x7b, 0x16, 0xa0, 0xbb,
-	0x83, 0xb6, 0x4b, 0x5c, 0x81, 0x80, 0x89, 0x4a, 0x41, 0x74, 0xbf, 0x6d, 0x20, 0x3c, 0x06, 0x19,
-	0x08, 0x19, 0x83, 0x16, 0xd9, 0xe3, 0x02, 0xf0, 0x5a, 0x29, 0xbb, 0x68, 0x33, 0x52, 0x5c, 0xbc,
-	0x89, 0xb9, 0xd1, 0x52, 0x1b, 0xa2, 0xe5, 0xa2, 0xdd, 0x18, 0x29, 0x2e, 0x0e, 0x9e, 0x04, 0x8d,
-	0xbc, 0x75, 0xc0, 0xf1, 0x73, 0x54, 0x4d, 0x40, 0xba, 0xd5, 0x8e, 0xd3, 0x6b, 0x0d, 0x1f, 0xfd,
-	0x59, 0xb4, 0x1f, 0xc8, 0x58, 0xbf, 0x9f, 0x86, 0x24, 0x52, 0x09, 0x1d, 0x29, 0x48, 0x5e, 0x31,
-	0x48, 0xe8, 0x11, 0x83, 0x84, 0xd3, 0xb9, 0x39, 0xa9, 0xfe, 0x34, 0x11, 0x40, 0x02, 0x76, 0x34,
-	0x52, 0xa9, 0xf9, 0x67, 0x63, 0x01, 0xc0, 0xa4, 0x08, 0x72, 0x24, 0xcc, 0x50, 0xfd, 0xdd, 0x34,
-	0xe5, 0xe0, 0xd6, 0x3a, 0xd5, 0x5e, 0x73, 0xb0, 0x43, 0x0a, 0xab, 0x49, 0x1e, 0x05, 0xb1, 0x51,
-	0x90, 0x91, 0x8a, 0xd3, 0xe1, 0xbd, 0x93, 0x45, 0xbb, 0xf2, 0xfd, 0x57, 0xbb, 0x77, 0x8e, 0xd1,
-	0xe6, 0x52, 0x1c, 0xfb, 0xc0, 0x3f, 0x5a, 0xb6, 0x7c, 0x01, 0x82, 0x02, 0x19, 0x63, 0x54, 0x03,
-	0x76, 0xa8, 0xdd, 0x7a, 0x2e, 0x3a, 0x30, 0xf5, 0x45, 0x0f, 0x9f, 0x22, 0xef, 0xb2, 0x4f, 0x6b,
-	0x1b, 0xb1, 0x8b, 0x36, 0x19, 0xe7, 0x99, 0x00, 0xb0, 0x86, 0xad, 0xaf, 0x39, 0x30, 0x67, 0x9a,
-	0x19, 0xbb, 0x5a, 0x81, 0xa9, 0x07, 0x3f, 0x1d, 0x54, 0x1d, 0x83, 0xc4, 0x6f, 0x51, 0xeb, 0xc2,
-	0x07, 0xb0, 0x7b, 0x55, 0xb0, 0xa5, 0xe4, 0xbc, 0xbb, 0x37, 0x18, 0xfa, 0xa7, 0x2b, 0x46, 0x5b,
-	0xe5, 0x68, 0xef, 0x5c, 0xb3, 0x5f, 0x9a, 0xf3, 0xc8, 0xcd, 0xe6, 0xd6, 0x54, 0x5e, 0xfd, 0xf3,
-	0xd9, 0xf1, 0x9e, 0x33, 0x7c, 0x76, 0xb2, 0xf4, 0x9d, 0xd3, 0xa5, 0xef, 0xfc, 0x5e, 0xfa, 0xce,
-	0xd7, 0x95, 0x5f, 0x39, 0x5d, 0xf9, 0x95, 0x1f, 0x2b, 0xbf, 0xf2, 0x7a, 0x70, 0x2e, 0x93, 0x70,
-	0x9a, 0xa5, 0x7a, 0xff, 0x90, 0x85, 0x40, 0xe7, 0xb1, 0x4a, 0xe9, 0x9c, 0x96, 0x9f, 0x9f, 0xc9,
-	0x28, 0x6c, 0x98, 0xc7, 0x72, 0xff, 0x6f, 0x00, 0x00, 0x00, 0xff, 0xff, 0x34, 0xee, 0xfb, 0x3e,
-	0xcf, 0x03, 0x00, 0x00,
+	// 785 bytes of a gzipped FileDescriptorProto
+	0x1f, 0x8b, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0xff, 0x94, 0x55, 0x41, 0x6f, 0xf3, 0x34,
+	0x18, 0x6e, 0xbe, 0x76, 0xfd, 0x36, 0xb7, 0x63, 0x9a, 0x35, 0x58, 0x17, 0x46, 0x5a, 0x75, 0x12,
+	0x2a, 0x43, 0x4b, 0xd6, 0x72, 0x62, 0x12, 0x87, 0xb6, 0x48, 0x30, 0x44, 0xc5, 0x94, 0x09, 0x21,
+	0x71, 0x19, 0x6e, 0x62, 0xbc, 0x40, 0x13, 0x47, 0x79, 0xdd, 0xae, 0xbb, 0xa1, 0x9d, 0x38, 0x21,
+	0x7e, 0x05, 0x12, 0x9c, 0xf6, 0x33, 0x76, 0xdc, 0x91, 0xd3, 0x40, 0xdd, 0x61, 0xff, 0x81, 0x13,
+	0x4a, 0xe2, 0x64, 0x5d, 0x9a, 0x42, 0xbf, 0x53, 0xec, 0xbc, 0xcf, 0xfb, 0xf8, 0xf1, 0xe3, 0x27,
+	0x0e, 0x7a, 0x97, 0x0c, 0x41, 0x04, 0xc4, 0x12, 0xc4, 0xb2, 0xf8, 0xd8, 0x13, 0xc6, 0xa4, 0x6d,
+	0x88, 0xa9, 0xee, 0x07, 0x5c, 0x70, 0x8c, 0x33, 0x45, 0x7d, 0xd2, 0x56, 0x9b, 0x39, 0x0d, 0xd6,
+	0x88, 0x00, 0x38, 0x16, 0x19, 0xc5, 0x7d, 0x6a, 0x3d, 0x07, 0xe3, 0x93, 0x80, 0xb8, 0x20, 0x01,
+	0x9a, 0xc5, 0xc1, 0xe5, 0x60, 0x0c, 0x09, 0x50, 0x63, 0xd2, 0x1e, 0x52, 0x41, 0xda, 0x86, 0xc5,
+	0x1d, 0x4f, 0xd6, 0x77, 0x65, 0xdd, 0x05, 0x16, 0xf6, 0xba, 0xc0, 0x64, 0x61, 0x87, 0x71, 0xc6,
+	0xa3, 0xa1, 0x11, 0x8e, 0xe2, 0xb7, 0xcd, 0x1f, 0xd0, 0xd6, 0x00, 0xd8, 0xd7, 0xbe, 0x4d, 0x04,
+	0x3d, 0x8b, 0xd6, 0xc1, 0xef, 0xa0, 0x32, 0x50, 0xcf, 0xa6, 0x41, 0x4d, 0x69, 0x28, 0xad, 0x0d,
+	0x53, 0xce, 0x70, 0x07, 0x95, 0x63, 0x25, 0xb5, 0x57, 0x0d, 0xa5, 0x55, 0xe9, 0xa8, 0xfa, 0xe2,
+	0x1e, 0xf5, 0x98, 0xc3, 0x94, 0xc8, 0x93, 0xca, 0xcd, 0xd3, 0xed, 0xa1, 0x24, 0x68, 0xee, 0xa1,
+	0xdd, 0xcc, 0x5a, 0x26, 0x05, 0x9f, 0x7b, 0x40, 0x9b, 0xbf, 0xbd, 0x42, 0x78, 0x00, 0xcc, 0xa4,
+	0xcc, 0x01, 0x41, 0x83, 0x6e, 0x4c, 0xb8, 0x54, 0xca, 0x01, 0x7a, 0x6d, 0x71, 0x9b, 0x5e, 0x38,
+	0x76, 0xa4, 0xa5, 0xd4, 0x43, 0xb3, 0x87, 0x7a, 0xb9, 0xcf, 0x6d, 0x7a, 0xfa, 0xa9, 0x59, 0x0e,
+	0x4b, 0xa7, 0x36, 0xfe, 0x0a, 0x15, 0x5d, 0x60, 0xb5, 0x62, 0x43, 0x69, 0x55, 0x7b, 0x9f, 0xfc,
+	0xf3, 0x50, 0xff, 0x98, 0x39, 0xe2, 0x72, 0x3c, 0xd4, 0x2d, 0xee, 0x1a, 0x7d, 0x0e, 0xee, 0x37,
+	0x04, 0x5c, 0xe3, 0x8a, 0x80, 0x6b, 0x1b, 0xd3, 0xe8, 0x69, 0x88, 0x6b, 0x9f, 0x82, 0x6e, 0x92,
+	0xab, 0x3e, 0xf7, 0xa2, 0x9d, 0x0d, 0x28, 0x00, 0x61, 0xd4, 0x0c, 0x99, 0x30, 0x41, 0x6b, 0xdf,
+	0x8f, 0x3d, 0x1b, 0x6a, 0xa5, 0x46, 0xb1, 0x55, 0xe9, 0xec, 0xe9, 0xb1, 0xd5, 0x7a, 0x78, 0x14,
+	0xba, 0x3c, 0x0a, 0xbd, 0xcf, 0x1d, 0xaf, 0x77, 0x7c, 0xf7, 0x50, 0x2f, 0xfc, 0xf1, 0x57, 0xbd,
+	0x35, 0xb7, 0xa2, 0x3c, 0x97, 0xf8, 0x71, 0x04, 0xf6, 0x8f, 0x72, 0xb5, 0xb0, 0x01, 0xcc, 0x98,
+	0x19, 0x63, 0x54, 0x02, 0x32, 0x12, 0xb5, 0xb5, 0x50, 0xb4, 0x19, 0x8d, 0x5f, 0x7a, 0xf8, 0x05,
+	0x52, 0x17, 0x7d, 0x4a, 0x6c, 0xc4, 0x35, 0xf4, 0x9a, 0xd8, 0x76, 0x40, 0x01, 0xa4, 0x61, 0xc9,
+	0x34, 0x24, 0xb6, 0x89, 0x20, 0x91, 0x5d, 0x55, 0x33, 0x1a, 0x37, 0x7f, 0x56, 0xd0, 0xdb, 0x03,
+	0x60, 0xe7, 0x54, 0xf4, 0x93, 0x14, 0x9e, 0xf1, 0x91, 0x63, 0x5d, 0xe3, 0x7d, 0xb4, 0x41, 0xc6,
+	0xe2, 0x92, 0x07, 0x8e, 0xb8, 0x96, 0x4c, 0xcf, 0x2f, 0x70, 0x17, 0x95, 0xfd, 0x08, 0x27, 0x83,
+	0x70, 0x90, 0x17, 0x84, 0x0c, 0x65, 0xaf, 0x14, 0x5a, 0x62, 0xca, 0xc6, 0x93, 0xb7, 0xc2, 0x3d,
+	0x3d, 0x53, 0x36, 0xeb, 0xe8, 0xbd, 0x5c, 0x25, 0x69, 0x40, 0x7e, 0x51, 0xd0, 0x4e, 0x1a, 0x9e,
+	0xcf, 0xc6, 0x24, 0xb0, 0x1d, 0xe2, 0x9d, 0x53, 0xf1, 0x3f, 0x52, 0x3f, 0x47, 0x55, 0x26, 0xc1,
+	0x17, 0x40, 0x85, 0x14, 0x5c, 0xcf, 0x13, 0x3c, 0x47, 0x2a, 0xc5, 0x56, 0xd8, 0xf3, 0xab, 0x05,
+	0xc5, 0x1a, 0xda, 0xcf, 0xd3, 0x93, 0x0a, 0xbe, 0x51, 0xa2, 0x44, 0x27, 0xa5, 0xae, 0xef, 0x07,
+	0x7c, 0x42, 0xb1, 0x8a, 0xd6, 0x13, 0x56, 0xa9, 0x36, 0x9d, 0x87, 0xbe, 0x0a, 0x12, 0xb0, 0x54,
+	0xe6, 0x9b, 0xf8, 0x1a, 0x37, 0x9e, 0x6c, 0x86, 0x2a, 0x53, 0xc6, 0x26, 0x8d, 0xd2, 0x92, 0xd1,
+	0xf0, 0x22, 0x2d, 0xbe, 0x3f, 0x72, 0xa8, 0x1d, 0x49, 0x59, 0x37, 0x93, 0x29, 0x3e, 0x42, 0xd8,
+	0x25, 0xc2, 0xba, 0x74, 0x3c, 0x76, 0x41, 0xa2, 0x2e, 0x32, 0x8a, 0x3f, 0xfb, 0x4d, 0x73, 0x3b,
+	0xa9, 0x74, 0x93, 0x42, 0xe7, 0xf7, 0x12, 0x2a, 0x0e, 0x80, 0xe1, 0xef, 0x50, 0xf5, 0xc5, 0x4d,
+	0x92, 0xbb, 0x81, 0xcc, 0x15, 0xa0, 0x7e, 0xb8, 0x02, 0x28, 0x95, 0xec, 0xa0, 0xad, 0xec, 0x1d,
+	0xf1, 0xfe, 0x92, 0xfe, 0x0c, 0x4e, 0xd5, 0x57, 0xc3, 0xa5, 0x4b, 0x05, 0x08, 0xe7, 0x7c, 0x19,
+	0x1f, 0x2c, 0x61, 0x59, 0x84, 0xaa, 0xed, 0x95, 0xa1, 0xe9, 0x9a, 0x1c, 0x6d, 0x2f, 0x26, 0xbc,
+	0xf5, 0x9f, 0x06, 0xcd, 0x21, 0xd5, 0xe3, 0x55, 0x91, 0xf3, 0x7e, 0x66, 0x13, 0xba, 0xcc, 0xcf,
+	0x0c, 0x6e, 0xa9, 0x9f, 0x4b, 0xd2, 0xa6, 0xae, 0xfd, 0xf4, 0x74, 0x7b, 0xa8, 0xf4, 0xbe, 0xbc,
+	0x9b, 0x69, 0xca, 0xfd, 0x4c, 0x53, 0xfe, 0x9e, 0x69, 0xca, 0xaf, 0x8f, 0x5a, 0xe1, 0xfe, 0x51,
+	0x2b, 0xfc, 0xf9, 0xa8, 0x15, 0xbe, 0xed, 0xcc, 0x5d, 0x96, 0xc3, 0x71, 0xe0, 0x89, 0xa3, 0x11,
+	0x19, 0x82, 0x31, 0x75, 0xb8, 0x67, 0x4c, 0x8d, 0xec, 0x7f, 0x31, 0xba, 0x3c, 0x87, 0xe5, 0xe8,
+	0x2f, 0xf6, 0xd1, 0xbf, 0x01, 0x00, 0x00, 0xff, 0xff, 0x73, 0x56, 0xa9, 0x84, 0x8c, 0x07, 0x00,
+	0x00,
 }
 
 // Reference imports to suppress errors if they are not otherwise used.
@@ -326,6 +645,15 @@ type MsgClient interface {
 	UpdateParams(ctx context.Context, in *MsgUpdateParams, opts ...grpc.CallOption) (*MsgUpdateParamsResponse, error)
 	// RegisterAccount registers a new AbstractAccount.
 	RegisterAccount(ctx context.Context, in *MsgRegisterAccount, opts ...grpc.CallOption) (*MsgRegisterAccountResponse, error)
+	// SetClassicalPolicy sets the classical signature policy in either
+	// direction. Can only be called by the authority.
+	SetClassicalPolicy(ctx context.Context, in *MsgSetClassicalPolicy, opts ...grpc.CallOption) (*MsgSetClassicalPolicyResponse, error)
+	// UpdateGuardianSet replaces the guardian set. Can only be called by the
+	// authority.
+	UpdateGuardianSet(ctx context.Context, in *MsgUpdateGuardianSet, opts ...grpc.CallOption) (*MsgUpdateGuardianSetResponse, error)
+	// GuardianApprove records a guardian's approval of a stricter classical
+	// policy, and applies it once the threshold of matching approvals is met.
+	GuardianApprove(ctx context.Context, in *MsgGuardianApprove, opts ...grpc.CallOption) (*MsgGuardianApproveResponse, error)
 }
 
 type msgClient struct {
@@ -354,12 +682,48 @@ func (c *msgClient) RegisterAccount(ctx context.Context, in *MsgRegisterAccount,
 	return out, nil
 }
 
+func (c *msgClient) SetClassicalPolicy(ctx context.Context, in *MsgSetClassicalPolicy, opts ...grpc.CallOption) (*MsgSetClassicalPolicyResponse, error) {
+	out := new(MsgSetClassicalPolicyResponse)
+	err := c.cc.Invoke(ctx, "/abstractaccount.v1.Msg/SetClassicalPolicy", in, out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *msgClient) UpdateGuardianSet(ctx context.Context, in *MsgUpdateGuardianSet, opts ...grpc.CallOption) (*MsgUpdateGuardianSetResponse, error) {
+	out := new(MsgUpdateGuardianSetResponse)
+	err := c.cc.Invoke(ctx, "/abstractaccount.v1.Msg/UpdateGuardianSet", in, out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *msgClient) GuardianApprove(ctx context.Context, in *MsgGuardianApprove, opts ...grpc.CallOption) (*MsgGuardianApproveResponse, error) {
+	out := new(MsgGuardianApproveResponse)
+	err := c.cc.Invoke(ctx, "/abstractaccount.v1.Msg/GuardianApprove", in, out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // MsgServer is the server API for Msg service.
 type MsgServer interface {
 	// UpdateParams updates the module's parameters. Can only be called by the authority.
 	UpdateParams(context.Context, *MsgUpdateParams) (*MsgUpdateParamsResponse, error)
 	// RegisterAccount registers a new AbstractAccount.
 	RegisterAccount(context.Context, *MsgRegisterAccount) (*MsgRegisterAccountResponse, error)
+	// SetClassicalPolicy sets the classical signature policy in either
+	// direction. Can only be called by the authority.
+	SetClassicalPolicy(context.Context, *MsgSetClassicalPolicy) (*MsgSetClassicalPolicyResponse, error)
+	// UpdateGuardianSet replaces the guardian set. Can only be called by the
+	// authority.
+	UpdateGuardianSet(context.Context, *MsgUpdateGuardianSet) (*MsgUpdateGuardianSetResponse, error)
+	// GuardianApprove records a guardian's approval of a stricter classical
+	// policy, and applies it once the threshold of matching approvals is met.
+	GuardianApprove(context.Context, *MsgGuardianApprove) (*MsgGuardianApproveResponse, error)
 }
 
 // UnimplementedMsgServer can be embedded to have forward compatible implementations.
@@ -371,6 +735,15 @@ func (*UnimplementedMsgServer) UpdateParams(ctx context.Context, req *MsgUpdateP
 }
 func (*UnimplementedMsgServer) RegisterAccount(ctx context.Context, req *MsgRegisterAccount) (*MsgRegisterAccountResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method RegisterAccount not implemented")
+}
+func (*UnimplementedMsgServer) SetClassicalPolicy(ctx context.Context, req *MsgSetClassicalPolicy) (*MsgSetClassicalPolicyResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method SetClassicalPolicy not implemented")
+}
+func (*UnimplementedMsgServer) UpdateGuardianSet(ctx context.Context, req *MsgUpdateGuardianSet) (*MsgUpdateGuardianSetResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method UpdateGuardianSet not implemented")
+}
+func (*UnimplementedMsgServer) GuardianApprove(ctx context.Context, req *MsgGuardianApprove) (*MsgGuardianApproveResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method GuardianApprove not implemented")
 }
 
 func RegisterMsgServer(s grpc1.Server, srv MsgServer) {
@@ -413,6 +786,60 @@ func _Msg_RegisterAccount_Handler(srv interface{}, ctx context.Context, dec func
 	return interceptor(ctx, in, info, handler)
 }
 
+func _Msg_SetClassicalPolicy_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(MsgSetClassicalPolicy)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(MsgServer).SetClassicalPolicy(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: "/abstractaccount.v1.Msg/SetClassicalPolicy",
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(MsgServer).SetClassicalPolicy(ctx, req.(*MsgSetClassicalPolicy))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Msg_UpdateGuardianSet_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(MsgUpdateGuardianSet)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(MsgServer).UpdateGuardianSet(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: "/abstractaccount.v1.Msg/UpdateGuardianSet",
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(MsgServer).UpdateGuardianSet(ctx, req.(*MsgUpdateGuardianSet))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Msg_GuardianApprove_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(MsgGuardianApprove)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(MsgServer).GuardianApprove(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: "/abstractaccount.v1.Msg/GuardianApprove",
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(MsgServer).GuardianApprove(ctx, req.(*MsgGuardianApprove))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 var Msg_serviceDesc = _Msg_serviceDesc
 var _Msg_serviceDesc = grpc.ServiceDesc{
 	ServiceName: "abstractaccount.v1.Msg",
@@ -425,6 +852,18 @@ var _Msg_serviceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "RegisterAccount",
 			Handler:    _Msg_RegisterAccount_Handler,
+		},
+		{
+			MethodName: "SetClassicalPolicy",
+			Handler:    _Msg_SetClassicalPolicy_Handler,
+		},
+		{
+			MethodName: "UpdateGuardianSet",
+			Handler:    _Msg_UpdateGuardianSet_Handler,
+		},
+		{
+			MethodName: "GuardianApprove",
+			Handler:    _Msg_GuardianApprove_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},
@@ -596,6 +1035,210 @@ func (m *MsgRegisterAccountResponse) MarshalToSizedBuffer(dAtA []byte) (int, err
 	return len(dAtA) - i, nil
 }
 
+func (m *MsgSetClassicalPolicy) Marshal() (dAtA []byte, err error) {
+	size := m.Size()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBuffer(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *MsgSetClassicalPolicy) MarshalTo(dAtA []byte) (int, error) {
+	size := m.Size()
+	return m.MarshalToSizedBuffer(dAtA[:size])
+}
+
+func (m *MsgSetClassicalPolicy) MarshalToSizedBuffer(dAtA []byte) (int, error) {
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	{
+		size, err := m.Policy.MarshalToSizedBuffer(dAtA[:i])
+		if err != nil {
+			return 0, err
+		}
+		i -= size
+		i = encodeVarintTx(dAtA, i, uint64(size))
+	}
+	i--
+	dAtA[i] = 0x12
+	if len(m.Authority) > 0 {
+		i -= len(m.Authority)
+		copy(dAtA[i:], m.Authority)
+		i = encodeVarintTx(dAtA, i, uint64(len(m.Authority)))
+		i--
+		dAtA[i] = 0xa
+	}
+	return len(dAtA) - i, nil
+}
+
+func (m *MsgSetClassicalPolicyResponse) Marshal() (dAtA []byte, err error) {
+	size := m.Size()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBuffer(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *MsgSetClassicalPolicyResponse) MarshalTo(dAtA []byte) (int, error) {
+	size := m.Size()
+	return m.MarshalToSizedBuffer(dAtA[:size])
+}
+
+func (m *MsgSetClassicalPolicyResponse) MarshalToSizedBuffer(dAtA []byte) (int, error) {
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	return len(dAtA) - i, nil
+}
+
+func (m *MsgUpdateGuardianSet) Marshal() (dAtA []byte, err error) {
+	size := m.Size()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBuffer(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *MsgUpdateGuardianSet) MarshalTo(dAtA []byte) (int, error) {
+	size := m.Size()
+	return m.MarshalToSizedBuffer(dAtA[:size])
+}
+
+func (m *MsgUpdateGuardianSet) MarshalToSizedBuffer(dAtA []byte) (int, error) {
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	{
+		size, err := m.GuardianSet.MarshalToSizedBuffer(dAtA[:i])
+		if err != nil {
+			return 0, err
+		}
+		i -= size
+		i = encodeVarintTx(dAtA, i, uint64(size))
+	}
+	i--
+	dAtA[i] = 0x12
+	if len(m.Authority) > 0 {
+		i -= len(m.Authority)
+		copy(dAtA[i:], m.Authority)
+		i = encodeVarintTx(dAtA, i, uint64(len(m.Authority)))
+		i--
+		dAtA[i] = 0xa
+	}
+	return len(dAtA) - i, nil
+}
+
+func (m *MsgUpdateGuardianSetResponse) Marshal() (dAtA []byte, err error) {
+	size := m.Size()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBuffer(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *MsgUpdateGuardianSetResponse) MarshalTo(dAtA []byte) (int, error) {
+	size := m.Size()
+	return m.MarshalToSizedBuffer(dAtA[:size])
+}
+
+func (m *MsgUpdateGuardianSetResponse) MarshalToSizedBuffer(dAtA []byte) (int, error) {
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	return len(dAtA) - i, nil
+}
+
+func (m *MsgGuardianApprove) Marshal() (dAtA []byte, err error) {
+	size := m.Size()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBuffer(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *MsgGuardianApprove) MarshalTo(dAtA []byte) (int, error) {
+	size := m.Size()
+	return m.MarshalToSizedBuffer(dAtA[:size])
+}
+
+func (m *MsgGuardianApprove) MarshalToSizedBuffer(dAtA []byte) (int, error) {
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	{
+		size, err := m.Target.MarshalToSizedBuffer(dAtA[:i])
+		if err != nil {
+			return 0, err
+		}
+		i -= size
+		i = encodeVarintTx(dAtA, i, uint64(size))
+	}
+	i--
+	dAtA[i] = 0x12
+	if len(m.Guardian) > 0 {
+		i -= len(m.Guardian)
+		copy(dAtA[i:], m.Guardian)
+		i = encodeVarintTx(dAtA, i, uint64(len(m.Guardian)))
+		i--
+		dAtA[i] = 0xa
+	}
+	return len(dAtA) - i, nil
+}
+
+func (m *MsgGuardianApproveResponse) Marshal() (dAtA []byte, err error) {
+	size := m.Size()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBuffer(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *MsgGuardianApproveResponse) MarshalTo(dAtA []byte) (int, error) {
+	size := m.Size()
+	return m.MarshalToSizedBuffer(dAtA[:size])
+}
+
+func (m *MsgGuardianApproveResponse) MarshalToSizedBuffer(dAtA []byte) (int, error) {
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	if m.MatchingApprovals != 0 {
+		i = encodeVarintTx(dAtA, i, uint64(m.MatchingApprovals))
+		i--
+		dAtA[i] = 0x10
+	}
+	if m.Applied {
+		i--
+		if m.Applied {
+			dAtA[i] = 1
+		} else {
+			dAtA[i] = 0
+		}
+		i--
+		dAtA[i] = 0x8
+	}
+	return len(dAtA) - i, nil
+}
+
 func encodeVarintTx(dAtA []byte, offset int, v uint64) int {
 	offset -= sovTx(v)
 	base := offset
@@ -676,6 +1319,84 @@ func (m *MsgRegisterAccountResponse) Size() (n int) {
 	l = len(m.Data)
 	if l > 0 {
 		n += 1 + l + sovTx(uint64(l))
+	}
+	return n
+}
+
+func (m *MsgSetClassicalPolicy) Size() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	l = len(m.Authority)
+	if l > 0 {
+		n += 1 + l + sovTx(uint64(l))
+	}
+	l = m.Policy.Size()
+	n += 1 + l + sovTx(uint64(l))
+	return n
+}
+
+func (m *MsgSetClassicalPolicyResponse) Size() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	return n
+}
+
+func (m *MsgUpdateGuardianSet) Size() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	l = len(m.Authority)
+	if l > 0 {
+		n += 1 + l + sovTx(uint64(l))
+	}
+	l = m.GuardianSet.Size()
+	n += 1 + l + sovTx(uint64(l))
+	return n
+}
+
+func (m *MsgUpdateGuardianSetResponse) Size() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	return n
+}
+
+func (m *MsgGuardianApprove) Size() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	l = len(m.Guardian)
+	if l > 0 {
+		n += 1 + l + sovTx(uint64(l))
+	}
+	l = m.Target.Size()
+	n += 1 + l + sovTx(uint64(l))
+	return n
+}
+
+func (m *MsgGuardianApproveResponse) Size() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	if m.Applied {
+		n += 2
+	}
+	if m.MatchingApprovals != 0 {
+		n += 1 + sovTx(uint64(m.MatchingApprovals))
 	}
 	return n
 }
@@ -1152,6 +1873,540 @@ func (m *MsgRegisterAccountResponse) Unmarshal(dAtA []byte) error {
 				m.Data = []byte{}
 			}
 			iNdEx = postIndex
+		default:
+			iNdEx = preIndex
+			skippy, err := skipTx(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return ErrInvalidLengthTx
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+func (m *MsgSetClassicalPolicy) Unmarshal(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		for shift := uint(0); ; shift += 7 {
+			if shift >= 64 {
+				return ErrIntOverflowTx
+			}
+			if iNdEx >= l {
+				return io.ErrUnexpectedEOF
+			}
+			b := dAtA[iNdEx]
+			iNdEx++
+			wire |= uint64(b&0x7F) << shift
+			if b < 0x80 {
+				break
+			}
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: MsgSetClassicalPolicy: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: MsgSetClassicalPolicy: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Authority", wireType)
+			}
+			var stringLen uint64
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowTx
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				stringLen |= uint64(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			intStringLen := int(stringLen)
+			if intStringLen < 0 {
+				return ErrInvalidLengthTx
+			}
+			postIndex := iNdEx + intStringLen
+			if postIndex < 0 {
+				return ErrInvalidLengthTx
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.Authority = string(dAtA[iNdEx:postIndex])
+			iNdEx = postIndex
+		case 2:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Policy", wireType)
+			}
+			var msglen int
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowTx
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				msglen |= int(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			if msglen < 0 {
+				return ErrInvalidLengthTx
+			}
+			postIndex := iNdEx + msglen
+			if postIndex < 0 {
+				return ErrInvalidLengthTx
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			if err := m.Policy.Unmarshal(dAtA[iNdEx:postIndex]); err != nil {
+				return err
+			}
+			iNdEx = postIndex
+		default:
+			iNdEx = preIndex
+			skippy, err := skipTx(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return ErrInvalidLengthTx
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+func (m *MsgSetClassicalPolicyResponse) Unmarshal(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		for shift := uint(0); ; shift += 7 {
+			if shift >= 64 {
+				return ErrIntOverflowTx
+			}
+			if iNdEx >= l {
+				return io.ErrUnexpectedEOF
+			}
+			b := dAtA[iNdEx]
+			iNdEx++
+			wire |= uint64(b&0x7F) << shift
+			if b < 0x80 {
+				break
+			}
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: MsgSetClassicalPolicyResponse: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: MsgSetClassicalPolicyResponse: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		default:
+			iNdEx = preIndex
+			skippy, err := skipTx(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return ErrInvalidLengthTx
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+func (m *MsgUpdateGuardianSet) Unmarshal(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		for shift := uint(0); ; shift += 7 {
+			if shift >= 64 {
+				return ErrIntOverflowTx
+			}
+			if iNdEx >= l {
+				return io.ErrUnexpectedEOF
+			}
+			b := dAtA[iNdEx]
+			iNdEx++
+			wire |= uint64(b&0x7F) << shift
+			if b < 0x80 {
+				break
+			}
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: MsgUpdateGuardianSet: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: MsgUpdateGuardianSet: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Authority", wireType)
+			}
+			var stringLen uint64
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowTx
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				stringLen |= uint64(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			intStringLen := int(stringLen)
+			if intStringLen < 0 {
+				return ErrInvalidLengthTx
+			}
+			postIndex := iNdEx + intStringLen
+			if postIndex < 0 {
+				return ErrInvalidLengthTx
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.Authority = string(dAtA[iNdEx:postIndex])
+			iNdEx = postIndex
+		case 2:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field GuardianSet", wireType)
+			}
+			var msglen int
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowTx
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				msglen |= int(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			if msglen < 0 {
+				return ErrInvalidLengthTx
+			}
+			postIndex := iNdEx + msglen
+			if postIndex < 0 {
+				return ErrInvalidLengthTx
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			if err := m.GuardianSet.Unmarshal(dAtA[iNdEx:postIndex]); err != nil {
+				return err
+			}
+			iNdEx = postIndex
+		default:
+			iNdEx = preIndex
+			skippy, err := skipTx(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return ErrInvalidLengthTx
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+func (m *MsgUpdateGuardianSetResponse) Unmarshal(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		for shift := uint(0); ; shift += 7 {
+			if shift >= 64 {
+				return ErrIntOverflowTx
+			}
+			if iNdEx >= l {
+				return io.ErrUnexpectedEOF
+			}
+			b := dAtA[iNdEx]
+			iNdEx++
+			wire |= uint64(b&0x7F) << shift
+			if b < 0x80 {
+				break
+			}
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: MsgUpdateGuardianSetResponse: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: MsgUpdateGuardianSetResponse: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		default:
+			iNdEx = preIndex
+			skippy, err := skipTx(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return ErrInvalidLengthTx
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+func (m *MsgGuardianApprove) Unmarshal(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		for shift := uint(0); ; shift += 7 {
+			if shift >= 64 {
+				return ErrIntOverflowTx
+			}
+			if iNdEx >= l {
+				return io.ErrUnexpectedEOF
+			}
+			b := dAtA[iNdEx]
+			iNdEx++
+			wire |= uint64(b&0x7F) << shift
+			if b < 0x80 {
+				break
+			}
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: MsgGuardianApprove: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: MsgGuardianApprove: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Guardian", wireType)
+			}
+			var stringLen uint64
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowTx
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				stringLen |= uint64(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			intStringLen := int(stringLen)
+			if intStringLen < 0 {
+				return ErrInvalidLengthTx
+			}
+			postIndex := iNdEx + intStringLen
+			if postIndex < 0 {
+				return ErrInvalidLengthTx
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.Guardian = string(dAtA[iNdEx:postIndex])
+			iNdEx = postIndex
+		case 2:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Target", wireType)
+			}
+			var msglen int
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowTx
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				msglen |= int(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			if msglen < 0 {
+				return ErrInvalidLengthTx
+			}
+			postIndex := iNdEx + msglen
+			if postIndex < 0 {
+				return ErrInvalidLengthTx
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			if err := m.Target.Unmarshal(dAtA[iNdEx:postIndex]); err != nil {
+				return err
+			}
+			iNdEx = postIndex
+		default:
+			iNdEx = preIndex
+			skippy, err := skipTx(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return ErrInvalidLengthTx
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+func (m *MsgGuardianApproveResponse) Unmarshal(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		for shift := uint(0); ; shift += 7 {
+			if shift >= 64 {
+				return ErrIntOverflowTx
+			}
+			if iNdEx >= l {
+				return io.ErrUnexpectedEOF
+			}
+			b := dAtA[iNdEx]
+			iNdEx++
+			wire |= uint64(b&0x7F) << shift
+			if b < 0x80 {
+				break
+			}
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: MsgGuardianApproveResponse: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: MsgGuardianApproveResponse: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Applied", wireType)
+			}
+			var v int
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowTx
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				v |= int(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			m.Applied = bool(v != 0)
+		case 2:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field MatchingApprovals", wireType)
+			}
+			m.MatchingApprovals = 0
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowTx
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				m.MatchingApprovals |= uint32(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
 		default:
 			iNdEx = preIndex
 			skippy, err := skipTx(dAtA[iNdEx:])

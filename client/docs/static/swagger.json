@@ -22192,6 +22192,372 @@
         ]
       }
     },
+    "/abstractaccount/v1/accounts_by_authenticator": {
+      "get": {
+        "summary": "AccountsByAuthenticator returns the accounts that hold an authenticator,\nwith the id each holds it under.",
+        "operationId": "AccountsByAuthenticator",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "accounts": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "address": {
+                        "type": "string",
+                        "description": "address is the account's address."
+                      },
+                      "authenticatorId": {
+                        "type": "integer",
+                        "format": "int64",
+                        "description": "authenticator_id is the authenticator's id in the account contract."
+                      }
+                    },
+                    "description": "AccountAuthenticatorRef names one authenticator of one account."
+                  },
+                  "description": "accounts are the accounts holding the authenticator."
+                },
+                "indexComplete": {
+                  "type": "boolean",
+                  "description": "index_complete reports whether every existing account has been indexed.\nWhile it is false, accounts not yet visited by the sweep are missing."
+                },
+                "pagination": {
+                  "description": "pagination defines the pagination in the response.",
+                  "type": "object",
+                  "properties": {
+                    "nextKey": {
+                      "type": "string",
+                      "format": "byte",
+                      "description": "next_key is the key to be passed to PageRequest.key to\nquery the next page most efficiently. It will be empty if\nthere are no more results."
+                    },
+                    "total": {
+                      "type": "string",
+                      "format": "uint64",
+                      "title": "total is total number of results available if PageRequest.count_total\nwas set, its value is undefined otherwise"
+                    }
+                  }
+                }
+              },
+              "description": "QueryAccountsByAuthenticatorResponse is the response type for the\nQuery/AccountsByAuthenticator RPC method."
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "integer",
+                  "format": "int32"
+                },
+                "message": {
+                  "type": "string"
+                },
+                "details": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "@type": {
+                        "type": "string"
+                      }
+                    },
+                    "additionalProperties": {}
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "authenticator",
+            "description": "authenticator is the authenticator as the account contract stores it, for\nexample {\"Secp256K1\":{\"pubkey\":\"<base64>\"}}, or for a passkey the lookup\nform {\"Passkey\":{\"credential_id\":\"<base64url>\"}}.",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "format": "byte"
+          },
+          {
+            "name": "pagination.key",
+            "description": "key is a value returned in PageResponse.next_key to begin\nquerying the next page most efficiently. Only one of offset or key\nshould be set.",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "format": "byte"
+          },
+          {
+            "name": "pagination.offset",
+            "description": "offset is a numeric offset that can be used when key is unavailable.\nIt is less efficient than using key. Only one of offset or key should\nbe set.",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "format": "uint64"
+          },
+          {
+            "name": "pagination.limit",
+            "description": "limit is the total number of results to be returned in the result page.\nIf left empty it will default to a value to be set by each app.",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "format": "uint64"
+          },
+          {
+            "name": "pagination.countTotal",
+            "description": "count_total is set to true  to indicate that the result set should include\na count of the total number of items available for pagination in UIs.\ncount_total is only respected when offset is used. It is ignored when key\nis set.",
+            "in": "query",
+            "required": false,
+            "type": "boolean"
+          },
+          {
+            "name": "pagination.reverse",
+            "description": "reverse is set to true if results are to be returned in the descending order.",
+            "in": "query",
+            "required": false,
+            "type": "boolean"
+          }
+        ],
+        "tags": [
+          "AbstractAccount"
+        ]
+      }
+    },
+    "/abstractaccount/v1/authenticator_index_status": {
+      "get": {
+        "summary": "AuthenticatorIndexStatus returns the progress of the sweep that indexes\nthe authenticators of existing accounts.",
+        "operationId": "AuthenticatorIndexStatus",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "state": {
+                  "description": "state is the progress of the index sweep.",
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "description": "status is where the sweep is.",
+                      "type": "string",
+                      "enum": [
+                        "STATUS_UNSPECIFIED",
+                        "STATUS_RUNNING",
+                        "STATUS_COMPLETE"
+                      ],
+                      "default": "STATUS_UNSPECIFIED"
+                    },
+                    "cursor": {
+                      "type": "string",
+                      "format": "byte",
+                      "description": "cursor is the last x/auth account address visited."
+                    },
+                    "visited": {
+                      "type": "string",
+                      "format": "uint64",
+                      "description": "visited counts the x/auth accounts visited."
+                    },
+                    "indexedAccounts": {
+                      "type": "string",
+                      "format": "uint64",
+                      "description": "indexed_accounts counts the abstract accounts indexed."
+                    },
+                    "startedHeight": {
+                      "type": "string",
+                      "format": "int64",
+                      "description": "started_height is the block height the sweep started at."
+                    },
+                    "completedHeight": {
+                      "type": "string",
+                      "format": "int64",
+                      "description": "completed_height is the block height the sweep completed at."
+                    }
+                  }
+                }
+              },
+              "description": "QueryAuthenticatorIndexStatusResponse is the response type for the\nQuery/AuthenticatorIndexStatus RPC method."
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "integer",
+                  "format": "int32"
+                },
+                "message": {
+                  "type": "string"
+                },
+                "details": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "@type": {
+                        "type": "string"
+                      }
+                    },
+                    "additionalProperties": {}
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "AbstractAccount"
+        ]
+      }
+    },
+    "/abstractaccount/v1/classical_policy": {
+      "get": {
+        "summary": "ClassicalPolicy returns the classical signature policy, the guardian set\nand the pending guardian approvals.",
+        "operationId": "ClassicalPolicy",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "policy": {
+                  "description": "policy is the current classical signature policy.",
+                  "type": "object",
+                  "properties": {
+                    "smartAccounts": {
+                      "description": "smart_accounts applies to AbstractAccount signers.",
+                      "type": "string",
+                      "enum": [
+                        "CLASSICAL_MODE_UNSPECIFIED",
+                        "CLASSICAL_MODE_ALLOWED",
+                        "CLASSICAL_MODE_ENROLL_ONLY",
+                        "CLASSICAL_MODE_FROZEN"
+                      ],
+                      "default": "CLASSICAL_MODE_UNSPECIFIED"
+                    },
+                    "baseAccounts": {
+                      "description": "base_accounts applies to every other signer.",
+                      "type": "string",
+                      "enum": [
+                        "CLASSICAL_MODE_UNSPECIFIED",
+                        "CLASSICAL_MODE_ALLOWED",
+                        "CLASSICAL_MODE_ENROLL_ONLY",
+                        "CLASSICAL_MODE_FROZEN"
+                      ],
+                      "default": "CLASSICAL_MODE_UNSPECIFIED"
+                    }
+                  }
+                },
+                "guardianSet": {
+                  "description": "guardian_set is the current guardian set.",
+                  "type": "object",
+                  "properties": {
+                    "guardians": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "guardians are bech32 addresses, unique and sorted ascending. Empty means\nno guardians."
+                    },
+                    "threshold": {
+                      "type": "integer",
+                      "format": "int64",
+                      "description": "threshold is the number of matching approvals that applies a target."
+                    },
+                    "approvalTtl": {
+                      "type": "string",
+                      "description": "approval_ttl is how long an approval counts after it was submitted."
+                    }
+                  }
+                },
+                "approvals": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "guardian": {
+                        "type": "string",
+                        "description": "guardian is the approving guardian's address."
+                      },
+                      "target": {
+                        "description": "target is the policy the guardian approves.",
+                        "type": "object",
+                        "properties": {
+                          "smartAccounts": {
+                            "description": "smart_accounts applies to AbstractAccount signers.",
+                            "type": "string",
+                            "enum": [
+                              "CLASSICAL_MODE_UNSPECIFIED",
+                              "CLASSICAL_MODE_ALLOWED",
+                              "CLASSICAL_MODE_ENROLL_ONLY",
+                              "CLASSICAL_MODE_FROZEN"
+                            ],
+                            "default": "CLASSICAL_MODE_UNSPECIFIED"
+                          },
+                          "baseAccounts": {
+                            "description": "base_accounts applies to every other signer.",
+                            "type": "string",
+                            "enum": [
+                              "CLASSICAL_MODE_UNSPECIFIED",
+                              "CLASSICAL_MODE_ALLOWED",
+                              "CLASSICAL_MODE_ENROLL_ONLY",
+                              "CLASSICAL_MODE_FROZEN"
+                            ],
+                            "default": "CLASSICAL_MODE_UNSPECIFIED"
+                          }
+                        }
+                      },
+                      "submittedAt": {
+                        "type": "string",
+                        "format": "date-time",
+                        "description": "submitted_at is the block time of the approval."
+                      }
+                    },
+                    "description": "GuardianApproval is one guardian's pending approval of a stricter policy."
+                  },
+                  "description": "approvals are the pending guardian approvals."
+                }
+              },
+              "description": "QueryClassicalPolicyResponse is the response type for the\nQuery/ClassicalPolicy RPC method."
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "integer",
+                  "format": "int32"
+                },
+                "message": {
+                  "type": "string"
+                },
+                "details": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "@type": {
+                        "type": "string"
+                      }
+                    },
+                    "additionalProperties": {}
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "AbstractAccount"
+        ]
+      }
+    },
     "/abstractaccount/v1/params": {
       "get": {
         "summary": "Params queries the module's parameters.",
@@ -42933,6 +43299,17 @@
       },
       "description": "QueryParamsResponse is the response type for the Query/Params RPC method."
     },
+    "xion.v1.PQSignatureAlgorithm": {
+      "type": "string",
+      "enum": [
+        "PQ_SIGNATURE_ALGORITHM_UNSPECIFIED",
+        "PQ_SIGNATURE_ALGORITHM_ML_DSA_65",
+        "PQ_SIGNATURE_ALGORITHM_SLH_DSA_SHA2_128S",
+        "PQ_SIGNATURE_ALGORITHM_SLH_DSA_SHAKE_128S"
+      ],
+      "default": "PQ_SIGNATURE_ALGORITHM_UNSPECIFIED",
+      "description": "PQSignatureAlgorithm selects the signature scheme for VerifyPQSignature.\n\n - PQ_SIGNATURE_ALGORITHM_UNSPECIFIED: PQ_SIGNATURE_ALGORITHM_UNSPECIFIED is rejected.\n - PQ_SIGNATURE_ALGORITHM_ML_DSA_65: PQ_SIGNATURE_ALGORITHM_ML_DSA_65 is ML-DSA-65 (FIPS 204), pure mode.\n - PQ_SIGNATURE_ALGORITHM_SLH_DSA_SHA2_128S: PQ_SIGNATURE_ALGORITHM_SLH_DSA_SHA2_128S is SLH-DSA-SHA2-128s (FIPS 205),\npure mode.\n - PQ_SIGNATURE_ALGORITHM_SLH_DSA_SHAKE_128S: PQ_SIGNATURE_ALGORITHM_SLH_DSA_SHAKE_128S is SLH-DSA-SHAKE-128s (FIPS 205),\npure mode."
+    },
     "xion.v1.QueryPlatformMinimumResponse": {
       "type": "object",
       "properties": {
@@ -42965,6 +43342,16 @@
         }
       },
       "title": "QueryPlatformPercentageResponse is the response type for querying platform\npercentage"
+    },
+    "xion.v1.QueryVerifyPQSignatureResponse": {
+      "type": "object",
+      "properties": {
+        "verified": {
+          "type": "boolean",
+          "description": "verified is true only if the signature is valid for the inputs."
+        }
+      },
+      "description": "QueryVerifyPQSignatureResponse is the response type for VerifyPQSignature."
     },
     "xion.v1.QueryWebAuthNVerifyAuthenticateResponse": {
       "type": "object",
@@ -43961,6 +44348,176 @@
       },
       "title": "VKeyWithID combines a verification key with its ID"
     },
+    "abstractaccount.v1.AccountAuthenticatorRef": {
+      "type": "object",
+      "properties": {
+        "address": {
+          "type": "string",
+          "description": "address is the account's address."
+        },
+        "authenticatorId": {
+          "type": "integer",
+          "format": "int64",
+          "description": "authenticator_id is the authenticator's id in the account contract."
+        }
+      },
+      "description": "AccountAuthenticatorRef names one authenticator of one account."
+    },
+    "abstractaccount.v1.AuthenticatorIndexState": {
+      "type": "object",
+      "properties": {
+        "status": {
+          "description": "status is where the sweep is.",
+          "type": "string",
+          "enum": [
+            "STATUS_UNSPECIFIED",
+            "STATUS_RUNNING",
+            "STATUS_COMPLETE"
+          ],
+          "default": "STATUS_UNSPECIFIED"
+        },
+        "cursor": {
+          "type": "string",
+          "format": "byte",
+          "description": "cursor is the last x/auth account address visited."
+        },
+        "visited": {
+          "type": "string",
+          "format": "uint64",
+          "description": "visited counts the x/auth accounts visited."
+        },
+        "indexedAccounts": {
+          "type": "string",
+          "format": "uint64",
+          "description": "indexed_accounts counts the abstract accounts indexed."
+        },
+        "startedHeight": {
+          "type": "string",
+          "format": "int64",
+          "description": "started_height is the block height the sweep started at."
+        },
+        "completedHeight": {
+          "type": "string",
+          "format": "int64",
+          "description": "completed_height is the block height the sweep completed at."
+        }
+      },
+      "description": "AuthenticatorIndexState is the progress of the sweep that builds the\nauthenticator to account index from the existing accounts."
+    },
+    "abstractaccount.v1.AuthenticatorIndexState.Status": {
+      "type": "string",
+      "enum": [
+        "STATUS_UNSPECIFIED",
+        "STATUS_RUNNING",
+        "STATUS_COMPLETE"
+      ],
+      "default": "STATUS_UNSPECIFIED",
+      "description": "Status is where the sweep is.\n\n - STATUS_UNSPECIFIED: STATUS_UNSPECIFIED means no sweep was ever started.\n - STATUS_RUNNING: STATUS_RUNNING means the sweep visits more accounts at each block end.\n - STATUS_COMPLETE: STATUS_COMPLETE means every account that existed when the sweep started\nhas been visited."
+    },
+    "abstractaccount.v1.ClassicalMode": {
+      "type": "string",
+      "enum": [
+        "CLASSICAL_MODE_UNSPECIFIED",
+        "CLASSICAL_MODE_ALLOWED",
+        "CLASSICAL_MODE_ENROLL_ONLY",
+        "CLASSICAL_MODE_FROZEN"
+      ],
+      "default": "CLASSICAL_MODE_UNSPECIFIED",
+      "description": "ClassicalMode is how the chain treats signatures that rest on elliptic\ncurves, RSA or pairings. Numeric order is strictness order.\n\n - CLASSICAL_MODE_UNSPECIFIED: CLASSICAL_MODE_UNSPECIFIED is never valid in stored state.\n - CLASSICAL_MODE_ALLOWED: CLASSICAL_MODE_ALLOWED accepts classical signatures.\n - CLASSICAL_MODE_ENROLL_ONLY: CLASSICAL_MODE_ENROLL_ONLY is reserved: a classical signature may only\nenroll a post-quantum key. It cannot be set until enrollment exists.\n - CLASSICAL_MODE_FROZEN: CLASSICAL_MODE_FROZEN rejects every classical signature."
+    },
+    "abstractaccount.v1.ClassicalPolicy": {
+      "type": "object",
+      "properties": {
+        "smartAccounts": {
+          "description": "smart_accounts applies to AbstractAccount signers.",
+          "type": "string",
+          "enum": [
+            "CLASSICAL_MODE_UNSPECIFIED",
+            "CLASSICAL_MODE_ALLOWED",
+            "CLASSICAL_MODE_ENROLL_ONLY",
+            "CLASSICAL_MODE_FROZEN"
+          ],
+          "default": "CLASSICAL_MODE_UNSPECIFIED"
+        },
+        "baseAccounts": {
+          "description": "base_accounts applies to every other signer.",
+          "type": "string",
+          "enum": [
+            "CLASSICAL_MODE_UNSPECIFIED",
+            "CLASSICAL_MODE_ALLOWED",
+            "CLASSICAL_MODE_ENROLL_ONLY",
+            "CLASSICAL_MODE_FROZEN"
+          ],
+          "default": "CLASSICAL_MODE_UNSPECIFIED"
+        }
+      },
+      "description": "ClassicalPolicy holds the classical mode for each account class."
+    },
+    "abstractaccount.v1.GuardianApproval": {
+      "type": "object",
+      "properties": {
+        "guardian": {
+          "type": "string",
+          "description": "guardian is the approving guardian's address."
+        },
+        "target": {
+          "description": "target is the policy the guardian approves.",
+          "type": "object",
+          "properties": {
+            "smartAccounts": {
+              "description": "smart_accounts applies to AbstractAccount signers.",
+              "type": "string",
+              "enum": [
+                "CLASSICAL_MODE_UNSPECIFIED",
+                "CLASSICAL_MODE_ALLOWED",
+                "CLASSICAL_MODE_ENROLL_ONLY",
+                "CLASSICAL_MODE_FROZEN"
+              ],
+              "default": "CLASSICAL_MODE_UNSPECIFIED"
+            },
+            "baseAccounts": {
+              "description": "base_accounts applies to every other signer.",
+              "type": "string",
+              "enum": [
+                "CLASSICAL_MODE_UNSPECIFIED",
+                "CLASSICAL_MODE_ALLOWED",
+                "CLASSICAL_MODE_ENROLL_ONLY",
+                "CLASSICAL_MODE_FROZEN"
+              ],
+              "default": "CLASSICAL_MODE_UNSPECIFIED"
+            }
+          }
+        },
+        "submittedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "submitted_at is the block time of the approval."
+        }
+      },
+      "description": "GuardianApproval is one guardian's pending approval of a stricter policy."
+    },
+    "abstractaccount.v1.GuardianSet": {
+      "type": "object",
+      "properties": {
+        "guardians": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "guardians are bech32 addresses, unique and sorted ascending. Empty means\nno guardians."
+        },
+        "threshold": {
+          "type": "integer",
+          "format": "int64",
+          "description": "threshold is the number of matching approvals that applies a target."
+        },
+        "approvalTtl": {
+          "type": "string",
+          "description": "approval_ttl is how long an approval counts after it was submitted."
+        }
+      },
+      "description": "GuardianSet is the set of accounts that can tighten the classical policy."
+    },
     "abstractaccount.v1.Params": {
       "type": "object",
       "properties": {
@@ -44011,6 +44568,201 @@
         }
       },
       "description": "QueryAccountAddressResponse contains the stable address and whether an\nAbstractAccount is already registered for the namespace."
+    },
+    "abstractaccount.v1.QueryAccountsByAuthenticatorResponse": {
+      "type": "object",
+      "properties": {
+        "accounts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "address": {
+                "type": "string",
+                "description": "address is the account's address."
+              },
+              "authenticatorId": {
+                "type": "integer",
+                "format": "int64",
+                "description": "authenticator_id is the authenticator's id in the account contract."
+              }
+            },
+            "description": "AccountAuthenticatorRef names one authenticator of one account."
+          },
+          "description": "accounts are the accounts holding the authenticator."
+        },
+        "indexComplete": {
+          "type": "boolean",
+          "description": "index_complete reports whether every existing account has been indexed.\nWhile it is false, accounts not yet visited by the sweep are missing."
+        },
+        "pagination": {
+          "description": "pagination defines the pagination in the response.",
+          "type": "object",
+          "properties": {
+            "nextKey": {
+              "type": "string",
+              "format": "byte",
+              "description": "next_key is the key to be passed to PageRequest.key to\nquery the next page most efficiently. It will be empty if\nthere are no more results."
+            },
+            "total": {
+              "type": "string",
+              "format": "uint64",
+              "title": "total is total number of results available if PageRequest.count_total\nwas set, its value is undefined otherwise"
+            }
+          }
+        }
+      },
+      "description": "QueryAccountsByAuthenticatorResponse is the response type for the\nQuery/AccountsByAuthenticator RPC method."
+    },
+    "abstractaccount.v1.QueryAuthenticatorIndexStatusResponse": {
+      "type": "object",
+      "properties": {
+        "state": {
+          "description": "state is the progress of the index sweep.",
+          "type": "object",
+          "properties": {
+            "status": {
+              "description": "status is where the sweep is.",
+              "type": "string",
+              "enum": [
+                "STATUS_UNSPECIFIED",
+                "STATUS_RUNNING",
+                "STATUS_COMPLETE"
+              ],
+              "default": "STATUS_UNSPECIFIED"
+            },
+            "cursor": {
+              "type": "string",
+              "format": "byte",
+              "description": "cursor is the last x/auth account address visited."
+            },
+            "visited": {
+              "type": "string",
+              "format": "uint64",
+              "description": "visited counts the x/auth accounts visited."
+            },
+            "indexedAccounts": {
+              "type": "string",
+              "format": "uint64",
+              "description": "indexed_accounts counts the abstract accounts indexed."
+            },
+            "startedHeight": {
+              "type": "string",
+              "format": "int64",
+              "description": "started_height is the block height the sweep started at."
+            },
+            "completedHeight": {
+              "type": "string",
+              "format": "int64",
+              "description": "completed_height is the block height the sweep completed at."
+            }
+          }
+        }
+      },
+      "description": "QueryAuthenticatorIndexStatusResponse is the response type for the\nQuery/AuthenticatorIndexStatus RPC method."
+    },
+    "abstractaccount.v1.QueryClassicalPolicyResponse": {
+      "type": "object",
+      "properties": {
+        "policy": {
+          "description": "policy is the current classical signature policy.",
+          "type": "object",
+          "properties": {
+            "smartAccounts": {
+              "description": "smart_accounts applies to AbstractAccount signers.",
+              "type": "string",
+              "enum": [
+                "CLASSICAL_MODE_UNSPECIFIED",
+                "CLASSICAL_MODE_ALLOWED",
+                "CLASSICAL_MODE_ENROLL_ONLY",
+                "CLASSICAL_MODE_FROZEN"
+              ],
+              "default": "CLASSICAL_MODE_UNSPECIFIED"
+            },
+            "baseAccounts": {
+              "description": "base_accounts applies to every other signer.",
+              "type": "string",
+              "enum": [
+                "CLASSICAL_MODE_UNSPECIFIED",
+                "CLASSICAL_MODE_ALLOWED",
+                "CLASSICAL_MODE_ENROLL_ONLY",
+                "CLASSICAL_MODE_FROZEN"
+              ],
+              "default": "CLASSICAL_MODE_UNSPECIFIED"
+            }
+          }
+        },
+        "guardianSet": {
+          "description": "guardian_set is the current guardian set.",
+          "type": "object",
+          "properties": {
+            "guardians": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "guardians are bech32 addresses, unique and sorted ascending. Empty means\nno guardians."
+            },
+            "threshold": {
+              "type": "integer",
+              "format": "int64",
+              "description": "threshold is the number of matching approvals that applies a target."
+            },
+            "approvalTtl": {
+              "type": "string",
+              "description": "approval_ttl is how long an approval counts after it was submitted."
+            }
+          }
+        },
+        "approvals": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "guardian": {
+                "type": "string",
+                "description": "guardian is the approving guardian's address."
+              },
+              "target": {
+                "description": "target is the policy the guardian approves.",
+                "type": "object",
+                "properties": {
+                  "smartAccounts": {
+                    "description": "smart_accounts applies to AbstractAccount signers.",
+                    "type": "string",
+                    "enum": [
+                      "CLASSICAL_MODE_UNSPECIFIED",
+                      "CLASSICAL_MODE_ALLOWED",
+                      "CLASSICAL_MODE_ENROLL_ONLY",
+                      "CLASSICAL_MODE_FROZEN"
+                    ],
+                    "default": "CLASSICAL_MODE_UNSPECIFIED"
+                  },
+                  "baseAccounts": {
+                    "description": "base_accounts applies to every other signer.",
+                    "type": "string",
+                    "enum": [
+                      "CLASSICAL_MODE_UNSPECIFIED",
+                      "CLASSICAL_MODE_ALLOWED",
+                      "CLASSICAL_MODE_ENROLL_ONLY",
+                      "CLASSICAL_MODE_FROZEN"
+                    ],
+                    "default": "CLASSICAL_MODE_UNSPECIFIED"
+                  }
+                }
+              },
+              "submittedAt": {
+                "type": "string",
+                "format": "date-time",
+                "description": "submitted_at is the block time of the approval."
+              }
+            },
+            "description": "GuardianApproval is one guardian's pending approval of a stricter policy."
+          },
+          "description": "approvals are the pending guardian approvals."
+        }
+      },
+      "description": "QueryClassicalPolicyResponse is the response type for the\nQuery/ClassicalPolicy RPC method."
     },
     "abstractaccount.v1.QueryParamsResponse": {
       "type": "object",

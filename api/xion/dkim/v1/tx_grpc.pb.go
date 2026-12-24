@@ -19,10 +19,11 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	Msg_AddDkimPubKeys_FullMethodName   = "/xion.dkim.v1.Msg/AddDkimPubKeys"
-	Msg_RemoveDkimPubKey_FullMethodName = "/xion.dkim.v1.Msg/RemoveDkimPubKey"
-	Msg_RevokeDkimPubKey_FullMethodName = "/xion.dkim.v1.Msg/RevokeDkimPubKey"
-	Msg_UpdateParams_FullMethodName     = "/xion.dkim.v1.Msg/UpdateParams"
+	Msg_AddDkimPubKeys_FullMethodName     = "/xion.dkim.v1.Msg/AddDkimPubKeys"
+	Msg_RemoveDkimPubKey_FullMethodName   = "/xion.dkim.v1.Msg/RemoveDkimPubKey"
+	Msg_RevokeDkimPubKey_FullMethodName   = "/xion.dkim.v1.Msg/RevokeDkimPubKey"
+	Msg_UnrevokeDkimPubKey_FullMethodName = "/xion.dkim.v1.Msg/UnrevokeDkimPubKey"
+	Msg_UpdateParams_FullMethodName       = "/xion.dkim.v1.Msg/UpdateParams"
 )
 
 // MsgClient is the client API for Msg service.
@@ -36,9 +37,13 @@ type MsgClient interface {
 	// RemoveDkimPubKey defines a message to remove a DKIM public key via
 	// governance
 	RemoveDkimPubKey(ctx context.Context, in *MsgRemoveDkimPubKey, opts ...grpc.CallOption) (*MsgRemoveDkimPubKeyResponse, error)
-	// RevokeDkimPubKey defines a message to remove a DKIM public key without
-	// governance, by submitting the compromised privkey
+	// RevokeDkimPubKey defines a governance operation that revokes every DKIM
+	// public key for a domain matching the submitted private key, and records
+	// the key so it cannot be registered again.
 	RevokeDkimPubKey(ctx context.Context, in *MsgRevokeDkimPubKey, opts ...grpc.CallOption) (*MsgRevokeDkimPubKeyResponse, error)
+	// UnrevokeDkimPubKey defines a governance operation that removes a key from
+	// the revoked set so it can be registered again with AddDkimPubKeys.
+	UnrevokeDkimPubKey(ctx context.Context, in *MsgUnrevokeDkimPubKey, opts ...grpc.CallOption) (*MsgUnrevokeDkimPubKeyResponse, error)
 	// UpdateParams defines a governance operation for updating the parameters.
 	//
 	// Since: cosmos-sdk 0.47
@@ -83,6 +88,16 @@ func (c *msgClient) RevokeDkimPubKey(ctx context.Context, in *MsgRevokeDkimPubKe
 	return out, nil
 }
 
+func (c *msgClient) UnrevokeDkimPubKey(ctx context.Context, in *MsgUnrevokeDkimPubKey, opts ...grpc.CallOption) (*MsgUnrevokeDkimPubKeyResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(MsgUnrevokeDkimPubKeyResponse)
+	err := c.cc.Invoke(ctx, Msg_UnrevokeDkimPubKey_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *msgClient) UpdateParams(ctx context.Context, in *MsgUpdateParams, opts ...grpc.CallOption) (*MsgUpdateParamsResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(MsgUpdateParamsResponse)
@@ -104,9 +119,13 @@ type MsgServer interface {
 	// RemoveDkimPubKey defines a message to remove a DKIM public key via
 	// governance
 	RemoveDkimPubKey(context.Context, *MsgRemoveDkimPubKey) (*MsgRemoveDkimPubKeyResponse, error)
-	// RevokeDkimPubKey defines a message to remove a DKIM public key without
-	// governance, by submitting the compromised privkey
+	// RevokeDkimPubKey defines a governance operation that revokes every DKIM
+	// public key for a domain matching the submitted private key, and records
+	// the key so it cannot be registered again.
 	RevokeDkimPubKey(context.Context, *MsgRevokeDkimPubKey) (*MsgRevokeDkimPubKeyResponse, error)
+	// UnrevokeDkimPubKey defines a governance operation that removes a key from
+	// the revoked set so it can be registered again with AddDkimPubKeys.
+	UnrevokeDkimPubKey(context.Context, *MsgUnrevokeDkimPubKey) (*MsgUnrevokeDkimPubKeyResponse, error)
 	// UpdateParams defines a governance operation for updating the parameters.
 	//
 	// Since: cosmos-sdk 0.47
@@ -129,6 +148,9 @@ func (UnimplementedMsgServer) RemoveDkimPubKey(context.Context, *MsgRemoveDkimPu
 }
 func (UnimplementedMsgServer) RevokeDkimPubKey(context.Context, *MsgRevokeDkimPubKey) (*MsgRevokeDkimPubKeyResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method RevokeDkimPubKey not implemented")
+}
+func (UnimplementedMsgServer) UnrevokeDkimPubKey(context.Context, *MsgUnrevokeDkimPubKey) (*MsgUnrevokeDkimPubKeyResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method UnrevokeDkimPubKey not implemented")
 }
 func (UnimplementedMsgServer) UpdateParams(context.Context, *MsgUpdateParams) (*MsgUpdateParamsResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method UpdateParams not implemented")
@@ -208,6 +230,24 @@ func _Msg_RevokeDkimPubKey_Handler(srv interface{}, ctx context.Context, dec fun
 	return interceptor(ctx, in, info, handler)
 }
 
+func _Msg_UnrevokeDkimPubKey_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(MsgUnrevokeDkimPubKey)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(MsgServer).UnrevokeDkimPubKey(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Msg_UnrevokeDkimPubKey_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(MsgServer).UnrevokeDkimPubKey(ctx, req.(*MsgUnrevokeDkimPubKey))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _Msg_UpdateParams_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(MsgUpdateParams)
 	if err := dec(in); err != nil {
@@ -244,6 +284,10 @@ var Msg_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "RevokeDkimPubKey",
 			Handler:    _Msg_RevokeDkimPubKey_Handler,
+		},
+		{
+			MethodName: "UnrevokeDkimPubKey",
+			Handler:    _Msg_UnrevokeDkimPubKey_Handler,
 		},
 		{
 			MethodName: "UpdateParams",
