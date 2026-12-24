@@ -25,6 +25,7 @@ func GetQueryCmd() *cobra.Command {
 		classicalPolicyCmd(),
 		accountsByAuthenticatorCmd(),
 		authenticatorIndexStatusCmd(),
+		accountKeysCmd(),
 	)
 
 	return cmd

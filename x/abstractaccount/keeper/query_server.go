@@ -7,6 +7,7 @@ import (
 
 	"github.com/cosmos/cosmos-sdk/store/v2/prefix"
 	sdk "github.com/cosmos/cosmos-sdk/types"
+	sdkerrors "github.com/cosmos/cosmos-sdk/types/errors"
 	"github.com/cosmos/cosmos-sdk/types/query"
 
 	"github.com/burnt-labs/xion/x/abstractaccount/authenticator"
@@ -115,4 +116,17 @@ func (qs queryServer) AuthenticatorIndexStatus(
 ) (*types.QueryAuthenticatorIndexStatusResponse, error) {
 	ctx := sdk.UnwrapSDKContext(goCtx)
 	return &types.QueryAuthenticatorIndexStatusResponse{State: qs.k.GetAuthenticatorIndexState(ctx)}, nil
+}
+
+// AccountKeys returns the post-quantum keys registered for a regular account.
+func (qs queryServer) AccountKeys(goCtx context.Context, req *types.QueryAccountKeysRequest) (*types.QueryAccountKeysResponse, error) {
+	addr, err := sdk.AccAddressFromBech32(req.Address)
+	if err != nil {
+		return nil, sdkerrors.ErrInvalidAddress.Wrap(err.Error())
+	}
+	keys, found := qs.k.GetAccountKeys(sdk.UnwrapSDKContext(goCtx), addr)
+	if !found {
+		return nil, sdkerrors.ErrNotFound.Wrapf("no keys registered for %s", req.Address)
+	}
+	return &types.QueryAccountKeysResponse{AccountKeys: keys}, nil
 }

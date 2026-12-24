@@ -22192,6 +22192,102 @@
         ]
       }
     },
+    "/abstractaccount/v1/account_keys/{address}": {
+      "get": {
+        "summary": "AccountKeys returns the post-quantum keys registered for a regular\naccount. It returns NotFound when there are none.",
+        "operationId": "AccountKeys",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "accountKeys": {
+                  "description": "account_keys are the account's registered keys.",
+                  "type": "object",
+                  "properties": {
+                    "address": {
+                      "type": "string",
+                      "description": "address is the account's address."
+                    },
+                    "threshold": {
+                      "type": "integer",
+                      "format": "int64",
+                      "description": "threshold is the number of keys that must sign."
+                    },
+                    "keys": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "scheme": {
+                            "description": "scheme is the key's signature scheme.",
+                            "type": "string",
+                            "enum": [
+                              "KEY_SCHEME_UNSPECIFIED",
+                              "KEY_SCHEME_ML_DSA_65",
+                              "KEY_SCHEME_ML_DSA_87"
+                            ],
+                            "default": "KEY_SCHEME_UNSPECIFIED"
+                          },
+                          "key": {
+                            "type": "string",
+                            "format": "byte",
+                            "description": "key is the FIPS 204 encoded public key."
+                          }
+                        },
+                        "description": "AccountKey is one post-quantum public key with its parameter set."
+                      },
+                      "description": "keys are the registered keys. Signatures follow this order."
+                    }
+                  }
+                }
+              },
+              "description": "QueryAccountKeysResponse is the response type for the Query/AccountKeys RPC\nmethod."
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "integer",
+                  "format": "int32"
+                },
+                "message": {
+                  "type": "string"
+                },
+                "details": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "@type": {
+                        "type": "string"
+                      }
+                    },
+                    "additionalProperties": {}
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "address",
+            "description": "address is the account's address.",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "AbstractAccount"
+        ]
+      }
+    },
     "/abstractaccount/v1/accounts_by_authenticator": {
       "get": {
         "summary": "AccountsByAuthenticator returns the accounts that hold an authenticator,\nwith the id each holds it under.",
@@ -44363,6 +44459,67 @@
       },
       "description": "AccountAuthenticatorRef names one authenticator of one account."
     },
+    "abstractaccount.v1.AccountKey": {
+      "type": "object",
+      "properties": {
+        "scheme": {
+          "description": "scheme is the key's signature scheme.",
+          "type": "string",
+          "enum": [
+            "KEY_SCHEME_UNSPECIFIED",
+            "KEY_SCHEME_ML_DSA_65",
+            "KEY_SCHEME_ML_DSA_87"
+          ],
+          "default": "KEY_SCHEME_UNSPECIFIED"
+        },
+        "key": {
+          "type": "string",
+          "format": "byte",
+          "description": "key is the FIPS 204 encoded public key."
+        }
+      },
+      "description": "AccountKey is one post-quantum public key with its parameter set."
+    },
+    "abstractaccount.v1.AccountKeys": {
+      "type": "object",
+      "properties": {
+        "address": {
+          "type": "string",
+          "description": "address is the account's address."
+        },
+        "threshold": {
+          "type": "integer",
+          "format": "int64",
+          "description": "threshold is the number of keys that must sign."
+        },
+        "keys": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "scheme": {
+                "description": "scheme is the key's signature scheme.",
+                "type": "string",
+                "enum": [
+                  "KEY_SCHEME_UNSPECIFIED",
+                  "KEY_SCHEME_ML_DSA_65",
+                  "KEY_SCHEME_ML_DSA_87"
+                ],
+                "default": "KEY_SCHEME_UNSPECIFIED"
+              },
+              "key": {
+                "type": "string",
+                "format": "byte",
+                "description": "key is the FIPS 204 encoded public key."
+              }
+            },
+            "description": "AccountKey is one post-quantum public key with its parameter set."
+          },
+          "description": "keys are the registered keys. Signatures follow this order."
+        }
+      },
+      "description": "AccountKeys is the set of post-quantum keys registered for a regular\naccount. The account itself (address, public key, account number, sequence)\nis not changed by registering them."
+    },
     "abstractaccount.v1.AuthenticatorIndexState": {
       "type": "object",
       "properties": {
@@ -44518,6 +44675,16 @@
       },
       "description": "GuardianSet is the set of accounts that can tighten the classical policy."
     },
+    "abstractaccount.v1.KeyScheme": {
+      "type": "string",
+      "enum": [
+        "KEY_SCHEME_UNSPECIFIED",
+        "KEY_SCHEME_ML_DSA_65",
+        "KEY_SCHEME_ML_DSA_87"
+      ],
+      "default": "KEY_SCHEME_UNSPECIFIED",
+      "description": "KeyScheme is the signature scheme and parameter set of a registered key.\n\n - KEY_SCHEME_UNSPECIFIED: KEY_SCHEME_UNSPECIFIED is never valid.\n - KEY_SCHEME_ML_DSA_65: KEY_SCHEME_ML_DSA_65 is ML-DSA-65 (FIPS 204), pure mode, empty context.\n - KEY_SCHEME_ML_DSA_87: KEY_SCHEME_ML_DSA_87 is ML-DSA-87 (FIPS 204), pure mode, empty context."
+    },
     "abstractaccount.v1.Params": {
       "type": "object",
       "properties": {
@@ -44568,6 +44735,52 @@
         }
       },
       "description": "QueryAccountAddressResponse contains the stable address and whether an\nAbstractAccount is already registered for the namespace."
+    },
+    "abstractaccount.v1.QueryAccountKeysResponse": {
+      "type": "object",
+      "properties": {
+        "accountKeys": {
+          "description": "account_keys are the account's registered keys.",
+          "type": "object",
+          "properties": {
+            "address": {
+              "type": "string",
+              "description": "address is the account's address."
+            },
+            "threshold": {
+              "type": "integer",
+              "format": "int64",
+              "description": "threshold is the number of keys that must sign."
+            },
+            "keys": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "scheme": {
+                    "description": "scheme is the key's signature scheme.",
+                    "type": "string",
+                    "enum": [
+                      "KEY_SCHEME_UNSPECIFIED",
+                      "KEY_SCHEME_ML_DSA_65",
+                      "KEY_SCHEME_ML_DSA_87"
+                    ],
+                    "default": "KEY_SCHEME_UNSPECIFIED"
+                  },
+                  "key": {
+                    "type": "string",
+                    "format": "byte",
+                    "description": "key is the FIPS 204 encoded public key."
+                  }
+                },
+                "description": "AccountKey is one post-quantum public key with its parameter set."
+              },
+              "description": "keys are the registered keys. Signatures follow this order."
+            }
+          }
+        }
+      },
+      "description": "QueryAccountKeysResponse is the response type for the Query/AccountKeys RPC\nmethod."
     },
     "abstractaccount.v1.QueryAccountsByAuthenticatorResponse": {
       "type": "object",

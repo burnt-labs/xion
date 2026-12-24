@@ -1,6 +1,7 @@
 syntax = "proto3";
 package abstractaccount.v1;
 
+import "abstractaccount/v1/account_keys.proto";
 import "abstractaccount/v1/classical.proto";
 import "abstractaccount/v1/index.proto";
 import "abstractaccount/v1/params.proto";
@@ -50,6 +51,13 @@ service Query {
     option (cosmos.query.v1.module_query_safe) = true;
     option (google.api.http).get =
         "/abstractaccount/v1/authenticator_index_status";
+  }
+
+  // AccountKeys returns the post-quantum keys registered for a regular
+  // account. It returns NotFound when there are none.
+  rpc AccountKeys(QueryAccountKeysRequest) returns (QueryAccountKeysResponse) {
+    option (cosmos.query.v1.module_query_safe) = true;
+    option (google.api.http).get = "/abstractaccount/v1/account_keys/{address}";
   }
 }
 
@@ -135,4 +143,20 @@ message QueryAuthenticatorIndexStatusRequest {}
 message QueryAuthenticatorIndexStatusResponse {
   // state is the progress of the index sweep.
   AuthenticatorIndexState state = 1 [ (gogoproto.nullable) = false ];
+}
+
+// ------------------------------- Account keys --------------------------------
+
+// QueryAccountKeysRequest is the request type for the Query/AccountKeys RPC
+// method.
+message QueryAccountKeysRequest {
+  // address is the account's address.
+  string address = 1;
+}
+
+// QueryAccountKeysResponse is the response type for the Query/AccountKeys RPC
+// method.
+message QueryAccountKeysResponse {
+  // account_keys are the account's registered keys.
+  AccountKeys account_keys = 1 [ (gogoproto.nullable) = false ];
 }

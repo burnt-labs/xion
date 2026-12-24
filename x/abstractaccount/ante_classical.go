@@ -3,6 +3,7 @@ package abstractaccount
 import (
 	"cosmossdk.io/errors"
 
+	cryptotypes "github.com/cosmos/cosmos-sdk/crypto/types"
 	sdk "github.com/cosmos/cosmos-sdk/types"
 	sdkerrors "github.com/cosmos/cosmos-sdk/types/errors"
 	txsigning "github.com/cosmos/cosmos-sdk/types/tx/signing"
@@ -14,6 +15,8 @@ import (
 // recordTxSigners records the transaction's signers in ctx (types.WithTxSigners)
 // so that MsgGuardianApprove can require the guardian to sign the transaction
 // itself rather than act through authz, a contract or interchain accounts.
+// It records the transaction's messages too (types.WithTxMsgs), so that
+// MsgSetAccountKeys can require to be one of them.
 // The signers are cached on the decoded tx, so this reads no state and charges
 // no gas. If they cannot be read nothing is recorded, signature verification
 // rejects the tx, and a guardian approval would fail closed anyway.
@@ -26,7 +29,7 @@ func recordTxSigners(ctx sdk.Context, tx sdk.Tx) sdk.Context {
 	if err != nil {
 		return ctx
 	}
-	return types.WithTxSigners(ctx, signers)
+	return types.WithTxMsgs(types.WithTxSigners(ctx, signers), tx.GetMsgs())
 }
 
 // checkClassicalPolicy rejects a transaction when any of its signers signs
@@ -39,10 +42,11 @@ func recordTxSigners(ctx sdk.Context, tx sdk.Tx) sdk.Context {
 //
 //   - a smart account by the authenticator its credential selects (the first
 //     credential byte), read from the account contract's state;
-//   - any other account by the public key on the account.
+//   - any other account by the public key on the account, unless it signs with
+//     its registered keys, which are post-quantum.
 //
 // Anything that cannot be classified is classical.
-func (d BeforeTxDecorator) checkClassicalPolicy(ctx sdk.Context, tx sdk.Tx, simulate bool) error {
+func (d BeforeTxDecorator) checkClassicalPolicy(ctx sdk.Context, tx sdk.Tx, simulate bool, registered map[string]cryptotypes.PubKey) error {
 	policy := d.aak.ClassicalPolicyForAnte(ctx)
 	if policy.AllAllowed() {
 		return nil
@@ -92,6 +96,9 @@ func (d BeforeTxDecorator) checkClassicalPolicy(ctx sdk.Context, tx sdk.Tx, simu
 		} else {
 			mode = policy.BaseAccounts
 			if mode == types.CLASSICAL_MODE_ALLOWED {
+				continue
+			}
+			if _, ok := registered[string(signer)]; ok {
 				continue
 			}
 			if acc == nil || acc.GetPubKey() == nil {

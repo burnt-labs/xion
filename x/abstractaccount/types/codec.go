@@ -34,6 +34,7 @@ func RegisterLegacyAminoCodec(cdc *codec.LegacyAmino) {
 	legacy.RegisterAminoMsg(cdc, &MsgSetClassicalPolicy{}, "abstract-account/MsgSetClassicalPolicy")
 	legacy.RegisterAminoMsg(cdc, &MsgUpdateGuardianSet{}, "abstract-account/MsgUpdateGuardianSet")
 	legacy.RegisterAminoMsg(cdc, &MsgGuardianApprove{}, "abstract-account/MsgGuardianApprove")
+	legacy.RegisterAminoMsg(cdc, &MsgSetAccountKeys{}, "abstract-account/MsgSetAccountKeys")
 
 	cdc.RegisterConcrete(&NilPubKey{}, "abstract-account/NilPubKey", nil)
 	cdc.RegisterConcrete(&Params{}, "abstract-account/Params", nil)
@@ -49,6 +50,11 @@ func RegisterInterfaces(registry codectypes.InterfaceRegistry) {
 	registry.RegisterImplementations((*sdk.Msg)(nil), &MsgSetClassicalPolicy{})
 	registry.RegisterImplementations((*sdk.Msg)(nil), &MsgUpdateGuardianSet{})
 	registry.RegisterImplementations((*sdk.Msg)(nil), &MsgGuardianApprove{})
+	registry.RegisterImplementations((*sdk.Msg)(nil), &MsgSetAccountKeys{})
+
+	// MlDsa87PubKey is deliberately not registered as a cryptotypes.PubKey: a
+	// transaction that carries one does not decode, so no account can take it
+	// as its own public key.
 
 	msgservice.RegisterMsgServiceDesc(registry, &_Msg_serviceDesc)
 }

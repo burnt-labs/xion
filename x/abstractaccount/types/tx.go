@@ -13,6 +13,7 @@ var (
 	_ sdk.Msg = &MsgSetClassicalPolicy{}
 	_ sdk.Msg = &MsgUpdateGuardianSet{}
 	_ sdk.Msg = &MsgGuardianApprove{}
+	_ sdk.Msg = &MsgSetAccountKeys{}
 )
 
 // ------------------------------- UpdateParams --------------------------------
@@ -105,6 +106,46 @@ func (m *MsgGuardianApprove) ValidateBasic() error {
 
 func (m *MsgGuardianApprove) GetSigners() []sdk.AccAddress {
 	addr, _ := sdk.AccAddressFromBech32(m.Guardian)
+
+	return []sdk.AccAddress{addr}
+}
+
+// ------------------------------ SetAccountKeys -------------------------------
+
+// AccountKeys returns the record the message asks to store.
+func (m *MsgSetAccountKeys) AccountKeys() AccountKeys {
+	return AccountKeys{Address: m.Address, Threshold: m.Threshold, Keys: m.Keys}
+}
+
+func (m *MsgSetAccountKeys) ValidateBasic() error {
+	if err := m.AccountKeys().Validate(); err != nil {
+		return err
+	}
+	if len(m.Proofs) != len(m.Keys) {
+		return ErrAccountKeyProof.Wrapf("%d keys, but %d proofs", len(m.Keys), len(m.Proofs))
+	}
+	return nil
+}
+
+// VerifyProofs checks that each key signed the registration's proof bytes. A
+// key that cannot sign would be permanent, because only the registered keys can
+// replace themselves. consumeGas is charged before each check.
+func (m *MsgSetAccountKeys) VerifyProofs(chainID string, consumeGas func(uint64)) error {
+	if err := m.ValidateBasic(); err != nil {
+		return err
+	}
+	msg := AccountKeysProofBytes(chainID, m.AccountKeys())
+	for i, key := range m.Keys {
+		consumeGas(AccountKeyProofGas)
+		if !key.pubKey().VerifySignature(msg, m.Proofs[i]) {
+			return ErrAccountKeyProof.Wrapf("key %d", i)
+		}
+	}
+	return nil
+}
+
+func (m *MsgSetAccountKeys) GetSigners() []sdk.AccAddress {
+	addr, _ := sdk.AccAddressFromBech32(m.Address)
 
 	return []sdk.AccAddress{addr}
 }

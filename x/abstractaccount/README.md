@@ -44,12 +44,82 @@ Existing registration clients retain the same `MsgRegisterAccount` field
 layout. The `code_id` continues to select the implementation, while the module
 parameter independently controls the address.
 
+## Account keys
+
+A regular account (one that signs with its own key, not a smart account) can
+register post-quantum keys and sign with them at the same address. Nothing on
+the account changes: address, public key, account number, sequence and vesting
+schedule stay as they are, so wallets, explorers and integrations that read it
+keep working.
+
+`MsgSetAccountKeys` stores a threshold and up to seven keys. Each key is
+ML-DSA-65 or ML-DSA-87 (FIPS 204):
+
+| Scheme | Number | Public key | Signature |
+| --- | --- | --- | --- |
+| `KEY_SCHEME_ML_DSA_65` | 1 | 1,952 bytes | 3,309 bytes |
+| `KEY_SCHEME_ML_DSA_87` | 2 | 2,592 bytes | 4,627 bytes |
+
+- An account with a single key registers one key. A multisig registers a set
+  with a threshold at least its own.
+- The message must be in a transaction the account itself signs. Authz grants,
+  contracts, interchain accounts and governance cannot register keys for it,
+  even when the account signs the transaction that leads to them.
+- Each key proves that it can sign (see below).
+- **Once keys are registered, only a transaction signed with them can replace
+  them.** An account that loses them keeps its own key, and can still move its
+  funds with it, but cannot register others. Under a classical freeze it cannot
+  sign at all.
+- Smart accounts, module accounts, accounts without a public key (contracts,
+  interchain accounts) and accounts that already hold an ML-DSA-65 key cannot
+  register keys. That includes a multisig with an ML-DSA-65 member: if its other
+  members are classical, it must move to a new account to be post-quantum.
+
+### Registering keys
+
+`proofs` holds one signature per key, in the order of the keys, over these
+bytes (every number is a big-endian `uint32`):
+
+1. the text `abstractaccount.v1.MsgSetAccountKeys`
+2. the chain ID's length, then the chain ID
+3. the address's length, then the bech32 address
+4. the threshold
+5. for each key: its scheme number, its length, then the key
+
+`xiond tx abstract-account account-keys-proof-bytes` prints them in base64, and
+`xiond tx abstract-account set-account-keys` checks the proofs and sends the
+message.
+
+**Registering keys does not turn the account's own key off.** Both can sign. The
+classical signature policy below turns classical keys off for every account.
+
+### Signing with registered keys
+
+Build and sign the transaction as for any account, with these differences:
+
+- Sign the usual sign bytes (`SIGN_MODE_DIRECT` or
+  `SIGN_MODE_LEGACY_AMINO_JSON`) in pure mode with an empty context. Do not hash
+  them first.
+- Put the ML-DSA signature where the account's signature goes. A threshold set
+  uses a multisig signature whose bit array follows the order of the registered
+  keys.
+- Keep the account's own public key in `SignerInfo.public_key`. The chain also
+  accepts a transaction without it, but a node that runs an application mempool
+  needs it to identify the sender. Never put the ML-DSA key there.
+- To estimate gas, simulate with a placeholder signature of the real size.
+  Signature bytes are most of the cost. An empty signature is priced as the
+  account's own key, and is refused under a classical freeze.
+
+The chain checks a signature against the registered keys when it has exactly
+their size, and against the account's own key otherwise. Verifying costs x/auth's
+`sig_verify_cost_mldsa65` for ML-DSA-65 and 8/5 of it for ML-DSA-87.
+
 ## Classical signature policy
 
 The module holds a chain-wide policy for classical signatures, meaning every
 signature that rests on elliptic curves, RSA or pairings. It is an emergency
 switch: if those schemes can no longer be trusted, the chain can stop accepting
-them while accounts that sign with ML-DSA-65 keep working.
+them while accounts that sign with ML-DSA keys keep working.
 
 The policy has one mode per account class:
 
@@ -77,9 +147,10 @@ The check runs at the start of the signature step of the ante handler and looks
 at every signer of the transaction, so fee payers, authz grantees and
 multi-signer transactions are all covered.
 
-- A base account is post-quantum only when its public key is ML-DSA-65
-  (`/cosmos.crypto.mldsa65.PubKey`), or a legacy multisig whose every member is
-  ML-DSA-65.
+- A base account is post-quantum only when it signs with its registered
+  [account keys](#account-keys), its public key is ML-DSA-65
+  (`/cosmos.crypto.mldsa65.PubKey`), or it is a legacy multisig whose every
+  member is ML-DSA-65.
 - A smart account is classified by the authenticator its credential selects
   (the first credential byte), read from the account contract's
   `authenticators` map. `MlDsa65` is post-quantum. `Jwt` is post-quantum only
@@ -123,12 +194,15 @@ proposals.
 
 Before freezing a class, operators should expect:
 
-- IBC relaying stops until relayers sign with ML-DSA-65: relayer transactions
+- Base accounts with a classical key that have not registered
+  [account keys](#account-keys) cannot sign, and cannot register them until the
+  freeze is lifted.
+- IBC relaying stops until relayers sign with ML-DSA keys: relayer transactions
   are classified like any other.
-- Validator operator messages, consensus key rotation included, need ML-DSA-65
+- Validator operator messages, consensus key rotation included, need ML-DSA
   operator keys. Rotate before any freeze.
 - Under a base-account freeze, governance runs only on stake whose voters sign
-  with ML-DSA-65.
+  with ML-DSA keys.
 - New smart-account registration stops while registrars sign with secp256k1.
 - dApps that sign with secp256k1 session keys stop.
 - Smart accounts whose contract stores authenticators under another layout

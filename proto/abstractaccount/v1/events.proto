@@ -1,6 +1,7 @@
 syntax = "proto3";
 package abstractaccount.v1;
 
+import "abstractaccount/v1/account_keys.proto";
 import "abstractaccount/v1/classical.proto";
 import "gogoproto/gogo.proto";
 
@@ -50,4 +51,17 @@ message EventGuardianSetUpdated {
   repeated string guardians = 1;
   // threshold is the new approval threshold.
   uint32 threshold = 2;
+}
+
+// EventAccountKeysSet is emitted when a regular account registers or replaces
+// its post-quantum keys.
+message EventAccountKeysSet {
+  // address is the account's address.
+  string address = 1;
+  // threshold is the number of keys that must sign.
+  uint32 threshold = 2;
+  // schemes are the schemes of the registered keys, in order.
+  repeated KeyScheme schemes = 3;
+  // replaced is true when the account already had registered keys.
+  bool replaced = 4;
 }
