@@ -71,8 +71,9 @@ func guardianFixture(t *testing.T) (*xionapp.WasmApp, sdk.Context, types.MsgServ
 // approve sends guardian's approval as if guardian signed the transaction
 // itself, as the ante handler records it.
 func approve(ctx sdk.Context, ms types.MsgServer, guardian string, target types.ClassicalPolicy) (*types.MsgGuardianApproveResponse, error) {
+	msg := &types.MsgGuardianApprove{Guardian: guardian, Target: target}
 	ctx = types.WithTxSigners(ctx, [][]byte{sdk.MustAccAddressFromBech32(guardian)})
-	return ms.GuardianApprove(ctx, &types.MsgGuardianApprove{Guardian: guardian, Target: target})
+	return ms.GuardianApprove(types.WithTxMsgs(ctx, []sdk.Msg{msg}), msg)
 }
 
 // TestGuardianApproveRequiresTheGuardianToSignTheTx covers approvals that run
@@ -92,8 +93,13 @@ func TestGuardianApproveRequiresTheGuardianToSignTheTx(t *testing.T) {
 	require.ErrorIs(t, err, types.ErrGuardianNotTxSigner, "no recorded signers")
 
 	grantee := sdk.MustAccAddressFromBech32(accountWithPubKey(t, app, ctx, secp256k1.GenPrivKey().PubKey()))
-	_, err = ms.GuardianApprove(types.WithTxSigners(ctx, [][]byte{grantee}), msg(g[0]))
+	own := msg(g[0])
+	_, err = ms.GuardianApprove(types.WithTxMsgs(types.WithTxSigners(ctx, [][]byte{grantee}), []sdk.Msg{own}), own)
 	require.ErrorIs(t, err, types.ErrGuardianNotTxSigner, "signed by someone else")
+
+	guardianSigns := types.WithTxSigners(ctx, [][]byte{sdk.MustAccAddressFromBech32(g[0])})
+	_, err = ms.GuardianApprove(types.WithTxMsgs(guardianSigns, []sdk.Msg{own}), msg(g[0]))
+	require.ErrorIs(t, err, types.ErrGuardianNotTxSigner, "dispatched in a transaction the guardian signs")
 
 	// A classical grantee holding a GenericAuthorization for MsgGuardianApprove
 	// from each guardian cannot reach the threshold through authz.

@@ -6,9 +6,12 @@ import (
 	"testing"
 	"time"
 
+	wasmtestdata "github.com/CosmWasm/wasmd/x/wasm/keeper/testdata"
+	wasmtypes "github.com/CosmWasm/wasmd/x/wasm/types"
 	"github.com/stretchr/testify/require"
 
 	abci "github.com/cometbft/cometbft/abci/types"
+	cmtproto "github.com/cometbft/cometbft/proto/tendermint/types"
 	cmttypes "github.com/cometbft/cometbft/types"
 
 	dbm "github.com/cosmos/cosmos-db"
@@ -37,7 +40,8 @@ import (
 // server exactly as on a live chain. A 1-of-1 ML-DSA-65 guardian has granted a
 // secp256k1 account a GenericAuthorization for MsgGuardianApprove. The
 // grantee's MsgExec of the guardian's approval must fail and leave the policy
-// ALLOWED; the guardian's own signed approval must apply it.
+// ALLOWED. So must a contract that holds the same grant, although the guardian
+// signs the call to it. The guardian's own signed approval must apply it.
 func TestGuardianApprovalThroughAuthzIsRejected(t *testing.T) {
 	genTime := time.Unix(1_800_000_000, 0).UTC()
 	gapp := NewWasmApp(log.NewNopLogger(), dbm.NewMemDB(), true,
@@ -141,6 +145,32 @@ func TestGuardianApprovalThroughAuthzIsRejected(t *testing.T) {
 	exec := authz.NewMsgExec(grantee, []sdk.Msg{approval})
 	res := finalize(sign(&exec, grantee, granteePriv))
 	require.Equal(t, aatypes.ModuleName, res.TxResults[0].Codespace, res.TxResults[0].Log)
+	require.Equal(t, aatypes.ErrGuardianNotTxSigner.ABCICode(), res.TxResults[0].Code, res.TxResults[0].Log)
+	require.Equal(t, aatypes.DefaultClassicalPolicy(), policy())
+
+	// The guardian signs a call to a contract, which executes the grant.
+	ctx := sdk.NewContext(gapp.CommitMultiStore(), cmtproto.Header{Height: height, Time: genTime}, false, log.NewNopLogger())
+	codeID, _, err := gapp.ContractKeeper.Create(ctx, guardian, wasmtestdata.ReflectContractWasm(), nil)
+	require.NoError(t, err)
+	contract, _, err := gapp.ContractKeeper.Instantiate(ctx, codeID, guardian, nil, []byte(`{}`), "reflect", nil)
+	require.NoError(t, err)
+	require.NoError(t, gapp.AuthzKeeper.SaveGrant(ctx, contract, guardian,
+		authz.NewGenericAuthorization(sdk.MsgTypeURL(approval)), &grantExpiry))
+	exec = authz.NewMsgExec(contract, []sdk.Msg{approval})
+	value, err := exec.Marshal()
+	require.NoError(t, err)
+	reflect, err := json.Marshal(map[string]any{"reflect_msg": map[string]any{"msgs": []any{
+		map[string]any{"any": map[string]any{"type_url": sdk.MsgTypeURL(&exec), "value": value}},
+	}}})
+	require.NoError(t, err)
+	res = finalize(sign(&wasmtypes.MsgExecuteContract{Sender: guardian.String(), Contract: contract.String(), Msg: reflect}, guardian, guardianPriv))
+	require.Equal(t, aatypes.ModuleName, res.TxResults[0].Codespace, res.TxResults[0].Log)
+	require.Equal(t, aatypes.ErrGuardianNotTxSigner.ABCICode(), res.TxResults[0].Code, res.TxResults[0].Log)
+	require.Equal(t, aatypes.DefaultClassicalPolicy(), policy())
+
+	// So does the guardian's own MsgExec.
+	exec = authz.NewMsgExec(guardian, []sdk.Msg{approval})
+	res = finalize(sign(&exec, guardian, guardianPriv))
 	require.Equal(t, aatypes.ErrGuardianNotTxSigner.ABCICode(), res.TxResults[0].Code, res.TxResults[0].Log)
 	require.Equal(t, aatypes.DefaultClassicalPolicy(), policy())
 
