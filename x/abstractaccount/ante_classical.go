@@ -14,6 +14,8 @@ import (
 // recordTxSigners records the transaction's signers in ctx (types.WithTxSigners)
 // so that MsgGuardianApprove can require the guardian to sign the transaction
 // itself rather than act through authz, a contract or interchain accounts.
+// It records the transaction's messages too (types.WithTxMsgs), so that the
+// approval must be one of them.
 // The signers are cached on the decoded tx, so this reads no state and charges
 // no gas. If they cannot be read nothing is recorded, signature verification
 // rejects the tx, and a guardian approval would fail closed anyway.
@@ -26,7 +28,7 @@ func recordTxSigners(ctx sdk.Context, tx sdk.Tx) sdk.Context {
 	if err != nil {
 		return ctx
 	}
-	return types.WithTxSigners(ctx, signers)
+	return types.WithTxMsgs(types.WithTxSigners(ctx, signers), tx.GetMsgs())
 }
 
 // checkClassicalPolicy rejects a transaction when any of its signers signs
