@@ -25,7 +25,7 @@ func TestAppModuleGenesisRoundTripKeepsRevokedKeys(t *testing.T) {
 	pemKey, revokedPubKey := genRSAKeyPair(t)
 
 	// Old chain: one active record and one record that governance added and
-	// its owner then revoked.
+	// then revoked.
 	src := SetupTest(t)
 	_, err := src.msgServer.AddDkimPubKeys(src.ctx, &types.MsgAddDkimPubKeys{
 		Authority: src.govModAddr,
@@ -36,7 +36,7 @@ func TestAppModuleGenesisRoundTripKeepsRevokedKeys(t *testing.T) {
 	})
 	require.NoError(t, err)
 	_, err = src.msgServer.RevokeDkimPubKey(src.ctx, &types.MsgRevokeDkimPubKey{
-		Signer:  src.addrs[0].String(),
+		Signer:  src.govModAddr,
 		Domain:  "revoked.example",
 		PrivKey: pemKey,
 	})
@@ -74,6 +74,74 @@ func TestAppModuleGenesisRoundTripKeepsRevokedKeys(t *testing.T) {
 	require.ErrorIs(t, err, types.ErrInvalidatedKey)
 	_, err = dst.k.DkimPubKeys.Get(dst.ctx, collections.Join("revoked.example", "s2"))
 	require.ErrorIs(t, err, collections.ErrNotFound)
+}
+
+// revokedSet lists every entry in the revocation registry.
+func revokedSet(t *testing.T, f *TestFixture) []string {
+	t.Helper()
+	iter, err := f.k.RevokedKeys.Iterate(f.ctx, nil)
+	require.NoError(t, err)
+	keys, err := iter.Keys()
+	require.NoError(t, err)
+	return keys
+}
+
+// After a revoke and after an unrevoke, an export/import round trip through
+// AppModule keeps exactly the revoked set the source chain held.
+func TestAppModuleGenesisRoundTripAfterRevokeAndUnrevoke(t *testing.T) {
+	cdc := moduletestutil.MakeTestEncodingConfig().Codec
+	pemA, pubA := genRSAKeyPair(t)
+	pemB, pubB := genRSAKeyPair(t)
+	hashA, hashB := canonicalRevokedEntry(t, pubA), canonicalRevokedEntry(t, pubB)
+
+	src := SetupTest(t)
+	for _, pemKey := range [][]byte{pemA, pemB} {
+		_, err := src.msgServer.RevokeDkimPubKey(src.ctx, &types.MsgRevokeDkimPubKey{
+			Signer:  src.govModAddr,
+			Domain:  "revoked.example",
+			PrivKey: pemKey,
+		})
+		require.NoError(t, err)
+	}
+
+	// Round trip after revoke: both keys stay revoked.
+	exported := src.appModule.ExportGenesis(src.ctx, cdc)
+	var afterRevoke types.GenesisState
+	require.NoError(t, cdc.UnmarshalJSON(exported, &afterRevoke))
+	require.ElementsMatch(t, []string{hashA, hashB}, afterRevoke.RevokedPubkeys)
+
+	mid := SetupTest(t)
+	require.NotPanics(t, func() { mid.appModule.InitGenesis(mid.ctx, cdc, exported) })
+	require.ElementsMatch(t, []string{hashA, hashB}, revokedSet(t, mid))
+
+	// Governance restores A on the imported chain.
+	_, err := mid.msgServer.UnrevokeDkimPubKey(mid.ctx, &types.MsgUnrevokeDkimPubKey{
+		Authority: mid.govModAddr,
+		PubKey:    pubA,
+	})
+	require.NoError(t, err)
+
+	// Round trip after unrevoke: only B stays revoked.
+	exported = mid.appModule.ExportGenesis(mid.ctx, cdc)
+	var afterUnrevoke types.GenesisState
+	require.NoError(t, cdc.UnmarshalJSON(exported, &afterUnrevoke))
+	require.Equal(t, []string{hashB}, afterUnrevoke.RevokedPubkeys)
+
+	dst := SetupTest(t)
+	require.NotPanics(t, func() { dst.appModule.InitGenesis(dst.ctx, cdc, exported) })
+	require.Equal(t, []string{hashB}, revokedSet(t, dst))
+	require.JSONEq(t, string(exported), string(dst.appModule.ExportGenesis(dst.ctx, cdc)))
+
+	_, err = dst.msgServer.AddDkimPubKeys(dst.ctx, &types.MsgAddDkimPubKeys{
+		Authority:   dst.govModAddr,
+		DkimPubkeys: []types.DkimPubKey{{Domain: "restored.example", Selector: "s1", PubKey: pubA}},
+	})
+	require.NoError(t, err, "restored key can be registered after import")
+	_, err = dst.msgServer.AddDkimPubKeys(dst.ctx, &types.MsgAddDkimPubKeys{
+		Authority:   dst.govModAddr,
+		DkimPubkeys: []types.DkimPubKey{{Domain: "revoked.example", Selector: "s1", PubKey: pubB}},
+	})
+	require.ErrorIs(t, err, types.ErrInvalidatedKey)
 }
 
 func TestAppModuleInitGenesisWithoutRevokedKeys(t *testing.T) {

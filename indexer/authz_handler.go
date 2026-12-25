@@ -2,6 +2,8 @@ package indexer
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"unsafe"
 
 	"cosmossdk.io/collections"
@@ -93,7 +95,10 @@ func (ah *AuthzHandler) SetGrant(ctx context.Context, granter, grantee sdk.AccAd
 }
 
 func (ah *AuthzHandler) HandleUpdate(ctx context.Context, pair *storetypes.StoreKVPair) error {
-	granterAddr, granteeAddr, msgType := parseGrantStoreKey(pair.Key)
+	granterAddr, granteeAddr, msgType, err := parseGrantStoreKey(pair.Key)
+	if err != nil {
+		return err
+	}
 	if pair.Delete {
 		if has, err := ah.Authorizations.Has(ctx, collections.Join3(granterAddr, granteeAddr, msgType)); err != nil {
 			return err
@@ -106,8 +111,7 @@ func (ah *AuthzHandler) HandleUpdate(ctx context.Context, pair *storetypes.Store
 	}
 
 	grant := authz.Grant{}
-	err := ah.cdc.Unmarshal(pair.Value, &grant)
-	if err != nil {
+	if err := ah.cdc.Unmarshal(pair.Value, &grant); err != nil {
 		return err
 	}
 	return ah.SetGrant(ctx, granterAddr, granteeAddr, msgType, grant)
@@ -115,14 +119,14 @@ func (ah *AuthzHandler) HandleUpdate(ctx context.Context, pair *storetypes.Store
 
 // parseGrantStoreKey - split granter, grantee address and msg type from the authorization key
 // This decodes the collections.TripleKeyCodec format used by the IndexedMap
-func parseGrantStoreKey(key []byte) (granterAddr, granteeAddr sdk.AccAddress, msgType string) {
+func parseGrantStoreKey(key []byte) (granterAddr, granteeAddr sdk.AccAddress, msgType string, err error) {
 	// key is of format:
 	// 0x01<triple_key_encoded>
 	// where triple is encoded by collections.TripleKeyCodec(sdk.AccAddressKey, sdk.AccAddressKey, collections.StringKey)
 
 	// Skip the prefix byte
 	if len(key) < 1 {
-		return nil, nil, ""
+		return nil, nil, "", errors.New("empty authz grant key")
 	}
 	keyWithoutPrefix := key[1:]
 
@@ -130,11 +134,10 @@ func parseGrantStoreKey(key []byte) (granterAddr, granteeAddr sdk.AccAddress, ms
 	codec := collections.TripleKeyCodec(sdk.AccAddressKey, sdk.AccAddressKey, collections.StringKey)
 	_, triple, err := codec.Decode(keyWithoutPrefix)
 	if err != nil {
-		// Return empty values if decode fails
-		return nil, nil, ""
+		return nil, nil, "", fmt.Errorf("authz grant key: %w", err)
 	}
 
-	return triple.K1(), triple.K2(), triple.K3()
+	return triple.K1(), triple.K2(), triple.K3(), nil
 }
 
 // UnsafeStrToBytes uses unsafe to convert string into byte array. Returned bytes

@@ -1,7 +1,9 @@
 syntax = "proto3";
 package abstractaccount.v1;
 
+import "abstractaccount/v1/classical.proto";
 import "abstractaccount/v1/params.proto";
+import "gogoproto/gogo.proto";
 
 option go_package = "github.com/burnt-labs/xion/x/abstractaccount/types";
 
@@ -13,6 +15,15 @@ message GenesisState {
   uint64 next_account_id = 2;
   // account_addresses is the exported sender/salt address registry.
   repeated AccountAddress account_addresses = 3;
+  // classical_policy is the chain's classical signature policy. Unset means
+  // the default (allowed for both account classes).
+  ClassicalPolicy classical_policy = 4;
+  // guardian_set is the set of accounts that can tighten the classical
+  // policy. Unset means no guardians.
+  GuardianSet guardian_set = 5;
+  // guardian_approvals are the pending guardian approvals.
+  repeated GuardianApproval guardian_approvals = 6
+      [ (gogoproto.nullable) = false ];
 }
 
 // AccountAddress is an exported sender/salt registry entry.

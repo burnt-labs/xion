@@ -104,6 +104,18 @@ func (m *mockAbstractAccountQueryClient) AccountAddress(
 	return args.Get(0).(*aatypes.QueryAccountAddressResponse), args.Error(1)
 }
 
+func (m *mockAbstractAccountQueryClient) ClassicalPolicy(
+	ctx context.Context,
+	req *aatypes.QueryClassicalPolicyRequest,
+	opts ...grpc.CallOption,
+) (*aatypes.QueryClassicalPolicyResponse, error) {
+	args := m.Called(ctx, req, opts)
+	if args.Get(0) == nil {
+		return nil, args.Error(1)
+	}
+	return args.Get(0).(*aatypes.QueryClassicalPolicyResponse), args.Error(1)
+}
+
 func (m *MockQueryClient) Account(ctx context.Context, req *authtypes.QueryAccountRequest, opts ...grpc.CallOption) (*authtypes.QueryAccountResponse, error) {
 	args := m.Called(ctx, req, opts)
 	return args.Get(0).(*authtypes.QueryAccountResponse), args.Error(1)
@@ -1811,4 +1823,12 @@ func TestQueryAccountAddress(t *testing.T) {
 		require.EqualError(t, err, "abstract account address query returned an empty address")
 		queryClient.AssertExpectations(t)
 	})
+}
+
+func (m *mockAbstractAccountQueryClient) AccountsByAuthenticator(_ context.Context, _ *aatypes.QueryAccountsByAuthenticatorRequest, _ ...grpc.CallOption) (*aatypes.QueryAccountsByAuthenticatorResponse, error) {
+	return &aatypes.QueryAccountsByAuthenticatorResponse{}, nil
+}
+
+func (m *mockAbstractAccountQueryClient) AuthenticatorIndexStatus(_ context.Context, _ *aatypes.QueryAuthenticatorIndexStatusRequest, _ ...grpc.CallOption) (*aatypes.QueryAuthenticatorIndexStatusResponse, error) {
+	return &aatypes.QueryAuthenticatorIndexStatusResponse{}, nil
 }

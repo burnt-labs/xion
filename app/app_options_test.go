@@ -12,12 +12,14 @@ import (
 	dbm "github.com/cosmos/cosmos-db"
 
 	"cosmossdk.io/log/v2"
-	"github.com/cosmos/cosmos-sdk/store/v2/snapshots"
-	snapshottypes "github.com/cosmos/cosmos-sdk/store/v2/snapshots/types"
 
 	bam "github.com/cosmos/cosmos-sdk/baseapp"
 	"github.com/cosmos/cosmos-sdk/client/flags"
+	"github.com/cosmos/cosmos-sdk/store/v2/snapshots"
+	snapshottypes "github.com/cosmos/cosmos-sdk/store/v2/snapshots/types"
 	simtestutil "github.com/cosmos/cosmos-sdk/testutil/sims"
+
+	aa "github.com/burnt-labs/xion/x/abstractaccount"
 )
 
 func TestNewWasmAppRejectsInvalidWasmConfig(t *testing.T) {
@@ -96,4 +98,82 @@ func TestCloseReportsSnapshotStoreFailure(t *testing.T) {
 	// fail, and that failure must surface instead of being swallowed.
 	require.NoError(t, snapshotDB.Close())
 	require.Error(t, gapp.Close())
+}
+
+func TestNewWasmAppRejectsUnknownShadowMode(t *testing.T) {
+	opts := simtestutil.AppOptionsMap{
+		flags.FlagHome:                  t.TempDir(),
+		FlagAbstractAccountShadowVerify: "always",
+	}
+
+	message := panicMessage(t, func() {
+		NewWasmApp(log.NewNopLogger(), dbm.NewMemDB(), true, opts, nil)
+	})
+	require.Contains(t, message, "error while reading abstractaccount config")
+	require.Contains(t, message, "invalid native verifier configuration")
+}
+
+func TestNewWasmAppShadowVerifier(t *testing.T) {
+	for mode, want := range map[string]aa.ShadowMode{
+		"":               aa.ShadowCheck, // absent: the default
+		"check":          aa.ShadowCheck,
+		"check+finalize": aa.ShadowCheckFinalize,
+	} {
+		opts := simtestutil.AppOptionsMap{flags.FlagHome: t.TempDir()}
+		if mode != "" {
+			opts[FlagAbstractAccountShadowVerify] = mode
+		}
+		gapp := NewWasmApp(log.NewNopLogger(), dbm.NewMemDB(), true, opts, nil)
+		require.NotNil(t, gapp.AbstractAccountShadow(), "mode %q", mode)
+		require.Equal(t, want, gapp.AbstractAccountShadow().Mode())
+		require.NoError(t, gapp.Close())
+	}
+
+	gapp := NewWasmApp(log.NewNopLogger(), dbm.NewMemDB(), true,
+		simtestutil.AppOptionsMap{flags.FlagHome: t.TempDir(), FlagAbstractAccountShadowVerify: "off"}, nil)
+	require.Nil(t, gapp.AbstractAccountShadow(), "off installs no observer")
+	require.NoError(t, gapp.Close())
+}
+
+// TestNewWasmAppWithoutAnIndexerDatabase checks that the indexer cannot keep a
+// node from starting: neither when it is disabled nor when its database does
+// not open. The app executes blocks in both cases.
+func TestNewWasmAppWithoutAnIndexerDatabase(t *testing.T) {
+	for name, enabled := range map[string]bool{"disabled": false, "the database does not open": true} {
+		t.Run(name, func(t *testing.T) {
+			home := t.TempDir()
+			path := filepath.Join(home, "data", "xion_indexer.db")
+			if enabled {
+				require.NoError(t, os.MkdirAll(filepath.Dir(path), 0o700))
+				require.NoError(t, os.WriteFile(path, []byte("not a database"), 0o600))
+			}
+			gapp := NewWasmAppWithCustomOptions(t, false, SetupOptions{
+				Logger:  log.NewNopLogger(),
+				DB:      dbm.NewMemDB(),
+				AppOpts: simtestutil.AppOptionsMap{flags.FlagHome: home, "indexer.enabled": enabled},
+			})
+			t.Cleanup(func() { require.NoError(t, gapp.Close()) })
+
+			require.False(t, gapp.IndexerService().Available())
+			require.Empty(t, gapp.StreamingManager().ABCIListeners)
+			_, err := gapp.FinalizeBlock(&abci.RequestFinalizeBlock{Height: gapp.LastBlockHeight() + 1})
+			require.NoError(t, err)
+			_, err = gapp.Commit()
+			require.NoError(t, err)
+			if !enabled {
+				require.NoFileExists(t, path)
+				require.NoDirExists(t, path)
+			}
+		})
+	}
+}
+
+// TestCloseTwiceWithPebbleDB covers the SDK's server shutdown, which closes the
+// app twice. Pebble panics when it is closed again.
+func TestCloseTwiceWithPebbleDB(t *testing.T) {
+	db, err := dbm.NewPebbleDB("application", t.TempDir(), nil)
+	require.NoError(t, err)
+	gapp := NewWasmApp(log.NewNopLogger(), db, true, simtestutil.AppOptionsMap{flags.FlagHome: t.TempDir()}, nil)
+	require.NoError(t, gapp.Close())
+	require.NotPanics(t, func() { require.NoError(t, gapp.Close()) })
 }

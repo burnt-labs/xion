@@ -1,6 +1,7 @@
 syntax = "proto3";
 package abstractaccount.v1;
 
+import "abstractaccount/v1/classical.proto";
 import "abstractaccount/v1/params.proto";
 import "cosmos/base/v1beta1/coin.proto";
 import "cosmos/msg/v1/msg.proto";
@@ -17,6 +18,20 @@ service Msg {
 
   // RegisterAccount registers a new AbstractAccount.
   rpc RegisterAccount(MsgRegisterAccount) returns (MsgRegisterAccountResponse);
+
+  // SetClassicalPolicy sets the classical signature policy in either
+  // direction. Can only be called by the authority.
+  rpc SetClassicalPolicy(MsgSetClassicalPolicy)
+      returns (MsgSetClassicalPolicyResponse);
+
+  // UpdateGuardianSet replaces the guardian set. Can only be called by the
+  // authority.
+  rpc UpdateGuardianSet(MsgUpdateGuardianSet)
+      returns (MsgUpdateGuardianSetResponse);
+
+  // GuardianApprove records a guardian's approval of a stricter classical
+  // policy, and applies it once the threshold of matching approvals is met.
+  rpc GuardianApprove(MsgGuardianApprove) returns (MsgGuardianApproveResponse);
 }
 
 // ------------------------------- UpdateParams --------------------------------
@@ -69,4 +84,53 @@ message MsgRegisterAccountResponse {
   string address = 1;
   // data is the raw response data from the contract instantiation.
   bytes  data    = 2;
+}
+
+// ----------------------------- Classical policy ------------------------------
+
+// MsgSetClassicalPolicy sets the classical signature policy.
+message MsgSetClassicalPolicy {
+  option (cosmos.msg.v1.signer) = "authority";
+
+  // authority is the governance module address.
+  string authority = 1;
+  // policy is the new classical signature policy.
+  ClassicalPolicy policy = 2 [ (gogoproto.nullable) = false ];
+}
+
+// MsgSetClassicalPolicyResponse is the response message for
+// MsgSetClassicalPolicy.
+message MsgSetClassicalPolicyResponse {}
+
+// MsgUpdateGuardianSet replaces the guardian set.
+message MsgUpdateGuardianSet {
+  option (cosmos.msg.v1.signer) = "authority";
+
+  // authority is the governance module address.
+  string authority = 1;
+  // guardian_set is the new guardian set.
+  GuardianSet guardian_set = 2 [ (gogoproto.nullable) = false ];
+}
+
+// MsgUpdateGuardianSetResponse is the response message for
+// MsgUpdateGuardianSet.
+message MsgUpdateGuardianSetResponse {}
+
+// MsgGuardianApprove is a guardian's approval of a stricter classical policy.
+message MsgGuardianApprove {
+  option (cosmos.msg.v1.signer) = "guardian";
+
+  // guardian is the approving guardian's address.
+  string guardian = 1;
+  // target is the policy the guardian approves.
+  ClassicalPolicy target = 2 [ (gogoproto.nullable) = false ];
+}
+
+// MsgGuardianApproveResponse is the response message for MsgGuardianApprove.
+message MsgGuardianApproveResponse {
+  // applied is true when this approval reached the threshold and the policy
+  // changed.
+  bool applied = 1;
+  // matching_approvals is the number of unexpired approvals for the target.
+  uint32 matching_approvals = 2;
 }

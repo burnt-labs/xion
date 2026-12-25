@@ -2,9 +2,6 @@ package types
 
 import (
 	"context"
-	"crypto/rsa"
-	"crypto/x509"
-	"encoding/pem"
 	"net/url"
 
 	"cosmossdk.io/errors"
@@ -17,6 +14,7 @@ var (
 	_ sdk.Msg = &MsgAddDkimPubKeys{}
 	_ sdk.Msg = &MsgRemoveDkimPubKey{}
 	_ sdk.Msg = &MsgRevokeDkimPubKey{}
+	_ sdk.Msg = &MsgUnrevokeDkimPubKey{}
 	_ sdk.Msg = &MsgUpdateParams{}
 )
 
@@ -131,19 +129,38 @@ func (msg *MsgRevokeDkimPubKey) ValidateBasic() error {
 	if _, err := url.Parse(msg.Domain); err != nil {
 		return errors.Wrap(sdkError.ErrInvalidRequest, "dkim url key parsing failed "+err.Error())
 	}
-	d, _ := pem.Decode(msg.PrivKey)
-	if d == nil {
-		return errors.Wrap(ErrParsingPrivKey, "failed to decode pem private key")
+	_, err := ParseRevocationPrivateKey(msg.PrivKey)
+	return err
+}
+
+// NewMsgUnrevokeDkimPubKey creates a new MsgUnrevokeDkimPubKey. pubKey is a
+// base64-encoded RSA public key, in the format MsgAddDkimPubKeys accepts.
+func NewMsgUnrevokeDkimPubKey(authority sdk.Address, pubKey string) *MsgUnrevokeDkimPubKey {
+	return &MsgUnrevokeDkimPubKey{
+		Authority: authority.String(),
+		PubKey:    pubKey,
 	}
-	if _, err := x509.ParsePKCS1PrivateKey(d.Bytes); err != nil {
-		if key, err := x509.ParsePKCS8PrivateKey(d.Bytes); err != nil {
-			return errors.Wrap(ErrParsingPrivKey, "failed to parse private key")
-		} else {
-			if _, ok := key.(*rsa.PrivateKey); !ok {
-				return errors.Wrap(ErrParsingPrivKey, "key is not an RSA private key")
-			}
-			return nil
-		}
+}
+
+// Route returns the name of the module
+func (msg MsgUnrevokeDkimPubKey) Route() string { return ModuleName }
+
+// Type returns the the action
+func (msg MsgUnrevokeDkimPubKey) Type() string { return "unrevoke_dkim_public_key" }
+
+// GetSigners returns the expected signers for a MsgUnrevokeDkimPubKey message.
+func (msg *MsgUnrevokeDkimPubKey) GetSigners() []sdk.AccAddress {
+	addr, _ := sdk.AccAddressFromBech32(msg.Authority)
+	return []sdk.AccAddress{addr}
+}
+
+// ValidateBasic does a sanity check on the provided data.
+func (msg *MsgUnrevokeDkimPubKey) ValidateBasic() error {
+	if _, err := sdk.AccAddressFromBech32(msg.Authority); err != nil {
+		return errors.Wrap(err, "invalid authority address")
+	}
+	if _, err := ParseUnrevokePubKey(msg.PubKey); err != nil {
+		return errors.Wrapf(ErrInvalidPubKey, "error validating pubkey: %v", err)
 	}
 	return nil
 }
