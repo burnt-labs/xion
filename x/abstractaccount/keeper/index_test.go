@@ -7,6 +7,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"math"
 	"math/big"
 	"os"
 	"testing"
@@ -217,6 +218,40 @@ func TestIndexPaginatesAccounts(t *testing.T) {
 		return len(visited) == 2
 	})
 	require.Len(t, visited, 2, "iteration stops when the callback returns true")
+}
+
+// Any number of accounts can hold the same authenticator, so one request must
+// not be able to read them all.
+func TestAccountsByAuthenticatorBoundsPageSize(t *testing.T) {
+	app := xionapp.Setup(t)
+	ctx := app.NewContext(false).WithBlockTime(time.Unix(1_700_000_000, 0))
+	r := newCode55Registrar(t, app, ctx)
+	priv := secp256k1.GenPrivKeyFromSecret([]byte("shared key"))
+	for i := range 101 {
+		r.register(t, ctx, user, fmt.Sprintf("salt-%d", i), priv)
+	}
+	lookup := func(page *query.PageRequest) (*types.QueryAccountsByAuthenticatorResponse, error) {
+		return keeper.NewQueryServerImpl(app.AbstractAccountKeeper).AccountsByAuthenticator(ctx, &types.QueryAccountsByAuthenticatorRequest{
+			Authenticator: []byte(secp256k1Authenticator(priv.PubKey().Bytes())),
+			Pagination:    page,
+		})
+	}
+
+	for name, page := range map[string]*query.PageRequest{"no pagination": nil, "no limit": {}, "the largest page": {Limit: 100}} {
+		t.Run(name, func(t *testing.T) {
+			res, err := lookup(page)
+			require.NoError(t, err)
+			require.Len(t, res.Accounts, 100)
+			rest, err := lookup(&query.PageRequest{Key: res.Pagination.NextKey, Limit: 100})
+			require.NoError(t, err)
+			require.Len(t, rest.Accounts, 1)
+			require.Nil(t, rest.Pagination.NextKey)
+		})
+	}
+	for _, limit := range []uint64{101, math.MaxUint64} {
+		_, err := lookup(&query.PageRequest{Limit: limit})
+		require.ErrorIs(t, err, types.ErrInvalidAuthenticatorLookup)
+	}
 }
 
 func TestReconcileAccountIndexIsIdempotent(t *testing.T) {
