@@ -3,14 +3,14 @@ title: DKIM genesis imports must preserve effective revocations through the modu
 type: gotcha
 scope: "x/dkim/**"
 confidence: 1.0
-sources: [752, 771]
-updated: 2026-12-16
+sources: [752, 771, 903]
+updated: 2026-12-25
 ---
 The chain initializes DKIM through `AppModule.InitGenesis`, not `Keeper.InitGenesis`; test revocation round trips through the module's JSON entrypoints.
-The checked-out `module.go:111-124` imports params and active records only, losing exported revocations; the activity's fixes are not yet present in this checkout.
-Preserving entries alone is insufficient: `GenesisState.Validate` accepts both base64 SHA-256 digests and legacy base64 RSA DER (PKIX or PKCS#1).
-`AddDkimPubKeys` delegates to `ValidateDkimPubKeysWithRevocation`, which looks up only `base64(SHA-256(PKCS#1(key)))`; `RevokeDkimPubKey` stores that same identifier.
-The checked-out `Keeper.InitGenesis` stores legacy DER strings verbatim, so those accepted entries do not match message-path revocation lookups (PR #771).
-Genesis import must normalize legacy RSA entries to the canonical hash while retaining existing digest entries; assert that later registration rejects both RSA encodings.
-Also assert unchanged active records and Poseidon hashes: module `SaveDkimPubKeys` stores them as supplied, without recomputation.
+Both entrypoints now restore `RevokedKeys` using `types.CanonicalRevokedPubKey`; the module does so before saving active records (`module.go:119-133`).
+The registry's lookup identifier is standard base64 of SHA-256(PKCS#1(key)), shared by `RevokeDkimPubKey` and registration validation.
+Genesis accepts legacy RSA DER (PKIX or PKCS#1) as well as 32-byte digests; import must normalize both into that exact identifier.
+The checkout normalizes DER but still returns digest text verbatim (`types/genesis.go:127-129`): `DecodePubKeyWithLimit` accepts base64 line breaks, leaving equivalent digest text unmatched by canonical lookups.
+PR #903 addresses this by re-encoding decoded digest bytes with `base64.StdEncoding.EncodeToString`; test noncanonical digest text as well as both RSA encodings through export/import and subsequent registration rejection.
+Preserve active records and supplied Poseidon hashes: the module uses `SaveDkimPubKeys` without recomputation.
 Keeper-only tests miss the chain entrypoint; delegating to the keeper also changes validation and zero-size-param defaulting, so review those semantics explicitly.
