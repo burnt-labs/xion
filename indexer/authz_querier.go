@@ -1,6 +1,7 @@
 package indexer
 
 import (
+	"bytes"
 	"context"
 	"log/slog"
 
@@ -311,28 +312,7 @@ func (aq *authzQuerier) GranteeGrants(ctx context.Context, req *indexerauthz.Que
 		offset = req.Pagination.Offset
 		countTotal = req.Pagination.CountTotal
 
-		// If pagination key is provided, skip to that position
-		if len(req.Pagination.Key) > 0 {
-			// Fast-forward the iterator to the key position
-			// We need to skip items until we reach the pagination key
-			keyCodec := aq.authzHandler.Authorizations.Indexes.Grantee.KeyCodec()
-			for ; iter.Valid(); iter.Next() {
-				fullKey, err := iter.FullKey()
-				if err != nil {
-					return nil, err
-				}
-				// Encode the full key to compare with pagination key
-				buf := make([]byte, 128) // Pre-allocate with length, not just capacity
-				n, err := keyCodec.EncodeNonTerminal(buf, fullKey)
-				if err != nil {
-					return nil, err
-				}
-				keyBytes := buf[:n]
-				if string(keyBytes) >= string(req.Pagination.Key) {
-					break
-				}
-			}
-		} else if offset > 0 {
+		if offset > 0 {
 			// Skip offset items
 			for i := uint64(0); i < offset && iter.Valid(); i++ {
 				iter.Next()
@@ -385,13 +365,9 @@ func (aq *authzQuerier) GranteeGrants(ctx context.Context, req *indexerauthz.Que
 		if err != nil {
 			return nil, err
 		}
-		keyCodec := aq.authzHandler.Authorizations.Indexes.Grantee.KeyCodec()
-		buf := make([]byte, 128) // Pre-allocate with length, not just capacity
-		n, err := keyCodec.EncodeNonTerminal(buf, fullKey)
-		if err != nil {
+		if nextKey, err = aq.granteeIndexKey(fullKey); err != nil {
 			return nil, err
 		}
-		nextKey = buf[:n]
 	}
 
 	// Count remaining if countTotal is requested
@@ -415,6 +391,19 @@ func (aq *authzQuerier) GranteeGrants(ctx context.Context, req *indexerauthz.Que
 	}, nil
 }
 
+// granteeIndexKey encodes key as the grantee index stores it. The next page
+// starts at exactly these bytes, so they must not be longer: EncodeNonTerminal
+// adds a byte, which would skip the grant the page should start with.
+func (aq *authzQuerier) granteeIndexKey(key collections.Pair[sdk.AccAddress, collections.Triple[sdk.AccAddress, sdk.AccAddress, string]]) ([]byte, error) {
+	keyCodec := aq.authzHandler.Authorizations.Indexes.Grantee.KeyCodec()
+	buf := make([]byte, keyCodec.Size(key))
+	n, err := keyCodec.Encode(buf, key)
+	if err != nil {
+		return nil, err
+	}
+	return buf[:n], nil
+}
+
 // granteeGrantsWithRawIteration uses MultiIterateRaw for raw byte-range pagination
 // This demonstrates the primary use case for MultiIterateRaw: efficient pagination
 // from a specific byte position using raw iteration.
@@ -423,6 +412,15 @@ func (aq *authzQuerier) granteeGrantsWithRawIteration(
 	req *indexerauthz.QueryGranteeGrantsRequest,
 	granteeAddr sdk.AccAddress,
 ) (*indexerauthz.QueryGranteeGrantsResponse, error) {
+	// A page key is an index key of the same grantee, see granteeIndexKey.
+	prefix, err := aq.granteeIndexKey(collections.PairPrefix[sdk.AccAddress, collections.Triple[sdk.AccAddress, sdk.AccAddress, string]](granteeAddr))
+	if err != nil {
+		return nil, err
+	}
+	if !bytes.HasPrefix(req.Pagination.Key, prefix) {
+		return nil, status.Error(codes.InvalidArgument, "the pagination key does not belong to this grantee")
+	}
+
 	// Use MultiIterateRaw to start iteration from the pagination key's byte position
 	iter, err := MultiIterateRaw(
 		ctx,
@@ -465,9 +463,10 @@ func (aq *authzQuerier) granteeGrantsWithRawIteration(
 		// key.K2() is the Triple[granter, grantee, msgType] (primary key)
 		primaryKey := key.K2()
 
-		// Filter by grantee if not matching (since raw iteration doesn't apply prefix)
+		// The index is ordered by grantee and raw iteration has no prefix, so the
+		// first key of another grantee ends the results.
 		if !key.K1().Equals(granteeAddr) {
-			continue
+			break
 		}
 
 		// Fetch the grant from the main collection
@@ -508,13 +507,11 @@ func (aq *authzQuerier) granteeGrantsWithRawIteration(
 		if err != nil {
 			return nil, err
 		}
-		keyCodec := aq.authzHandler.Authorizations.Indexes.Grantee.KeyCodec()
-		buf := make([]byte, 128)
-		n, err := keyCodec.EncodeNonTerminal(buf, key)
-		if err != nil {
-			return nil, err
+		if key.K1().Equals(granteeAddr) {
+			if nextKey, err = aq.granteeIndexKey(key); err != nil {
+				return nil, err
+			}
 		}
-		nextKey = buf[:n]
 	}
 
 	// Count remaining if countTotal is requested
@@ -525,9 +522,10 @@ func (aq *authzQuerier) granteeGrantsWithRawIteration(
 				return nil, err
 			}
 			// Only count entries for this grantee
-			if key.K1().Equals(granteeAddr) {
-				total++
+			if !key.K1().Equals(granteeAddr) {
+				break
 			}
+			total++
 		}
 	}
 

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"sync"
 
 	"github.com/CosmWasm/wasmd/x/wasm"
 	wasmkeeper "github.com/CosmWasm/wasmd/x/wasm/keeper"
@@ -69,6 +70,7 @@ import (
 	"github.com/cosmos/cosmos-sdk/server/config"
 	servertypes "github.com/cosmos/cosmos-sdk/server/types"
 	"github.com/cosmos/cosmos-sdk/std"
+	"github.com/cosmos/cosmos-sdk/store/v2/rootmulti"
 	storetypes "github.com/cosmos/cosmos-sdk/store/v2/types"
 	sdk "github.com/cosmos/cosmos-sdk/types"
 	"github.com/cosmos/cosmos-sdk/types/module"
@@ -279,6 +281,9 @@ type WasmApp struct {
 	// app.toml sets abstractaccount.shadow-verify = "off".
 	shadowVerifier *aa.ShadowVerifier
 	storeTracer    *storeTracer
+
+	closeOnce sync.Once
+	closeErr  error
 }
 
 // NewWasmApp returns a reference to an initialized WasmApp.
@@ -927,15 +932,15 @@ func NewWasmApp(
 	}
 
 	// Configure Indexer
-	app.indexerService = indexer.New(homePath, app.appCodec, authcodec.NewBech32Codec(sdk.GetConfig().GetBech32AccountAddrPrefix()), app.Logger())
+	app.indexerService = indexer.NewForNode(indexer.NewConfigFromOptions(appOpts).Enabled, homePath, rootmulti.GetLatestVersion(db), app.appCodec,
+		authcodec.NewBech32Codec(sdk.GetConfig().GetBech32AccountAddrPrefix()), app.Logger())
 	if err = app.indexerService.RegisterServices(app.configurator); err != nil {
 		// Log the error but don't panic - indexer is not consensus-critical
 		app.Logger().Error("Failed to register indexer services", "error", err)
 	}
 
-	indexerConfig := indexer.NewConfigFromOptions(appOpts)
 	services := []storetypes.ABCIListener{}
-	if indexerConfig.Enabled {
+	if app.indexerService.Available() {
 		// Add listeners to commitmultistore
 		// otherwise the ABCILister attached to the streammanager
 		// will receive block information but empty []ChangeSet
@@ -1172,6 +1177,7 @@ func (app *WasmApp) InitChainer(ctx sdk.Context, req *abci.RequestInitChain) (*a
 	if err != nil {
 		return response, err
 	}
+	app.indexerService.StartAt(req.InitialHeight)
 	// IBC genesis doesn't carry the v2 aliases of open v1 channels.
 	if n := app.restoreIBCChannelAliases(ctx); n > 0 {
 		app.Logger().Info("restored IBC v2 aliases of open v1 channels", "channels", n)
@@ -1280,7 +1286,14 @@ func (app *WasmApp) RegisterNodeService(clientCtx client.Context, cfg config.Con
 
 // Close wraps BaseApp Close() to
 // perform graceful shutdown of our own services.
+// It is idempotent: SDK v0.55 server shutdown calls it twice, and some database
+// backends (pebble) panic on a second close.
 func (app *WasmApp) Close() error {
+	app.closeOnce.Do(func() { app.closeErr = app.close() })
+	return app.closeErr
+}
+
+func (app *WasmApp) close() error {
 	var errs []error
 
 	err := app.BaseApp.Close()

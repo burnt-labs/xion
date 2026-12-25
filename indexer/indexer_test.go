@@ -605,8 +605,8 @@ func TestStreamService(t *testing.T) {
 	require.NotNil(t, service.AuthzHandler())
 	require.NotNil(t, service.FeeGrantHandler())
 
-	// Test ListenFinalizeBlock (no-op)
-	err := service.ListenFinalizeBlock(ctx, abci.RequestFinalizeBlock{}, abci.ResponseFinalizeBlock{})
+	// Test ListenFinalizeBlock with the first block
+	err := service.ListenFinalizeBlock(ctx, abci.RequestFinalizeBlock{Height: 1}, abci.ResponseFinalizeBlock{})
 	require.NoError(t, err)
 
 	// Test ListenCommit with authz grant
@@ -716,23 +716,17 @@ func TestParseGrantStoreKey(t *testing.T) {
 	key := append([]byte{0x01}, buf...)
 
 	// Decode
-	decodedGranter, decodedGrantee, decodedMsgType := parseGrantStoreKey(key)
+	decodedGranter, decodedGrantee, decodedMsgType, err := parseGrantStoreKey(key)
+	require.NoError(t, err)
 
 	require.Equal(t, granter.String(), decodedGranter.String())
 	require.Equal(t, grantee.String(), decodedGrantee.String())
 	require.Equal(t, msgType, decodedMsgType)
 
-	// Test with empty key
-	decodedGranter, decodedGrantee, decodedMsgType = parseGrantStoreKey([]byte{})
-	require.Nil(t, decodedGranter)
-	require.Nil(t, decodedGrantee)
-	require.Equal(t, "", decodedMsgType)
-
-	// Test with invalid key
-	decodedGranter, decodedGrantee, decodedMsgType = parseGrantStoreKey([]byte{0x01, 0x02})
-	require.Nil(t, decodedGranter)
-	require.Nil(t, decodedGrantee)
-	require.Equal(t, "", decodedMsgType)
+	for _, invalid := range [][]byte{{}, {0x01}, {0x01, 0x02}} {
+		_, _, _, err = parseGrantStoreKey(invalid)
+		require.Error(t, err)
+	}
 }
 
 func TestKVAccessor(t *testing.T) {

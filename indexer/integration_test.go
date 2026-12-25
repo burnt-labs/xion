@@ -11,6 +11,7 @@ import (
 	"cosmossdk.io/log/v2"
 	"cosmossdk.io/math"
 
+	"github.com/cosmos/cosmos-sdk/client/flags"
 	addresscodec "github.com/cosmos/cosmos-sdk/codec/address"
 	codectypes "github.com/cosmos/cosmos-sdk/codec/types"
 	simtestutil "github.com/cosmos/cosmos-sdk/testutil/sims"
@@ -30,7 +31,7 @@ func setupIntegrationTest(t *testing.T) (*xionapp.WasmApp, context.Context) {
 	gapp := xionapp.NewWasmAppWithCustomOptions(t, false, xionapp.SetupOptions{
 		Logger:  log.NewNopLogger(),
 		DB:      db,
-		AppOpts: simtestutil.NewAppOptionsWithFlagHome(t.TempDir()),
+		AppOpts: simtestutil.AppOptionsMap{flags.FlagHome: t.TempDir(), "indexer.enabled": true},
 	})
 
 	// Use background context for indexer operations
