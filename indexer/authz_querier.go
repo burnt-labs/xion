@@ -66,7 +66,7 @@ func ParseGrantsRequestParams(req *indexerauthz.QueryGrantsRequest, addrCodec ad
 		// Only granter specified
 		prefixOpt = WithCollectionPaginationTriplePrefix[sdk.AccAddress, sdk.AccAddress, string](granterAddr)
 	}
-	// Note: when only grantee is specified, we should use the index (not covered here)
+	// With only a grantee there is no prefix: Grants uses the grantee index.
 
 	return granterAddr, granteeAddr, prefixOpt, nil
 }
@@ -136,58 +136,58 @@ func TransformGrantToAuthorization(
 	}, nil
 }
 
+// Grants returns the grants that match every filter set in the request. Page
+// limits, offsets and totals count only the matching grants.
 func (aq *authzQuerier) Grants(ctx context.Context, req *indexerauthz.QueryGrantsRequest) (*indexerauthz.QueryGrantsResponse, error) {
-	// Convert granter and grantee to sdk.AccAddress if provided
+	_, granteeAddr, prefixOpt, err := ParseGrantsRequestParams(req, aq.addrCodec)
+	if err != nil {
+		return nil, err
+	}
+
+	matchesMsgType := func(primaryKey collections.Triple[sdk.AccAddress, sdk.AccAddress, string]) bool {
+		return req.MsgTypeUrl == "" || req.MsgTypeUrl == primaryKey.K3()
+	}
+
 	var (
-		granterAddr sdk.AccAddress
-		granteeAddr sdk.AccAddress
-		err         error
+		grants  []*authz.Grant
+		pageRes *query.PageResponse
 	)
-	if req.Granter != "" {
-		granterBytes, err := aq.addrCodec.StringToBytes(req.Granter)
-		if err != nil {
-			return nil, err
+	if req.Granter == "" && req.Grantee != "" {
+		// Grants are stored by granter first, so a grantee alone needs the index.
+		grants, pageRes, err = query.CollectionFilteredPaginate(
+			ctx,
+			aq.authzHandler.Authorizations.Indexes.Grantee,
+			req.Pagination,
+			func(key collections.Pair[sdk.AccAddress, collections.Triple[sdk.AccAddress, sdk.AccAddress, string]], _ collections.NoValue) (bool, error) {
+				return matchesMsgType(key.K2()), nil
+			},
+			func(key collections.Pair[sdk.AccAddress, collections.Triple[sdk.AccAddress, sdk.AccAddress, string]], _ collections.NoValue) (*authz.Grant, error) {
+				grant, err := aq.authzHandler.Authorizations.Get(ctx, key.K2())
+				if err != nil {
+					return nil, err
+				}
+				return &grant, nil
+			},
+			query.WithCollectionPaginationPairPrefix[sdk.AccAddress, collections.Triple[sdk.AccAddress, sdk.AccAddress, string]](granteeAddr),
+		)
+	} else {
+		var opts []func(o *query.CollectionsPaginateOptions[collections.Triple[sdk.AccAddress, sdk.AccAddress, string]])
+		if prefixOpt != nil {
+			opts = append(opts, prefixOpt)
 		}
-		granterAddr = sdk.AccAddress(granterBytes)
+		grants, pageRes, err = query.CollectionFilteredPaginate(
+			ctx,
+			aq.authzHandler.Authorizations,
+			req.Pagination,
+			func(primaryKey collections.Triple[sdk.AccAddress, sdk.AccAddress, string], _ authz.Grant) (bool, error) {
+				return matchesMsgType(primaryKey), nil
+			},
+			func(_ collections.Triple[sdk.AccAddress, sdk.AccAddress, string], grant authz.Grant) (*authz.Grant, error) {
+				return &grant, nil
+			},
+			opts...,
+		)
 	}
-	if req.Grantee != "" {
-		granteeBytes, err := aq.addrCodec.StringToBytes(req.Grantee)
-		if err != nil {
-			return nil, err
-		}
-		granteeAddr = sdk.AccAddress(granteeBytes)
-	}
-
-	// Determine prefix for pagination
-	var prefixOpt func(o *query.CollectionsPaginateOptions[collections.Triple[sdk.AccAddress, sdk.AccAddress, string]])
-	switch {
-	case req.Granter != "" && req.Grantee != "":
-		// Both granter and grantee specified
-		prefixOpt = WithCollectionPaginationTriplePairPrefix[sdk.AccAddress, sdk.AccAddress, string](granterAddr, granteeAddr)
-	case req.Granter != "":
-		// Only granter specified
-		prefixOpt = WithCollectionPaginationTriplePrefix[sdk.AccAddress, sdk.AccAddress, string](granterAddr)
-	default:
-		// Only grantee specified or no filters - cannot use prefix optimization
-		// For grantee-only queries, the Grantee index should be used instead
-		prefixOpt = nil
-	}
-
-	// Paginate over Authorizations
-	var opts []func(o *query.CollectionsPaginateOptions[collections.Triple[sdk.AccAddress, sdk.AccAddress, string]])
-	if prefixOpt != nil {
-		opts = append(opts, prefixOpt)
-	}
-
-	grants, pageRes, err := query.CollectionPaginate(
-		ctx,
-		aq.authzHandler.Authorizations,
-		req.Pagination,
-		func(primaryKey collections.Triple[sdk.AccAddress, sdk.AccAddress, string], grant authz.Grant) (*authz.Grant, error) {
-			return &grant, nil
-		},
-		opts...,
-	)
 	if err != nil {
 		return nil, err
 	}

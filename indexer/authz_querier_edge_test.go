@@ -432,3 +432,81 @@ func TestGranteeGrantsRejectsForeignPageKeys(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, res.Grants, 2)
 }
+
+// TestGrantsFilters covers every combination of the optional Grants filters.
+// Limits, page keys and totals must describe only the matching grants.
+func TestGrantsFilters(t *testing.T) {
+	memDB, cdc, addrCodec := setupTest(t)
+	ctx := context.Background()
+	handler, err := NewAuthzHandler(&kvAccessor{db: memDB}, cdc)
+	require.NoError(t, err)
+	querier := NewAuthzQuerier(handler, cdc, addrCodec)
+
+	msgTypes := []string{"/cosmos.bank.v1beta1.MsgSend", "/cosmos.gov.v1.MsgVote", "/cosmwasm.wasm.v1.MsgExecuteContract"}
+	accounts := make([]string, 6) // 0-2 are granters, 3-5 are grantees
+	addrs := make([]sdk.AccAddress, len(accounts))
+	for i := range accounts {
+		addrs[i] = bytes.Repeat([]byte{byte(i + 1)}, 20)
+		accounts[i], err = addrCodec.BytesToString(addrs[i])
+		require.NoError(t, err)
+	}
+
+	// The response does not name the accounts, so each grant is identified by
+	// its expiration.
+	type stored struct{ granter, grantee, msgType string }
+	grants := map[int64]stored{}
+	for granter := 0; granter < 3; granter++ {
+		for grantee := 3; grantee < 6; grantee++ {
+			for _, msgType := range msgTypes {
+				id := int64(len(grants) + 1)
+				expiration := time.Unix(id, 0).UTC()
+				grant, err := authz.NewGrant(time.Unix(0, 0), authz.NewGenericAuthorization(msgType), &expiration)
+				require.NoError(t, err)
+				require.NoError(t, handler.SetGrant(ctx, addrs[granter], addrs[grantee], msgType, grant))
+				grants[id] = stored{accounts[granter], accounts[grantee], msgType}
+			}
+		}
+	}
+
+	for _, granter := range []string{"", accounts[1]} {
+		for _, grantee := range []string{"", accounts[4]} {
+			for _, msgType := range []string{"", msgTypes[1], "/unknown.Msg"} {
+				var want []int64
+				for id, g := range grants {
+					if (granter == "" || granter == g.granter) && (grantee == "" || grantee == g.grantee) && (msgType == "" || msgType == g.msgType) {
+						want = append(want, id)
+					}
+				}
+				for _, limit := range []uint64{1, 2, 100} {
+					name := fmt.Sprintf("granter=%t grantee=%t type=%q limit=%d", granter != "", grantee != "", msgType, limit)
+					t.Run(name, func(t *testing.T) {
+						req := &indexerauthz.QueryGrantsRequest{Granter: granter, Grantee: grantee, MsgTypeUrl: msgType}
+						req.Pagination = &query.PageRequest{Limit: limit, CountTotal: true}
+						var got []int64
+						for {
+							res, err := querier.Grants(ctx, req)
+							require.NoError(t, err)
+							if req.Pagination.CountTotal {
+								require.Equal(t, uint64(len(want)), res.Pagination.Total)
+							}
+							for _, grant := range res.Grants {
+								got = append(got, grant.Expiration.Unix())
+							}
+							if len(res.Pagination.NextKey) == 0 {
+								break
+							}
+							require.Len(t, res.Grants, int(limit), "only the last page may be short")
+							req.Pagination = &query.PageRequest{Limit: limit, Key: res.Pagination.NextKey}
+						}
+						require.ElementsMatch(t, want, got)
+
+						req.Pagination = &query.PageRequest{Offset: 1, Limit: 100}
+						res, err := querier.Grants(ctx, req)
+						require.NoError(t, err)
+						require.Len(t, res.Grants, max(len(want)-1, 0), "the offset counts matching grants")
+					})
+				}
+			}
+		}
+	}
+}

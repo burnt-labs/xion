@@ -235,7 +235,7 @@ func TestAuthzQuerierWithPagination(t *testing.T) {
 		require.Len(t, resp.Grants, 2)
 	})
 
-	// Test Grants query - by grantee (returns all since grantee-only uses nil prefix)
+	// Test Grants query - by grantee
 	t.Run("Grants_ByGrantee", func(t *testing.T) {
 		resp, err := querier.Grants(ctx, &indexerauthz.QueryGrantsRequest{
 			Grantee: grantee1Str,
@@ -244,8 +244,7 @@ func TestAuthzQuerierWithPagination(t *testing.T) {
 			},
 		})
 		require.NoError(t, err)
-		// Returns all grants since we can't filter by grantee only on main collection
-		require.GreaterOrEqual(t, len(resp.Grants), 2)
+		require.Len(t, resp.Grants, 2)
 	})
 
 	// Test Grants query - by both granter and grantee
