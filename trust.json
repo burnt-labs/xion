@@ -8,8 +8,8 @@
     "memory/notes/upgrade-tests-pin-predecessor-image.md": "1d13056c842aad45ebb798b124c3ed71492634fbaf0f7ee4d0f7193c20f4236c",
     "memory/notes/xion-transfer-net-credit-accounting.md": "bb7293013c3c3e0f142c53dd9d9c9dd01596590bb673e939b097f731492d7223",
     "memory/notes/zk-vkey-proof-system-validation.md": "a029aa9a1d33967bad28a2c79a51d10d3ed813f3a6b534a1de8556becad3f5ff",
-    "stats.json": "2ff4f3581b63b041d7e1f3c6573447b34a1dcb32e22bc0a6a61db53aec818b21"
+    "stats.json": "c5dae05212cbc824e083106b4e16da8ce3090d122866548f29efa1dea7380260"
   },
-  "sealed": "4f805640ef6ba134ab648ea5fc159d9b81157653",
+  "sealed": "6599bbb67173c484af03ac80417aeb6385262051",
   "version": 1
 }
