@@ -26,8 +26,9 @@ succeed, and rejects the transaction with `insufficient fee` if one cannot:
 
 - `/xion.v1.MsgSend` and `/xion.v1.MsgMultiSend`: the amount meets the
   platform minimum, the denoms are send-enabled, no recipient is blocked, and
-  the sender's spendable balance covers the amount (summed over the
-  transaction's sends from that sender).
+  the sender can cover the amount when the message runs: its spendable balance,
+  plus what earlier messages in the transaction paid it after the platform fee,
+  less what it already sent.
 - `/cosmos.authz.v1beta1.MsgRevoke`: an unexpired grant exists for the
   granter, grantee and message type.
 - `/cosmos.feegrant.v1beta1.MsgRevokeAllowance`: an allowance exists.
@@ -35,5 +36,6 @@ succeed, and rejects the transaction with `insufficient fee` if one cannot:
   the audience or claim exists and the signer is its admin.
 
 A message may not remove the same grant, allowance, audience or claim as an
-earlier message in the transaction. Other bypass types are not checked. A
+earlier message in the transaction. Other bypass types are not checked, and
+because they may move funds, sends after one skip the balance check. A
 transaction that pays a fee, and simulation, skip the check.

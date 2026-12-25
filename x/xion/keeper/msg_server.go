@@ -69,7 +69,7 @@ func (k msgServer) Send(goCtx context.Context, msg *types.MsgSend) (*types.MsgSe
 		// Safe calculation to prevent overflow: use multiplication with bounds checking
 		// For each coin, calculate: (amount * percentage) / 10000
 		// But prevent overflow by checking if amount * percentage would overflow
-		platformCoins := getPlatformCoins(msg.Amount, percentage)
+		platformCoins := GetPlatformCoins(msg.Amount, percentage)
 		throughCoins = throughCoins.Sub(platformCoins...)
 
 		if err := k.bankKeeper.SendCoinsFromAccountToModule(ctx, from, authtypes.FeeCollectorName, platformCoins); err != nil {
@@ -134,7 +134,7 @@ func (k msgServer) MultiSend(goCtx context.Context, msg *types.MsgMultiSend) (*t
 		// if there is a platform fee set, reduce it from each output
 		if !percentage.IsZero() {
 			// Safe calculation to prevent overflow: use multiplication with bounds checking
-			platformCoins := getPlatformCoins(out.Coins, percentage)
+			platformCoins := GetPlatformCoins(out.Coins, percentage)
 			throughCoins, wentNegative := out.Coins.SafeSub(platformCoins...)
 			if wentNegative {
 				return nil, fmt.Errorf("unable to subtract %v from %v", platformCoins, throughCoins)
@@ -219,7 +219,8 @@ func (k msgServer) SetPlatformMinimum(goCtx context.Context, msg *types.MsgSetPl
 	return &types.MsgSetPlatformMinimumResponse{}, err
 }
 
-func getPlatformCoins(coins sdk.Coins, percentage sdkmath.Int) sdk.Coins {
+// GetPlatformCoins returns the platform fee on coins, for a percentage in basis points.
+func GetPlatformCoins(coins sdk.Coins, percentage sdkmath.Int) sdk.Coins {
 	var platformCoins sdk.Coins
 
 	// Handle zero percentage case

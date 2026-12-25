@@ -1,6 +1,7 @@
 package app
 
 import (
+	"strings"
 	"testing"
 
 	wasmtypes "github.com/CosmWasm/wasmd/x/wasm/types"
@@ -13,6 +14,7 @@ import (
 	"github.com/cosmos/cosmos-sdk/runtime"
 	sdk "github.com/cosmos/cosmos-sdk/types"
 	ante "github.com/cosmos/cosmos-sdk/x/auth/ante"
+	banktypes "github.com/cosmos/cosmos-sdk/x/bank/types"
 
 	aa "github.com/burnt-labs/xion/x/abstractaccount"
 	globalfeeante "github.com/burnt-labs/xion/x/globalfee/ante"
@@ -215,6 +217,68 @@ func TestAnteHandlerRejectsZeroFeeBypassThatCannotSucceed(t *testing.T) {
 	_, err = app.AnteHandler()(ctx, build(sdk.NewCoins(sdk.NewInt64Coin("uxion", 1_000))), false)
 	require.Error(t, err)
 	require.NotContains(t, err.Error(), "zero-fee bypass message would fail")
+}
+
+// The bypass pre-check must agree with the xion message handlers: a zero-fee tx
+// of sends is refused exactly when running its messages in order would fail.
+func TestZeroFeeSendPrecheckMatchesHandlers(t *testing.T) {
+	a := sdk.AccAddress([]byte("precheck_account_a__"))
+	b := sdk.AccAddress([]byte("precheck_account_b__"))
+	c := sdk.AccAddress([]byte("precheck_account_c__"))
+	uxion := func(amt int64) sdk.Coins { return sdk.NewCoins(sdk.NewInt64Coin("uxion", amt)) }
+
+	app := SetupWithBalances(t, []banktypes.Balance{{Address: a.String(), Coins: uxion(150_000)}})
+
+	send := func(from, to sdk.AccAddress, amt int64) sdk.Msg {
+		return xiontypes.NewMsgSend(from, to, uxion(amt))
+	}
+	split := func(from, to1, to2 sdk.AccAddress, amt1, amt2 int64) sdk.Msg {
+		return xiontypes.NewMsgMultiSend(
+			[]banktypes.Input{banktypes.NewInput(from, uxion(amt1+amt2))},
+			[]banktypes.Output{banktypes.NewOutput(to1, uxion(amt1)), banktypes.NewOutput(to2, uxion(amt2))},
+		)
+	}
+
+	for _, tc := range []struct {
+		name       string
+		percentage uint32
+		msgs       []sdk.Msg
+		succeeds   bool
+	}{
+		{"A to B to C", 0, []sdk.Msg{send(a, b, 100_000), send(b, c, 100_000)}, true},
+		{"A to B to C, all that is left after the fee", 100, []sdk.Msg{send(a, b, 100_000), send(b, c, 99_000)}, true},
+		{"A to B to C, one more than is left after the fee", 100, []sdk.Msg{send(a, b, 100_000), send(b, c, 99_001)}, false},
+		{"B to C before A to B", 0, []sdk.Msg{send(b, c, 100_000), send(a, b, 100_000)}, false},
+		{"two self-sends", 100, []sdk.Msg{send(a, a, 100_000), send(a, a, 100_000)}, true},
+		{"self-sends until the fees leave too little", 5_000, []sdk.Msg{send(a, a, 100_000), send(a, a, 100_000), send(a, a, 100_000)}, false},
+		{"two sends above the balance", 0, []sdk.Msg{send(a, b, 100_000), send(a, c, 100_000)}, false},
+		{"multi-send, all that is left after rounding each fee up", 100, []sdk.Msg{split(a, b, b, 50_050, 49_950), send(b, c, 98_999)}, true},
+		{"multi-send, one more than is left", 100, []sdk.Msg{split(a, b, b, 50_050, 49_950), send(b, c, 99_000)}, false},
+		{"multi-send back to the sender", 100, []sdk.Msg{split(a, a, b, 100_000, 50_000), send(a, c, 99_000)}, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx, _ := app.NewContext(false).CacheContext()
+			app.XionKeeper.OverwritePlatformPercentage(ctx, tc.percentage)
+			require.NoError(t, app.XionKeeper.OverwritePlatformMinimum(ctx, uxion(10)))
+
+			txBuilder := app.TxConfig().NewTxBuilder()
+			require.NoError(t, txBuilder.SetMsgs(tc.msgs...))
+			txBuilder.SetGasLimit(200_000)
+			_, anteErr := app.AnteHandler()(ctx, txBuilder.GetTx(), false)
+			require.Error(t, anteErr, "the tx is unsigned, so a later decorator always refuses it")
+			refused := strings.Contains(anteErr.Error(), "zero-fee bypass message would fail")
+
+			var handlerErr error
+			for _, msg := range tc.msgs {
+				if _, handlerErr = app.MsgServiceRouter().Handler(msg)(ctx, msg); handlerErr != nil {
+					break
+				}
+			}
+
+			require.Equal(t, tc.succeeds, handlerErr == nil, "handlers: %v", handlerErr)
+			require.Equal(t, tc.succeeds, !refused, "pre-check: %v", anteErr)
+		})
+	}
 }
 
 func TestSignerAddressTransient(t *testing.T) {
