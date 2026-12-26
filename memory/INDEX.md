@@ -2,6 +2,9 @@
 
 _Generated; do not edit by hand. Read full notes with memory_read._
 
+## dependency
+- **SDK shutdown requires idempotent service closure** (`sdk-shutdown-idempotent-close`) [['"app/**"', '"indexer/**"']] — Shutdown may invoke application closure twice under SDK v0.5
+
 ## gotcha
 - **DKIM genesis imports must preserve effective revocations through the module entrypoint** (`dkim-genesis-module-entrypoint`) ["x/dkim/**"] — The chain initializes DKIM through `AppModule.InitGenesis`, 
 - **Upgrade suites pin a predecessor image to ensure the upgrade actually runs** (`upgrade-tests-pin-predecessor-image`) [['"e2e_tests/**"', '".github/workflows/e2e-tests.yaml"']] — Upgrade CI must start from the release preceding the target 

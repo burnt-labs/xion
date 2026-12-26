@@ -2,14 +2,15 @@
   "files": {
     "dismissals.jsonl": "54ccc6de4a07b4b2b5941fc2e51146e2f27e78c05ab84b6120581265a947ec51",
     "guidance.md": "f8e669415f44193d4af3c6c37db9ef0e886608c347cefc169c1f812f7efc84e3",
-    "memory/INDEX.md": "a19c7522012a4bc62a9d99006e89da32a0dd174443bbd47877068b9e7654fd32",
+    "memory/INDEX.md": "8c40fa438b78d93dc368f2c537a756c0b161c52a45884caaac9ae319e2537cdf",
     "memory/notes/dkim-genesis-module-entrypoint.md": "4429c98caca6c4e3f936ef9b8737b446610bf9ac7f32ea349e1bad438e3f36ed",
     "memory/notes/libwasmvm-staging-exit-code-contract.md": "d61b306ba7c6ca50b9f0a8015cb6ae3a5e7f820823568f3de784b9451c914df4",
+    "memory/notes/sdk-shutdown-idempotent-close.md": "a17deadcb3a768d43d1bb3a34f6a68a34b3000a0e2d2f3216770d22ad0bad571",
     "memory/notes/upgrade-tests-pin-predecessor-image.md": "1d13056c842aad45ebb798b124c3ed71492634fbaf0f7ee4d0f7193c20f4236c",
     "memory/notes/xion-transfer-net-credit-accounting.md": "bb7293013c3c3e0f142c53dd9d9c9dd01596590bb673e939b097f731492d7223",
     "memory/notes/zk-vkey-proof-system-validation.md": "a029aa9a1d33967bad28a2c79a51d10d3ed813f3a6b534a1de8556becad3f5ff",
     "stats.json": "985a76acb945596f4a3d326a3525e013a923ce4fcdcda5f2f06f478996cac8d4"
   },
-  "sealed": "b25122af307de47fc528fb27a11b918dcdcd83fa",
+  "sealed": "93e54f4cf0df0d04fe32f9e000ea59aee3b3f495",
   "version": 1
 }
