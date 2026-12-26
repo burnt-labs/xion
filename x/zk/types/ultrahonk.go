@@ -60,6 +60,13 @@ func ValidateUltraHonkVKey(data []byte) error {
 	return nil
 }
 
+// UltraHonkPublicInputs returns how many public inputs a request for the key
+// has. The key must have passed ValidateUltraHonkVKey. Its own count includes
+// the pairing points, which a request does not list.
+func UltraHonkPublicInputs(vkey []byte) uint64 {
+	return binary.BigEndian.Uint64(vkey[2*fp.Bytes-8:2*fp.Bytes]) - honkPairingInputs
+}
+
 // Coordinates are split into low (136 bits) and high (118 bits) limbs, each
 // big-endian. Check the padding before joining them. SetBytesCanonical enforces
 // both the remaining high bits and the base-field modulus without reducing.
