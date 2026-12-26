@@ -42,7 +42,7 @@ require (
 	github.com/CosmWasm/wasmd v0.70.4
 	github.com/CosmWasm/wasmvm/v3 v3.0.10
 	github.com/btcsuite/btcd/btcutil v1.2.0
-	github.com/burnt-labs/barretenberg-go v0.6.2
+	github.com/burnt-labs/barretenberg-go v0.7.0
 	github.com/cloudflare/circl v1.6.3
 	github.com/cometbft/cometbft v0.40.1
 	github.com/cosmos/cosmos-db v1.1.3
