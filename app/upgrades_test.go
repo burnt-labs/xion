@@ -215,7 +215,9 @@ func TestNextUpgradeHandlerJWKAndVoteExtensions(t *testing.T) {
 // The state the v37 handler leaves behind survives an export and a fresh
 // InitChain from that export: the vote-extension enable height, every audience
 // with its key and admin, the migrated jwk params, no trusted issuer, and the
-// Verona token metadata.
+// Verona token metadata. This covers ExportAppStateAndValidators only: the
+// SDK's export command leaves the ABCI section, and so the enable height, out
+// of the genesis file it writes.
 func TestNextUpgradeHandlerExportImportRoundTrip(t *testing.T) {
 	pubKey, err := mock.NewPV().GetPubKey()
 	require.NoError(t, err)
