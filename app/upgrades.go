@@ -13,6 +13,8 @@ import (
 	"github.com/cosmos/cosmos-sdk/types/module"
 	banktypes "github.com/cosmos/cosmos-sdk/x/bank/types"
 	upgradetypes "github.com/cosmos/cosmos-sdk/x/upgrade/types"
+
+	aatypes "github.com/burnt-labs/xion/x/abstractaccount/types"
 )
 
 const UpgradeName = "v37"
@@ -120,8 +122,12 @@ func (app *WasmApp) NextUpgradeHandler(ctx context.Context, plan upgradetypes.Pl
 	app.setVeronaDenomMetadata(sdkCtx)
 
 	// Index the authenticators of every existing abstract account, a batch at
-	// the end of each block.
-	app.AbstractAccountKeeper.StartAuthenticatorIndexBackfill(sdkCtx)
+	// the end of each block. A chain that ran v36 has already started this
+	// sweep: a finished one stays finished, and a running one goes on from its
+	// cursor.
+	if app.AbstractAccountKeeper.GetAuthenticatorIndexState(sdkCtx).Status == aatypes.AuthenticatorIndexState_STATUS_UNSPECIFIED {
+		app.AbstractAccountKeeper.StartAuthenticatorIndexBackfill(sdkCtx)
+	}
 
 	sdkCtx.Logger().Info("upgrade complete", "name", plan.Name)
 	return migrations, err
