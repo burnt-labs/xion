@@ -14,6 +14,9 @@ import (
 // JwkKeeper is the part of the x/jwk keeper this module reads.
 type JwkKeeper interface {
 	GetAudience(ctx sdk.Context, aud string) (jwktypes.Audience, bool)
+	// IssuerKeysArePostQuantum reports whether every key that verifies the
+	// tokens of an audience bound to issuerID is ML-DSA-65.
+	IssuerKeysArePostQuantum(ctx sdk.Context, issuerID string) bool
 }
 
 // WasmViewKeeper is the part of the x/wasm keeper this module reads: wasmd's

@@ -83,8 +83,9 @@ multi-signer transactions are all covered.
 - A smart account is classified by the authenticator its credential selects
   (the first credential byte), read from the account contract's
   `authenticators` map. `MlDsa65` is post-quantum. `Jwt` is post-quantum only
-  when every key of its x/jwk audience is ML-DSA-65. Every other kind is
-  classical.
+  when every key that verifies its x/jwk audience's tokens is ML-DSA-65: the
+  audience's stored key or, for an audience bound to a trusted issuer, the
+  issuer's active and retiring keys. Every other kind is classical.
 - Anything the check cannot classify is classical: an unknown key type or
   authenticator kind, a missing authenticator, a contract with another storage
   layout, a missing audience.

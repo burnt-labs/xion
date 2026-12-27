@@ -42,8 +42,8 @@ func (k Keeper) ClassifyAuthenticator(ctx sdk.Context, account sdk.AccAddress, i
 
 // ClassifyAuthenticatorValue classifies one stored authenticator value (the
 // contract's raw JSON). MlDsa65 is post-quantum. Jwt is post-quantum only when
-// its x/jwk audience exists and every key of it is ML-DSA-65. Every other
-// kind, including an unknown one, is classical.
+// its x/jwk audience exists and every key that verifies its tokens is
+// ML-DSA-65. Every other kind, including an unknown one, is classical.
 func (k Keeper) ClassifyAuthenticatorValue(ctx sdk.Context, raw []byte) types.SignatureClass {
 	switch types.ParseAuthenticatorKind(raw) {
 	case types.AuthenticatorMlDsa65:
@@ -54,7 +54,16 @@ func (k Keeper) ClassifyAuthenticatorValue(ctx sdk.Context, raw []byte) types.Si
 			return types.SignatureClassical
 		}
 		audience, found := k.jwk.GetAudience(ctx, aud)
-		if !found || !types.AudienceKeyIsPostQuantum(audience.Key) {
+		if !found {
+			return types.SignatureClassical
+		}
+		// A bound audience verifies with its issuer's tracked keys, not with
+		// the key stored on it.
+		postQuantum := types.AudienceKeyIsPostQuantum(audience.Key)
+		if audience.IssuerId != "" {
+			postQuantum = k.jwk.IssuerKeysArePostQuantum(ctx, audience.IssuerId)
+		}
+		if !postQuantum {
 			return types.SignatureClassical
 		}
 		return types.SignaturePostQuantum
