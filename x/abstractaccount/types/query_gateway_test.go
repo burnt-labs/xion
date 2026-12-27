@@ -136,3 +136,14 @@ func TestAuthenticatorIndexStatusGatewayRoute(t *testing.T) {
 	require.Equal(t, 200, res.Code, res.Body.String())
 	require.Contains(t, res.Body.String(), "STATUS_RUNNING")
 }
+
+func TestAccountKeysGatewayRoute(t *testing.T) {
+	mux := runtime.NewServeMux()
+	require.NoError(t, types.RegisterQueryHandlerClient(context.Background(), mux, &capturingQueryClient{}))
+
+	res := httptest.NewRecorder()
+	mux.ServeHTTP(res, httptest.NewRequest(http.MethodGet, "/abstractaccount/v1/account_keys/xion1holder", nil))
+
+	require.Equal(t, 200, res.Code, res.Body.String())
+	require.Contains(t, res.Body.String(), "xion1holder")
+}

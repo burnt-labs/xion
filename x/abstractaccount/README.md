@@ -88,7 +88,8 @@ bytes (every number is a big-endian `uint32`):
 
 `xiond tx abstract-account account-keys-proof-bytes` prints them in base64, and
 `xiond tx abstract-account set-account-keys` checks the proofs and sends the
-message.
+message. Pass `--chain-id` to both, and `--gas auto --gas-adjustment 1.2` to the
+second: one ML-DSA-87 key takes over 210,000 gas, and the default is 200,000.
 
 **Registering keys does not turn the account's own key off.** Both can sign. The
 classical signature policy below turns classical keys off for every account.
@@ -100,18 +101,24 @@ Build and sign the transaction as for any account, with these differences:
 - Sign the usual sign bytes (`SIGN_MODE_DIRECT` or
   `SIGN_MODE_LEGACY_AMINO_JSON`) in pure mode with an empty context. Do not hash
   them first.
-- Put the ML-DSA signature where the account's signature goes. A threshold set
-  uses a multisig signature whose bit array follows the order of the registered
-  keys.
+- Put the ML-DSA signature where the account's signature goes. With two or more
+  registered keys, use a multisig signature whose bit array has one bit per
+  registered key, in their order. With one registered key, use a plain signature
+  (`ModeInfo.Single`), also when the account itself is a multisig. In
+  `SIGN_MODE_DIRECT` the bit array is part of the sign bytes, so agree on who
+  signs first.
 - Keep the account's own public key in `SignerInfo.public_key`. The chain also
   accepts a transaction without it, but a node that runs an application mempool
   needs it to identify the sender. Never put the ML-DSA key there.
-- To estimate gas, simulate with a placeholder signature of the real size.
-  Signature bytes are most of the cost. An empty signature is priced as the
-  account's own key, and is refused under a classical freeze.
+- To estimate gas, simulate with a placeholder signature of the real size and
+  one of the two sign modes above in `mode_info`. Signature bytes are most of
+  the cost. An empty signature, or `SIGN_MODE_UNSPECIFIED`, counts as the
+  account's own key: it is priced as that key, cannot simulate replacing the
+  registered keys, and is refused under a classical freeze.
 
 The chain checks a signature against the registered keys when it has exactly
-their size, and against the account's own key otherwise. Verifying costs x/auth's
+their size and one of the two sign modes, and against the account's own key
+otherwise. Verifying costs x/auth's
 `sig_verify_cost_mldsa65` for ML-DSA-65 and 8/5 of it for ML-DSA-87.
 
 ## Classical signature policy
@@ -133,7 +140,7 @@ Each mode is one of:
 | Mode | Effect |
 |---|---|
 | `CLASSICAL_MODE_ALLOWED` | classical signatures are accepted (today's behaviour) |
-| `CLASSICAL_MODE_ENROLL_ONLY` | reserved; cannot be set until a classical signature can enroll a post-quantum key |
+| `CLASSICAL_MODE_ENROLL_ONLY` | reserved; cannot be set in this release |
 | `CLASSICAL_MODE_FROZEN` | every classical signature is rejected |
 
 Both modes ship as `CLASSICAL_MODE_ALLOWED`: the v4 module migration and the

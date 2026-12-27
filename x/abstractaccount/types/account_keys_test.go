@@ -268,3 +268,30 @@ func TestAccountKeysKey(t *testing.T) {
 	require.Equal(t, []byte{0x0A, 1, 2, 3}, types.AccountKeysKey(addr))
 	require.Equal(t, []byte{0x0A}, types.KeyAccountKeysPrefix, "building a key leaves the prefix alone")
 }
+
+func TestAccountKeysConstants(t *testing.T) {
+	require.Equal(t, 7, types.MaxAccountKeys)
+	require.Equal(t, uint64(1000), types.AccountKeyProofGas)
+}
+
+func TestAccountKeysValidateRejects(t *testing.T) {
+	addr := sdk.AccAddress("account-with-pq-keys").String()
+	a, b := fakeKey(scheme65, 1), fakeKey(scheme65, 2)
+	for name, keys := range map[string]types.AccountKeys{
+		"unspecified scheme, empty key": {Address: addr, Threshold: 1, Keys: []types.AccountKey{{}}},
+		"unknown scheme, empty key":     {Address: addr, Threshold: 1, Keys: []types.AccountKey{{Scheme: 3}}},
+		"empty address":                 {Threshold: 1, Keys: []types.AccountKey{a}},
+		"same key, not next to it":      {Address: addr, Threshold: 2, Keys: []types.AccountKey{a, b, a}},
+	} {
+		t.Run(name, func(t *testing.T) { require.ErrorIs(t, keys.Validate(), types.ErrInvalidAccountKeys) })
+	}
+}
+
+// Nesting too deep to inspect counts as holding an ML-DSA key.
+func TestHoldsMLDSAKeyTooDeep(t *testing.T) {
+	var pk cryptotypes.PubKey = secp256k1.GenPrivKey().PubKey()
+	for range 9 {
+		pk = multisig.NewLegacyAminoPubKey(1, []cryptotypes.PubKey{pk})
+	}
+	require.True(t, types.HoldsMLDSAKey(pk))
+}

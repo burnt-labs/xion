@@ -2,6 +2,7 @@ package abstractaccount
 
 import (
 	"context"
+	"math"
 
 	cryptotypes "github.com/cosmos/cosmos-sdk/crypto/types"
 	multisigtypes "github.com/cosmos/cosmos-sdk/crypto/types/multisig"
@@ -181,7 +182,12 @@ func (d SigGasConsumeDecorator) AnteHandle(ctx sdk.Context, tx sdk.Tx, simulate 
 // ML-DSA-65 price, so governance moves both together. BenchmarkMLDSA in
 // internal/pqverify reproduces the ratio.
 func mlDsa87VerifyCost(params authtypes.Params) uint64 {
-	return params.SigVerifyCostMlDsa65 + params.SigVerifyCostMlDsa65/5*3
+	base := params.SigVerifyCostMlDsa65
+	extra := base / 5 * 3
+	if base > math.MaxUint64-extra {
+		return math.MaxUint64
+	}
+	return base + extra
 }
 
 // holdsMlDsa87 reports whether a registered threshold key has an ML-DSA-87

@@ -4,10 +4,11 @@ import (
 	"context"
 
 	wasmtypes "github.com/CosmWasm/wasmd/x/wasm/types"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 
 	"github.com/cosmos/cosmos-sdk/store/v2/prefix"
 	sdk "github.com/cosmos/cosmos-sdk/types"
-	sdkerrors "github.com/cosmos/cosmos-sdk/types/errors"
 	"github.com/cosmos/cosmos-sdk/types/query"
 
 	"github.com/burnt-labs/xion/x/abstractaccount/authenticator"
@@ -131,11 +132,11 @@ func (qs queryServer) AuthenticatorIndexStatus(
 func (qs queryServer) AccountKeys(goCtx context.Context, req *types.QueryAccountKeysRequest) (*types.QueryAccountKeysResponse, error) {
 	addr, err := sdk.AccAddressFromBech32(req.Address)
 	if err != nil {
-		return nil, sdkerrors.ErrInvalidAddress.Wrap(err.Error())
+		return nil, status.Errorf(codes.InvalidArgument, "invalid address: %s", err)
 	}
 	keys, found := qs.k.GetAccountKeys(sdk.UnwrapSDKContext(goCtx), addr)
 	if !found {
-		return nil, sdkerrors.ErrNotFound.Wrapf("no keys registered for %s", req.Address)
+		return nil, status.Errorf(codes.NotFound, "no keys registered for %s", req.Address)
 	}
 	return &types.QueryAccountKeysResponse{AccountKeys: keys}, nil
 }

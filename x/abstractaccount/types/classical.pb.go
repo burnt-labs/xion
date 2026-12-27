@@ -38,7 +38,7 @@ const (
 	// CLASSICAL_MODE_ALLOWED accepts classical signatures.
 	CLASSICAL_MODE_ALLOWED ClassicalMode = 1
 	// CLASSICAL_MODE_ENROLL_ONLY is reserved: a classical signature may only
-	// enroll a post-quantum key. It cannot be set until enrollment exists.
+	// enroll a post-quantum key. It cannot be set in this release.
 	CLASSICAL_MODE_ENROLL_ONLY ClassicalMode = 2
 	// CLASSICAL_MODE_FROZEN rejects every classical signature.
 	CLASSICAL_MODE_FROZEN ClassicalMode = 3

@@ -44580,7 +44580,7 @@
         "CLASSICAL_MODE_FROZEN"
       ],
       "default": "CLASSICAL_MODE_UNSPECIFIED",
-      "description": "ClassicalMode is how the chain treats signatures that rest on elliptic\ncurves, RSA or pairings. Numeric order is strictness order.\n\n - CLASSICAL_MODE_UNSPECIFIED: CLASSICAL_MODE_UNSPECIFIED is never valid in stored state.\n - CLASSICAL_MODE_ALLOWED: CLASSICAL_MODE_ALLOWED accepts classical signatures.\n - CLASSICAL_MODE_ENROLL_ONLY: CLASSICAL_MODE_ENROLL_ONLY is reserved: a classical signature may only\nenroll a post-quantum key. It cannot be set until enrollment exists.\n - CLASSICAL_MODE_FROZEN: CLASSICAL_MODE_FROZEN rejects every classical signature."
+      "description": "ClassicalMode is how the chain treats signatures that rest on elliptic\ncurves, RSA or pairings. Numeric order is strictness order.\n\n - CLASSICAL_MODE_UNSPECIFIED: CLASSICAL_MODE_UNSPECIFIED is never valid in stored state.\n - CLASSICAL_MODE_ALLOWED: CLASSICAL_MODE_ALLOWED accepts classical signatures.\n - CLASSICAL_MODE_ENROLL_ONLY: CLASSICAL_MODE_ENROLL_ONLY is reserved: a classical signature may only\nenroll a post-quantum key. It cannot be set in this release.\n - CLASSICAL_MODE_FROZEN: CLASSICAL_MODE_FROZEN rejects every classical signature."
     },
     "abstractaccount.v1.ClassicalPolicy": {
       "type": "object",

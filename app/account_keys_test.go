@@ -31,6 +31,7 @@ import (
 	simtestutil "github.com/cosmos/cosmos-sdk/testutil/sims"
 	sdk "github.com/cosmos/cosmos-sdk/types"
 	sdkerrors "github.com/cosmos/cosmos-sdk/types/errors"
+	txtypes "github.com/cosmos/cosmos-sdk/types/tx"
 	"github.com/cosmos/cosmos-sdk/types/tx/signing"
 	authsigning "github.com/cosmos/cosmos-sdk/x/auth/signing"
 	authtypes "github.com/cosmos/cosmos-sdk/x/auth/types"
@@ -84,13 +85,15 @@ func newKey87(t *testing.T) pqKey {
 
 // txSigner says how one signer signs. pub is the public key attached to the
 // transaction. members with a nil entry do not sign; a single member means a
-// plain signature.
+// plain signature. uncounted adds a signature that no bit stands for.
 type txSigner struct {
 	addr    sdk.AccAddress
 	pub     cryptotypes.PubKey
 	members []signFn
 	multi   bool
 	mode    signing.SignMode
+
+	uncounted signFn
 }
 
 func one(addr sdk.AccAddress, pub cryptotypes.PubKey, sign signFn) txSigner {
@@ -245,6 +248,9 @@ func (c *accountKeysChain) build(msgs []sdk.Msg, unordered bool, signers ...txSi
 						md.BitArray.SetIndex(j, true)
 						md.Signatures = append(md.Signatures, single(sign))
 					}
+				}
+				if s.uncounted != nil {
+					md.Signatures = append(md.Signatures, single(s.uncounted))
 				}
 				data = md
 			} else {
@@ -727,4 +733,105 @@ func TestMlDsa87CannotBeAnAccountsOwnKey(t *testing.T) {
 	nested := multisig.NewLegacyAminoPubKey(1, []cryptotypes.PubKey{pub})
 	res = c.run(sendStake(c.alice, addr, 1), many(c.alice, nested, key.sign))
 	require.Equal(t, sdkerrors.ErrTxDecode.ABCICode(), res.Code, res.Log)
+}
+
+// Under a freeze every signer must be post-quantum. One signer's registered
+// key must not let another signer's classical signature through.
+func TestAccountKeysFreezeChecksEverySigner(t *testing.T) {
+	c := newAccountKeysChain(t)
+	key := newKey87(t)
+	c.ok(setKeys(c.alice, 1, key), one(c.alice, c.alicePriv.PubKey(), signWith(t, c.alicePriv)))
+	ctx := sdk.NewContext(c.app.CommitMultiStore(), cmtproto.Header{}, false, log.NewNopLogger())
+	require.NoError(t, c.app.AbstractAccountKeeper.SetClassicalPolicy(ctx, aatypes.ClassicalPolicy{
+		SmartAccounts: aatypes.CLASSICAL_MODE_FROZEN, BaseAccounts: aatypes.CLASSICAL_MODE_FROZEN,
+	}))
+	pq := one(c.alice, nil, key.sign)
+	classical := one(c.grantee, c.granteePriv.PubKey(), signWith(t, c.granteePriv))
+	a, g := sendStake(c.alice, c.vesting, 1), sendStake(c.grantee, c.vesting, 1)
+	for _, tx := range [][]byte{
+		c.build([]sdk.Msg{a, g}, false, pq, classical),
+		c.build([]sdk.Msg{g, a}, false, classical, pq),
+	} {
+		res := c.block(tx)[0]
+		require.Equal(t, aatypes.ErrClassicalSignatureRejected.ABCICode(), res.Code, res.Log)
+		require.Equal(t, aatypes.ModuleName, res.Codespace)
+	}
+}
+
+// SIGN_MODE_DIRECT_AUX puts the signer's public key in the signed document.
+// The existing test signs a document with the account's own key, which would
+// not verify against a registered key even if the mode were accepted.
+func TestAccountKeysRefuseDirectAux(t *testing.T) {
+	c := newAccountKeysChain(t)
+	key := newKey87(t)
+	c.ok(setKeys(c.alice, 1, key), one(c.alice, c.alicePriv.PubKey(), signWith(t, c.alicePriv)))
+	pub, err := codectypes.NewAnyWithValue(&aatypes.MlDsa87PubKey{Key: key.key.Key})
+	require.NoError(t, err)
+	aux := one(c.alice, c.alicePriv.PubKey(), func(bz []byte) []byte {
+		var doc txtypes.SignDocDirectAux
+		require.NoError(t, doc.Unmarshal(bz))
+		doc.PublicKey = pub
+		bz, err := doc.Marshal()
+		require.NoError(t, err)
+		return key.sign(bz)
+	})
+	aux.mode = signing.SignMode_SIGN_MODE_DIRECT_AUX
+	res := c.block(c.build([]sdk.Msg{sendStake(c.grantee, c.vesting, 1), sendStake(c.alice, c.vesting, 1)}, false,
+		one(c.grantee, c.granteePriv.PubKey(), signWith(t, c.granteePriv)), aux))[0]
+	require.Equal(t, sdkerrors.ErrUnauthorized.ABCICode(), res.Code, res.Log)
+}
+
+func TestAccountKeysEvent(t *testing.T) {
+	c := newAccountKeysChain(t)
+	a, b, d := newKey65(t), newKey87(t), newKey65(t)
+	event := func(signers txSigner, th uint32, keys ...pqKey) *aatypes.EventAccountKeysSet {
+		res := c.ok(setKeys(c.multisig, th, keys...), signers)
+		var found *aatypes.EventAccountKeysSet
+		for _, e := range res.Events {
+			if e.Type != "abstractaccount.v1.EventAccountKeysSet" {
+				continue
+			}
+			require.Nil(t, found, "one event")
+			e.Attributes = e.Attributes[:len(e.Attributes)-1] // msg_index
+			msg, err := sdk.ParseTypedEvent(e)
+			require.NoError(t, err)
+			found = msg.(*aatypes.EventAccountKeysSet)
+		}
+		return found
+	}
+	const k65, k87 = aatypes.KEY_SCHEME_ML_DSA_65, aatypes.KEY_SCHEME_ML_DSA_87
+	require.Equal(t, &aatypes.EventAccountKeysSet{Address: c.multisig.String(), Threshold: 2, Schemes: []aatypes.KeyScheme{k65, k87, k65}},
+		event(many(c.multisig, c.msigPub, signWith(t, c.msigPrivs[0]), signWith(t, c.msigPrivs[1]), nil), 2, a, b, d))
+	require.Equal(t, &aatypes.EventAccountKeysSet{Address: c.multisig.String(), Threshold: 2, Schemes: []aatypes.KeyScheme{k87, k65}, Replaced: true},
+		event(many(c.multisig, nil, a.sign, b.sign, nil), 2, b, d))
+}
+
+// A signer that is not the first one can have replaced its keys too.
+func TestAccountKeysRecheckChecksEverySigner(t *testing.T) {
+	c := newAccountKeysChain(t)
+	first, second := newKey87(t), newKey87(t)
+	c.ok(setKeys(c.alice, 1, first), one(c.alice, c.alicePriv.PubKey(), signWith(t, c.alicePriv)))
+	pending := c.build([]sdk.Msg{sendStake(c.grantee, c.vesting, 1), sendStake(c.alice, c.vesting, 1)}, true,
+		one(c.grantee, c.granteePriv.PubKey(), signWith(t, c.granteePriv)), one(c.alice, nil, first.sign))
+	check := func(kind abci.CheckTxType) uint32 {
+		res, err := c.app.CheckTx(&abci.RequestCheckTx{Tx: pending, Type: kind})
+		require.NoError(t, err)
+		return res.Code
+	}
+	require.Zero(t, check(abci.CheckTxType_New))
+	c.ok(setKeys(c.alice, 1, second), one(c.alice, nil, first.sign))
+	require.Equal(t, sdkerrors.ErrUnauthorized.ABCICode(), check(abci.CheckTxType_Recheck))
+}
+
+// A signature that no bit of the bit array counts makes the whole signature
+// invalid; the SDK alone would ignore it.
+func TestAccountKeysRefuseAnUncountedSignature(t *testing.T) {
+	c := newAccountKeysChain(t)
+	a, b, d := newKey65(t), newKey87(t), newKey65(t)
+	c.ok(setKeys(c.multisig, 2, a, b, d), many(c.multisig, c.msigPub, signWith(t, c.msigPrivs[0]), signWith(t, c.msigPrivs[1]), nil))
+	send := sendStake(c.multisig, c.alice, 5)
+	signers := many(c.multisig, c.msigPub, a.sign, b.sign, nil)
+	c.ok(send, signers)
+	signers.uncounted = d.sign
+	c.fails(sdkerrors.ErrUnauthorized, send, signers)
 }

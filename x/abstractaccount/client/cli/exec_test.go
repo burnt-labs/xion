@@ -435,3 +435,42 @@ func TestQueryAccountKeysPrintsResponse(t *testing.T) {
 	require.NoError(t, clientCtx.Codec.UnmarshalJSON(out.Bytes(), &printed))
 	require.Equal(t, srv.accountKeys.AccountKeys, printed.AccountKeys)
 }
+
+func TestAccountKeysCommandsRejectBadInput(t *testing.T) {
+	clientCtx, _ := newGenerateOnlyClientContext(t)
+	cmd := subcommand(t, cli.GetTxCmd(), "set-account-keys")
+	require.ErrorContains(t, cli.SetAccountKeys(clientCtx, cmd.Flags(), []string{"no-colon"}), "expected scheme")
+
+	key := "ml-dsa-65:" + base64.StdEncoding.EncodeToString(make([]byte, 1950))
+	_, err := cli.ParseAccountKey(key + base64.StdEncoding.EncodeToString(make([]byte, 2)) + "!")
+	require.ErrorContains(t, err, "base64")
+
+	good := "ml-dsa-65:" + base64.StdEncoding.EncodeToString(make([]byte, 1952))
+	proofCmd := subcommand(t, cli.GetTxCmd(), "account-keys-proof-bytes")
+	require.NoError(t, proofCmd.Flags().Set(flags.FlagChainID, "c"))
+	addr := clientCtx.GetFromAddress().String()
+	require.NoError(t, proofCmd.RunE(proofCmd, []string{addr, good}))
+	require.Error(t, proofCmd.RunE(proofCmd, []string{"xion1nope", good}))
+	require.NoError(t, proofCmd.Flags().Set("threshold", "2"))
+	require.Error(t, proofCmd.RunE(proofCmd, []string{addr, good}))
+}
+
+// Without a chain ID a correct proof cannot verify. The error must name the
+// missing chain ID, not the proof.
+func TestSetAccountKeysNeedsAChainID(t *testing.T) {
+	clientCtx, _ := newGenerateOnlyClientContext(t)
+	priv, err := mldsa65.GenPrivKey()
+	require.NoError(t, err)
+	key := types.AccountKey{Scheme: types.KEY_SCHEME_ML_DSA_65, Key: priv.PubKey().Bytes()}
+	proof, err := priv.Sign(types.AccountKeysProofBytes("test-chain", types.AccountKeys{
+		Address: clientCtx.GetFromAddress().String(), Threshold: 1, Keys: []types.AccountKey{key},
+	}))
+	require.NoError(t, err)
+	b64 := base64.StdEncoding.EncodeToString
+	arg := "ml-dsa-65:" + b64(key.Key) + ":" + b64(proof)
+
+	cmd := subcommand(t, cli.GetTxCmd(), "set-account-keys")
+	require.NoError(t, cli.SetAccountKeys(clientCtx, cmd.Flags(), []string{arg}))
+	err = cli.SetAccountKeys(clientCtx.WithChainID(""), cmd.Flags(), []string{arg})
+	require.ErrorContains(t, err, "chain-id is required")
+}

@@ -29,8 +29,7 @@ func DefaultClassicalPolicy() ClassicalPolicy {
 }
 
 // ValidateClassicalMode accepts the modes that can be stored in this release:
-// ALLOWED and FROZEN. ENROLL_ONLY exists in the enum but cannot be set until
-// classical signatures can enroll a post-quantum key.
+// ALLOWED and FROZEN. ENROLL_ONLY exists in the enum but is reserved.
 func ValidateClassicalMode(m ClassicalMode) error {
 	switch m {
 	case CLASSICAL_MODE_ALLOWED, CLASSICAL_MODE_FROZEN:

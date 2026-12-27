@@ -52,6 +52,9 @@ which this command cannot produce: use --generate-only and sign it elsewhere.`,
 // SetAccountKeys checks the proofs, then builds and broadcasts a
 // MsgSetAccountKeys.
 func SetAccountKeys(clientCtx client.Context, flagSet *pflag.FlagSet, args []string) error {
+	if clientCtx.ChainID == "" {
+		return fmt.Errorf("--%s is required", flags.FlagChainID)
+	}
 	threshold, err := flagSet.GetUint32(flagThreshold)
 	if err != nil {
 		return fmt.Errorf("threshold: %w", err)

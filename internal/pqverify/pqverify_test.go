@@ -401,3 +401,11 @@ func FuzzVerify(f *testing.F) {
 		}
 	})
 }
+
+func TestMLDSA87LongestContext(t *testing.T) {
+	pub, priv, err := mldsa87.GenerateKey(nil)
+	require.NoError(t, err)
+	context, sig := make([]byte, 255), make([]byte, mldsa87.SignatureSize)
+	require.NoError(t, mldsa87.SignTo(priv, []byte("m"), context, false, sig))
+	require.True(t, pqverify.VerifyMLDSA87(pub.Bytes(), []byte("m"), sig, context))
+}

@@ -4,6 +4,8 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 
 	"github.com/cosmos/cosmos-sdk/crypto/keys/mldsa65"
 	"github.com/cosmos/cosmos-sdk/crypto/keys/multisig"
@@ -11,7 +13,6 @@ import (
 	cryptotypes "github.com/cosmos/cosmos-sdk/crypto/types"
 	storetypes "github.com/cosmos/cosmos-sdk/store/v2/types"
 	sdk "github.com/cosmos/cosmos-sdk/types"
-	sdkerrors "github.com/cosmos/cosmos-sdk/types/errors"
 	authtypes "github.com/cosmos/cosmos-sdk/x/auth/types"
 
 	xionapp "github.com/burnt-labs/xion/app"
@@ -96,9 +97,9 @@ func TestSetAccountKeysAccountTypes(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, types.AccountKeys{Address: single.String(), Threshold: 1, Keys: []types.AccountKey{key}}, res.AccountKeys)
 	_, err = keeper.NewQueryServerImpl(k).AccountKeys(ctx, &types.QueryAccountKeysRequest{Address: noKey.String()})
-	require.ErrorIs(t, err, sdkerrors.ErrNotFound)
+	require.Equal(t, codes.NotFound, status.Code(err))
 	_, err = keeper.NewQueryServerImpl(k).AccountKeys(ctx, &types.QueryAccountKeysRequest{Address: "nope"})
-	require.ErrorIs(t, err, sdkerrors.ErrInvalidAddress)
+	require.Equal(t, codes.InvalidArgument, status.Code(err))
 
 	// Genesis applies the same rules.
 	genesis := k.ExportGenesis(ctx)
@@ -129,4 +130,23 @@ func TestAccountKeysForAnte(t *testing.T) {
 	require.Equal(t, keys, got)
 	_, found = k.AccountKeysForAnte(ctx, xionapp.RandomAccAddress())
 	require.False(t, found)
+}
+
+// InitGenesis stores records without calling GenesisState.Validate, so the
+// keeper itself must refuse a malformed one.
+func TestInvalidAccountKeysAreNotStored(t *testing.T) {
+	app := xionapp.Setup(t)
+	ctx := app.NewContext(false)
+	k := app.AbstractAccountKeeper
+	pk := secp256k1.GenPrivKey().PubKey()
+	acc := app.AccountKeeper.NewAccountWithAddress(ctx, sdk.AccAddress(pk.Address()))
+	require.NoError(t, acc.SetPubKey(pk))
+	app.AccountKeeper.SetAccount(ctx, acc)
+	key, _ := newMLDSA65Key(t)
+	key.Key = key.Key[1:]
+	bad := types.AccountKeys{Address: acc.GetAddress().String(), Threshold: 1, Keys: []types.AccountKey{key}}
+	require.ErrorIs(t, k.SetAccountKeys(ctx, bad), types.ErrInvalidAccountKeys)
+	genesis := k.ExportGenesis(ctx)
+	genesis.AccountKeys = []types.AccountKeys{bad}
+	require.Panics(t, func() { k.InitGenesis(ctx, genesis) })
 }
