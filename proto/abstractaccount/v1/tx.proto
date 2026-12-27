@@ -155,7 +155,8 @@ message MsgSetAccountKeys {
   // address is the account registering the keys.
   string address = 1;
   // threshold is the number of keys that must sign. It is 1 for an account
-  // with a single key, and at least the account's own threshold for a multisig.
+  // with a single key. For a multisig it is at least the number of signatures
+  // its own key needs, counting those inside nested multisigs.
   uint32 threshold = 2;
   // keys are the keys to register, without duplicates.
   repeated AccountKey keys = 3

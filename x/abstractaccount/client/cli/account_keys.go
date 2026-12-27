@@ -28,7 +28,8 @@ proof is the key's signature over the bytes that account-keys-proof-bytes prints
 for the same keys and threshold.
 
 An account with a single key registers one key. A multisig registers its members'
-keys with --threshold at least its own threshold.
+keys with --threshold at least the number of signatures it needs today, counting
+those inside nested multisigs.
 
 Keep the new keys safe. Only a transaction signed with them can replace them,
 which this command cannot produce: use --generate-only and sign it elsewhere.`,

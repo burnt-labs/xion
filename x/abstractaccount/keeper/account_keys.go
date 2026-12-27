@@ -1,6 +1,11 @@
 package keeper
 
 import (
+	"slices"
+
+	"github.com/cosmos/cosmos-sdk/crypto/keys/ed25519"
+	"github.com/cosmos/cosmos-sdk/crypto/keys/secp256k1"
+	cryptotypes "github.com/cosmos/cosmos-sdk/crypto/types"
 	multisigtypes "github.com/cosmos/cosmos-sdk/crypto/types/multisig"
 	storetypes "github.com/cosmos/cosmos-sdk/store/v2/types"
 	sdk "github.com/cosmos/cosmos-sdk/types"
@@ -44,8 +49,8 @@ func (k Keeper) SetAccountKeys(ctx sdk.Context, keys types.AccountKeys) error {
 }
 
 // checkAccountCanHoldKeys accepts an account that signs with its own classical
-// key or multisig, vesting accounts included, and holds the keys to its
-// threshold:
+// key or multisig, vesting accounts included. The registered threshold must
+// not be below the number of signatures the account's own key needs:
 //
 //   - Smart accounts authenticate through their contract.
 //   - Module, contract and interchain accounts have no public key. A key
@@ -78,10 +83,59 @@ func (k Keeper) checkAccountCanHoldKeys(ctx sdk.Context, addr sdk.AccAddress, ke
 		}
 		return nil
 	}
-	if uint(keys.Threshold) < multi.GetThreshold() {
-		return types.ErrInvalidAccountKeys.Wrapf("threshold %d is below the account's own threshold %d", keys.Threshold, multi.GetThreshold())
+	needed, ok := fewestSignatures(multi)
+	if !ok {
+		return types.ErrInvalidAccountKeys.Wrap("no signatures satisfy the account's own key")
+	}
+	if needed > types.MaxAccountKeys {
+		return types.ErrInvalidAccountKeys.Wrapf("the account's own key needs %d signatures, more than the %d keys an account can register", needed, types.MaxAccountKeys)
+	}
+	if uint(keys.Threshold) < needed {
+		return types.ErrInvalidAccountKeys.Wrapf("threshold %d is below the %d signatures the account's own key needs", keys.Threshold, needed)
 	}
 	return nil
+}
+
+// fewestSignatures returns the smallest number of signatures that satisfies
+// pk: 1 for a single key, and for a multisig the sum over its cheapest members,
+// as many as its threshold. It returns false if no signatures satisfy pk, and
+// such a member does not count: a multisig can decode with a threshold above
+// its number of members. HoldsMLDSAKey has already refused a multisig that is
+// nested too deep.
+func fewestSignatures(pk cryptotypes.PubKey) (uint, bool) {
+	multi, ok := pk.(multisigtypes.PubKey)
+	if !ok {
+		return 1, canSign(pk)
+	}
+	var counts []uint
+	for _, member := range multi.GetPubKeys() {
+		if n, ok := fewestSignatures(member); ok {
+			counts = append(counts, n)
+		}
+	}
+	threshold := multi.GetThreshold()
+	if threshold > uint(len(counts)) {
+		return 0, false
+	}
+	slices.Sort(counts)
+	total := uint(0)
+	for _, n := range counts[:threshold] {
+		total += n
+	}
+	return total, true
+}
+
+// canSign reports whether x/auth accepts signatures by a multisig member of
+// this type and size. HoldsMLDSAKey has already refused ML-DSA-65 members, and
+// a multisig with a secp256r1 member has no address.
+func canSign(pk cryptotypes.PubKey) bool {
+	switch pk.(type) {
+	case *secp256k1.PubKey:
+		return len(pk.Bytes()) == secp256k1.PubKeySize
+	case *ed25519.PubKey:
+		return len(pk.Bytes()) == ed25519.PubKeySize
+	}
+	return false
 }
 
 // IterateAccountKeys calls cb for every account with registered keys, in

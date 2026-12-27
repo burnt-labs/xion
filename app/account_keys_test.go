@@ -835,3 +835,53 @@ func TestAccountKeysRefuseAnUncountedSignature(t *testing.T) {
 	signers.uncounted = d.sign
 	c.fails(sdkerrors.ErrUnauthorized, send, signers)
 }
+
+// A 1 of 1 multisig that holds a 2 of 2 needs two signatures, so it cannot
+// register a set that one key satisfies.
+func TestAccountKeysNestedMultisig(t *testing.T) {
+	c := newAccountKeysChain(t)
+	a, b := secp256k1.GenPrivKey(), secp256k1.GenPrivKey()
+	pub := multisig.NewLegacyAminoPubKey(1, []cryptotypes.PubKey{
+		multisig.NewLegacyAminoPubKey(2, []cryptotypes.PubKey{a.PubKey(), b.PubKey()}),
+	})
+	addr := sdk.AccAddress(pub.Address())
+	c.ok(sendStake(c.alice, addr, 10_000_000), one(c.alice, c.alicePriv.PubKey(), signWith(t, c.alicePriv)))
+
+	const mode = signing.SignMode_SIGN_MODE_LEGACY_AMINO_JSON
+	run := func(msg sdk.Msg, privs ...*secp256k1.PrivKey) *abci.ExecTxResult {
+		t.Helper()
+		builder := c.app.TxConfig().NewTxBuilder()
+		require.NoError(t, builder.SetMsgs(msg))
+		builder.SetGasLimit(3_000_000)
+		builder.SetFeeAmount(sdk.NewCoins(sdk.NewInt64Coin("stake", 75_000)))
+		acc := c.app.AccountKeeper.GetAccount(c.ctx(), addr)
+		bz, err := authsigning.GetSignBytesAdapter(c.ctx(), c.app.TxConfig().SignModeHandler(), mode, authsigning.SignerData{
+			Address: addr.String(), ChainID: accountKeysChainID, AccountNumber: acc.GetAccountNumber(), Sequence: acc.GetSequence(), PubKey: pub,
+		}, builder.GetTx())
+		require.NoError(t, err)
+		inner, outer := multisigtypes.NewMultisig(2), multisigtypes.NewMultisig(1)
+		for i, priv := range privs {
+			inner.BitArray.SetIndex(i, true)
+			inner.Signatures = append(inner.Signatures, &signing.SingleSignatureData{SignMode: mode, Signature: signWith(t, priv)(bz)})
+		}
+		outer.BitArray.SetIndex(0, true)
+		outer.Signatures = []signing.SignatureData{inner}
+		require.NoError(t, builder.SetSignatures(signing.SignatureV2{PubKey: pub, Data: outer, Sequence: acc.GetSequence()}))
+		tx, err := c.app.TxConfig().TxEncoder()(builder.GetTx())
+		require.NoError(t, err)
+		return c.block(tx)[0]
+	}
+	require.Equal(t, sdkerrors.ErrUnauthorized.ABCICode(), run(sendStake(addr, c.alice, 1), a).Code, "one signature is not enough")
+	require.Zero(t, run(sendStake(addr, c.alice, 1), a, b).Code)
+
+	x, y := newKey65(t), newKey87(t)
+	for _, msg := range []sdk.Msg{setKeys(addr, 1, x), setKeys(addr, 1, x, y)} {
+		res := run(msg, a, b)
+		require.Equal(t, aatypes.ErrInvalidAccountKeys.ABCICode(), res.Code, res.Log)
+		require.Contains(t, res.Log, "below the 2 signatures")
+	}
+	res := run(setKeys(addr, 2, x, y), a, b)
+	require.Zero(t, res.Code, res.Log)
+	c.ok(sendStake(addr, c.alice, 1), many(addr, pub, x.sign, y.sign))
+	c.fails(sdkerrors.ErrUnauthorized, sendStake(addr, c.alice, 1), many(addr, pub, x.sign, nil))
+}

@@ -61,7 +61,9 @@ ML-DSA-65 or ML-DSA-87 (FIPS 204):
 | `KEY_SCHEME_ML_DSA_87` | 2 | 2,592 bytes | 4,627 bytes |
 
 - An account with a single key registers one key. A multisig registers a set
-  with a threshold at least its own.
+  whose threshold is at least the number of signatures its own key needs. Nested
+  multisigs count: a 1-of-1 multisig that holds a 2-of-2 needs two. A multisig
+  that needs more than seven signatures cannot register.
 - The message must be in a transaction the account itself signs. Authz grants,
   contracts, interchain accounts and governance cannot register keys for it,
   even when the account signs the transaction that leads to them.
@@ -98,6 +100,13 @@ signs with the account's own key, and that transaction fails and still pays its 
 
 **Registering keys does not turn the account's own key off.** Both can sign. The
 classical signature policy below turns classical keys off for every account.
+
+**Register early, while only you hold the account's own key.** The first
+registration needs only that key. Someone else who has it can register keys of
+their own first, and no transaction or governance proposal can undo that for you.
+Once you have registered, a stolen account key cannot replace your registered
+keys. It can still sign transactions and move funds until classical signatures are
+switched off, and authz grants it made before then keep working.
 
 ### Signing with registered keys
 

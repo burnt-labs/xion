@@ -567,7 +567,8 @@ type MsgSetAccountKeys struct {
 	// address is the account registering the keys.
 	Address string `protobuf:"bytes,1,opt,name=address,proto3" json:"address,omitempty"`
 	// threshold is the number of keys that must sign. It is 1 for an account
-	// with a single key, and at least the account's own threshold for a multisig.
+	// with a single key. For a multisig it is at least the number of signatures
+	// its own key needs, counting those inside nested multisigs.
 	Threshold uint32 `protobuf:"varint,2,opt,name=threshold,proto3" json:"threshold,omitempty"`
 	// keys are the keys to register, without duplicates.
 	Keys []AccountKey `protobuf:"bytes,3,rep,name=keys,proto3" json:"keys"`
