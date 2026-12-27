@@ -117,7 +117,8 @@ jobs:
           # The upgrade suites (AppUpgradeNetwork*, IBCUpgrade) start from this image
           # instead of whatever GitHub marks as the latest release, and fail rather
           # than skip if it already contains the upgrade. Keep it on the release the
-          # networks run before this line's upgrade (v35 for the v36 upgrade).
+          # networks run before this line's upgrade: v36 for the v37 upgrade, once
+          # v36.0.0 is published. Until then this covers the upgrade from v35.
           # AppConsensusKeyRotationOnReleasedImage also runs on it.
           XION_FROM_IMAGE: ghcr.io/burnt-labs/xion/xion:35.0.1
           # The upgrade tests look up the latest release on api.github.com; unauthenticated
