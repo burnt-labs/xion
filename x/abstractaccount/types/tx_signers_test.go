@@ -26,6 +26,18 @@ func TestTxSigners(t *testing.T) {
 	require.False(t, types.IsTxSigner(types.WithTxSigners(ctx, nil), signer), "recorded empty")
 }
 
+func TestSignedWithAccountKeys(t *testing.T) {
+	signer := sdk.AccAddress("signer______________")
+	other := sdk.AccAddress("other_______________")
+	ctx := sdk.Context{}.WithContext(context.Background())
+
+	require.False(t, types.SignedWithAccountKeys(ctx, signer), "nothing recorded")
+
+	ctx = types.WithAccountKeySigners(types.WithTxSigners(ctx, [][]byte{signer, other}), map[string]struct{}{string(signer): {}})
+	require.True(t, types.SignedWithAccountKeys(ctx, signer))
+	require.False(t, types.SignedWithAccountKeys(ctx, other), "signs with its own key")
+}
+
 func TestIsTxMsg(t *testing.T) {
 	ctx := sdk.Context{}.WithContext(context.Background())
 	own := &types.MsgGuardianApprove{Guardian: "a"}

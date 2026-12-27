@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"testing"
 
+	"github.com/cloudflare/circl/sign/mldsa/mldsa87"
 	"github.com/stretchr/testify/require"
 
 	"github.com/cosmos/cosmos-sdk/crypto/keys/mldsa65"
@@ -159,4 +160,111 @@ func TestAccountKeysProofBytes(t *testing.T) {
 		"\x00\x00\x00\x01" + "\x00\x00\x00\x02\xaa\xbb" +
 		"\x00\x00\x00\x02" + "\x00\x00\x00\x01\xcc"
 	require.Equal(t, []byte(want), got)
+}
+
+// signingKey is a registered key with the function that signs with it.
+type signingKey struct {
+	types.AccountKey
+	sign func(msg []byte) []byte
+}
+
+func newSigningKey65(t *testing.T) signingKey {
+	t.Helper()
+	priv, err := mldsa65.GenPrivKey()
+	require.NoError(t, err)
+	return signingKey{types.AccountKey{Scheme: scheme65, Key: priv.PubKey().Bytes()}, func(msg []byte) []byte {
+		sig, err := priv.Sign(msg)
+		require.NoError(t, err)
+		return sig
+	}}
+}
+
+func newSigningKey87(t *testing.T) signingKey {
+	t.Helper()
+	pub, priv, err := mldsa87.GenerateKey(nil)
+	require.NoError(t, err)
+	return signingKey{types.AccountKey{Scheme: scheme87, Key: pub.Bytes()}, func(msg []byte) []byte {
+		sig := make([]byte, mldsa87.SignatureSize)
+		require.NoError(t, mldsa87.SignTo(priv, msg, nil, false, sig))
+		return sig
+	}}
+}
+
+func TestAccountKeysPubKey(t *testing.T) {
+	msg := []byte("sign bytes")
+	key65, key87 := newSigningKey65(t), newSigningKey87(t)
+
+	for name, key := range map[string]signingKey{"ML-DSA-65": key65, "ML-DSA-87": key87} {
+		t.Run(name, func(t *testing.T) {
+			pk := types.AccountKeys{Threshold: 1, Keys: []types.AccountKey{key.AccountKey}}.PubKey()
+			require.Equal(t, key.Key, pk.Bytes())
+			sig := key.sign(msg)
+			require.True(t, pk.VerifySignature(msg, sig))
+			require.False(t, pk.VerifySignature([]byte("other bytes"), sig))
+			sig[0] ^= 1
+			require.False(t, pk.VerifySignature(msg, sig))
+		})
+	}
+
+	threshold, ok := types.AccountKeys{Threshold: 2, Keys: []types.AccountKey{key65.AccountKey, key87.AccountKey, fakeKey(scheme65, 3)}}.PubKey().(multisigtypes.PubKey)
+	require.True(t, ok)
+	require.Equal(t, uint(2), threshold.GetThreshold())
+	members := threshold.GetPubKeys()
+	require.Len(t, members, 3)
+	require.IsType(t, &mldsa65.PubKey{}, members[0])
+	require.IsType(t, &types.MlDsa87PubKey{}, members[1])
+	require.Equal(t, key87.Key, members[1].Bytes(), "members keep their registered order")
+}
+
+func TestMsgSetAccountKeysVerifyProofs(t *testing.T) {
+	const chainID = "chain-1"
+	addr := sdk.AccAddress("account-with-pq-keys")
+	key65, key87 := newSigningKey65(t), newSigningKey87(t)
+
+	signed := func(chainID string) *types.MsgSetAccountKeys {
+		msg := &types.MsgSetAccountKeys{Address: addr.String(), Threshold: 2, Keys: []types.AccountKey{key65.AccountKey, key87.AccountKey}}
+		toSign := types.AccountKeysProofBytes(chainID, msg.AccountKeys())
+		msg.Proofs = [][]byte{key65.sign(toSign), key87.sign(toSign)}
+		return msg
+	}
+	require.Equal(t, []sdk.AccAddress{addr}, signed(chainID).GetSigners())
+
+	for name, tc := range map[string]struct {
+		msg    *types.MsgSetAccountKeys
+		mutate func(*types.MsgSetAccountKeys)
+		err    error
+		checks uint64 // proofs paid for
+	}{
+		"every key signed":         {signed(chainID), func(*types.MsgSetAccountKeys) {}, nil, 2},
+		"signed for another chain": {signed("chain-2"), func(*types.MsgSetAccountKeys) {}, types.ErrAccountKeyProof, 1},
+		"another account": {signed(chainID), func(m *types.MsgSetAccountKeys) {
+			m.Address = sdk.AccAddress("another-account_____").String()
+		}, types.ErrAccountKeyProof, 1},
+		"another threshold": {signed(chainID), func(m *types.MsgSetAccountKeys) { m.Threshold = 1 }, types.ErrAccountKeyProof, 1},
+		"keys in another order": {signed(chainID), func(m *types.MsgSetAccountKeys) {
+			m.Keys[0], m.Keys[1] = m.Keys[1], m.Keys[0]
+			m.Proofs[0], m.Proofs[1] = m.Proofs[1], m.Proofs[0]
+		}, types.ErrAccountKeyProof, 1},
+		"the last proof is bad": {signed(chainID), func(m *types.MsgSetAccountKeys) { m.Proofs[1][0] ^= 1 }, types.ErrAccountKeyProof, 2},
+		"a proof is missing":    {signed(chainID), func(m *types.MsgSetAccountKeys) { m.Proofs = m.Proofs[:1] }, types.ErrAccountKeyProof, 0},
+		"invalid keys":          {signed(chainID), func(m *types.MsgSetAccountKeys) { m.Threshold = 3 }, types.ErrInvalidAccountKeys, 0},
+	} {
+		t.Run(name, func(t *testing.T) {
+			tc.mutate(tc.msg)
+			var gas uint64
+			err := tc.msg.VerifyProofs(chainID, func(cost uint64) { gas += cost })
+			if tc.err == nil {
+				require.NoError(t, err)
+			} else {
+				require.ErrorIs(t, err, tc.err)
+			}
+			require.Equal(t, tc.checks*types.AccountKeyProofGas, gas)
+		})
+	}
+}
+
+func TestAccountKeysKey(t *testing.T) {
+	addr := []byte{1, 2, 3}
+	require.Equal(t, []byte{0x0A, 1, 2, 3}, types.AccountKeysKey(addr))
+	require.Equal(t, []byte{0x0A}, types.KeyAccountKeysPrefix, "building a key leaves the prefix alone")
 }

@@ -1,7 +1,9 @@
 package abstractaccount
 
 import (
+	cryptotypes "github.com/cosmos/cosmos-sdk/crypto/types"
 	sdk "github.com/cosmos/cosmos-sdk/types"
+	authante "github.com/cosmos/cosmos-sdk/x/auth/ante"
 
 	"github.com/burnt-labs/xion/x/abstractaccount/authenticator"
 )
@@ -10,6 +12,11 @@ import (
 // package.
 func (d BeforeTxDecorator) CheckClassicalPolicy(ctx sdk.Context, tx sdk.Tx, simulate bool) error {
 	return d.checkClassicalPolicy(ctx, tx, simulate, accountKeySigners(ctx, tx, d.aak))
+}
+
+// WithAccountKeys exposes withAccountKeys to the external test package.
+func WithAccountKeys(ak authante.AccountKeeper, registered map[string]cryptotypes.PubKey) authante.AccountKeeper {
+	return withAccountKeys(ak, registered)
 }
 
 // TouchedContracts exposes touchedContracts to the external test package.
