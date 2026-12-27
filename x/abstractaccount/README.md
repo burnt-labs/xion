@@ -92,7 +92,9 @@ message. Pass `--chain-id` to both, and `--gas auto --gas-adjustment 1.5` to the
 second: one ML-DSA-87 key takes over 210,000 gas, and the default is 200,000.
 `--gas auto` cannot simulate a multisig, or replacing registered keys. Set `--gas`
 to a number for those: two ML-DSA-65 keys and one ML-DSA-87 key registered by a
-2-of-3 multisig take about 470,000 gas.
+2-of-3 multisig take about 470,000 gas. To replace registered keys, also pass
+`--generate-only` and sign with the registered keys as described below: the command
+signs with the account's own key, and that transaction fails and still pays its fee.
 
 **Registering keys does not turn the account's own key off.** Both can sign. The
 classical signature policy below turns classical keys off for every account.
