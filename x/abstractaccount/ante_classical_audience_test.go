@@ -175,3 +175,15 @@ func TestClassicalPolicyOfABoundAudience(t *testing.T) {
 		require.ErrorIs(t, err, types.ErrClassicalSignatureRejected)
 	})
 }
+
+// Without a committed key there is nothing to verify with, so nothing is
+// post-quantum.
+func TestIssuerWithoutKeysIsNotPostQuantum(t *testing.T) {
+	app, ctx := classicalCtx(t)
+	k := app.JwkKeeper
+	require.False(t, k.IssuerKeysArePostQuantum(ctx, "iss"), "unknown issuer")
+	k.SetTrustedIssuer(ctx, jwktypes.TrustedIssuer{Id: "iss", JwksUri: "https://jwks.example/jwks"})
+	require.False(t, k.IssuerKeysArePostQuantum(ctx, "iss"), "no set yet")
+	k.SetTrackedJWKS(ctx, jwktypes.TrackedJWKS{IssuerId: "iss"})
+	require.False(t, k.IssuerKeysArePostQuantum(ctx, "iss"), "empty set")
+}

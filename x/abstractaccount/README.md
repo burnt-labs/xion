@@ -88,7 +88,8 @@ multi-signer transactions are all covered.
   issuer's active and retiring keys. Every other kind is classical.
 - Anything the check cannot classify is classical: an unknown key type or
   authenticator kind, a missing authenticator, a contract with another storage
-  layout, a missing audience.
+  layout, a missing audience, or an audience bound to an issuer that was removed
+  or has no keys.
 - In simulation, a signer with no public key or an empty credential is not
   classified.
 
