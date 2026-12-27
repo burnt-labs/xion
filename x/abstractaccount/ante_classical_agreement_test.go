@@ -19,8 +19,6 @@ import (
 	"github.com/lestrrat-go/jwx/v2/jws"
 	"github.com/stretchr/testify/require"
 
-	sdk "github.com/cosmos/cosmos-sdk/types"
-
 	xionapp "github.com/burnt-labs/xion/app"
 	"github.com/burnt-labs/xion/x/abstractaccount/types"
 	jwkkeeper "github.com/burnt-labs/xion/x/jwk/keeper"
@@ -167,11 +165,13 @@ func TestClassificationAgreesWithVerification(t *testing.T) {
 
 		for step := range 40 {
 			op := ""
-			switch n := rng.Intn(20); {
+			switch n := rng.Intn(19); {
 			case n < 2:
 				op = "set issuer"
-				_, err := srv.SetTrustedIssuer(ctx, &jwktypes.MsgSetTrustedIssuer{Authority: gov, Id: "iss", JwksUri: "https://x.example/jwks",
-					Iss: []string{"", "https://one", "https://two"}[rng.Intn(3)]})
+				_, err := srv.SetTrustedIssuer(ctx, &jwktypes.MsgSetTrustedIssuer{
+					Authority: gov, Id: "iss", JwksUri: "https://x.example/jwks",
+					Iss: []string{"", "https://one", "https://two"}[rng.Intn(3)],
+				})
 				require.NoError(t, err)
 			case n < 3:
 				op = "remove issuer"
@@ -212,27 +212,9 @@ func TestClassificationAgreesWithVerification(t *testing.T) {
 				if step > 0 {
 					ctx = ctx.WithBlockTime(ctx.BlockTime().Add(step))
 				}
-			case n < 19:
+			default:
 				op = "prune"
 				k.PruneRetiring(ctx)
-			default:
-				op = "corrupt"
-				if tr, ok := k.GetTrackedJWKS(ctx, "iss"); ok {
-					cp, _ := ctx.CacheContext()
-					switch rng.Intn(3) {
-					case 0:
-						tr.Keys = nil
-					case 1:
-						tr.Keys = append(tr.Keys, jwktypes.TrackedKey{Kid: "z", Jwk: `{"kty":"AKP","alg":"ML-DSA-87","kid":"z","pub":"AA"}`})
-					case 2:
-						tr.Retiring = append(tr.Retiring, jwktypes.RetiringKey{Kid: "z", Jwk: "{", Until: ctx.BlockTime().Add(time.Second)})
-					}
-					k.SetTrackedJWKS(cp, tr)
-					if aud, _ := k.GetAudience(cp, "aud"); aud.IssuerId != "" {
-						require.Equal(t, types.SignatureClassical, aak.ClassifyAuthenticatorValue(cp, raw))
-						seen["corrupt"]++
-					}
-				}
 			}
 
 			iss := ""
@@ -258,6 +240,24 @@ func TestClassificationAgreesWithVerification(t *testing.T) {
 			}
 			got := aak.ClassifyAuthenticatorValue(ctx, raw)
 			require.Equal(t, want, got, "seed %d step %d after %s: bound to %q, pq %v classical %v", seed, step, op, aud.IssuerId, pq, classical)
+			tr, _ := k.GetTrackedJWKS(ctx, "iss")
+			if aud.IssuerId != "" {
+				for _, r := range tr.Retiring {
+					seen[fmt.Sprintf("bound, retiring key expired=%t", !r.Until.After(ctx.BlockTime()))]++
+				}
+			}
+			if aud.IssuerId != "" && got == types.SignaturePostQuantum {
+				// No keys, or one that does not parse, makes the same issuer classical.
+				empty, active, retiring := tr, tr, tr
+				empty.Keys = nil
+				active.Keys = append(tr.Keys[:len(tr.Keys):len(tr.Keys)], jwktypes.TrackedKey{Kid: "z", Jwk: "{"})
+				retiring.Retiring = append(tr.Retiring[:len(tr.Retiring):len(tr.Retiring)], jwktypes.RetiringKey{Kid: "z", Jwk: "{", Until: ctx.BlockTime().Add(1)})
+				for _, corrupt := range []jwktypes.TrackedJWKS{empty, active, retiring} {
+					cp, _ := ctx.CacheContext()
+					k.SetTrackedJWKS(cp, corrupt)
+					require.Equal(t, types.SignatureClassical, aak.ClassifyAuthenticatorValue(cp, raw))
+				}
+			}
 			// What the audience's stored key alone would have said.
 			if (got == types.SignaturePostQuantum) != types.AudienceKeyIsPostQuantum(aud.Key) {
 				seen["stored key says otherwise"]++
@@ -268,9 +268,13 @@ func TestClassificationAgreesWithVerification(t *testing.T) {
 	for what, n := range seen {
 		t.Log(n, what)
 	}
-	require.NotZero(t, seen["stored key says otherwise"])
-	require.NotZero(t, seen["bound=true class=1 mixed=false none=false"])
-	require.NotZero(t, seen["bound=true class=0 mixed=true none=false"])
+	for _, what := range []string{
+		"stored key says otherwise", "bound", "unbound",
+		"bound, retiring key expired=false", "bound, retiring key expired=true",
+		"bound=true class=1 mixed=false none=false",
+		"bound=true class=0 mixed=true none=false",
+		"bound=true class=0 mixed=false none=true",
+	} {
+		require.NotZero(t, seen[what], what)
+	}
 }
-
-var _ = sdk.Context{}
