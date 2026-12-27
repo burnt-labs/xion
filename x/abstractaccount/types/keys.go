@@ -54,6 +54,10 @@ var (
 	// KeyAuthenticatorIndexState stores the progress of the sweep that
 	// indexes the authenticators of existing accounts.
 	KeyAuthenticatorIndexState = []byte{0x09}
+
+	// KeyAccountKeysPrefix prefixes the post-quantum keys registered for each
+	// regular account, keyed by the account's address bytes.
+	KeyAccountKeysPrefix = []byte{0x0A}
 )
 
 // IndexBackfillVisitsPerBlock is the number of x/auth accounts the index
@@ -76,4 +80,11 @@ func GuardianApprovalKey(guardian []byte) []byte {
 	key := make([]byte, 0, len(KeyGuardianApprovalPrefix)+len(guardian))
 	key = append(key, KeyGuardianApprovalPrefix...)
 	return append(key, guardian...)
+}
+
+// AccountKeysKey is the store key of an account's registered keys.
+func AccountKeysKey(addr []byte) []byte {
+	key := make([]byte, 0, len(KeyAccountKeysPrefix)+len(addr))
+	key = append(key, KeyAccountKeysPrefix...)
+	return append(key, addr...)
 }

@@ -1,8 +1,10 @@
 syntax = "proto3";
 package abstractaccount.v1;
 
+import "abstractaccount/v1/account_keys.proto";
 import "abstractaccount/v1/classical.proto";
 import "abstractaccount/v1/params.proto";
+import "amino/amino.proto";
 import "cosmos/base/v1beta1/coin.proto";
 import "cosmos/msg/v1/msg.proto";
 import "gogoproto/gogo.proto";
@@ -32,6 +34,13 @@ service Msg {
   // GuardianApprove records a guardian's approval of a stricter classical
   // policy, and applies it once the threshold of matching approvals is met.
   rpc GuardianApprove(MsgGuardianApprove) returns (MsgGuardianApproveResponse);
+
+  // SetAccountKeys registers post-quantum keys for a regular account, or
+  // replaces the ones it has. The account keeps its address and its own public
+  // key. The message must be in a transaction the account itself signs, not
+  // dispatched by authz, a contract or another module. Once the account has
+  // registered keys, only a transaction signed with them can replace them.
+  rpc SetAccountKeys(MsgSetAccountKeys) returns (MsgSetAccountKeysResponse);
 }
 
 // ------------------------------- UpdateParams --------------------------------
@@ -134,3 +143,27 @@ message MsgGuardianApproveResponse {
   // matching_approvals is the number of unexpired approvals for the target.
   uint32 matching_approvals = 2;
 }
+
+// ------------------------------- Account keys --------------------------------
+
+// MsgSetAccountKeys registers or replaces a regular account's post-quantum
+// keys.
+message MsgSetAccountKeys {
+  option (cosmos.msg.v1.signer) = "address";
+  option (amino.name) = "abstract-account/MsgSetAccountKeys";
+
+  // address is the account registering the keys.
+  string address = 1;
+  // threshold is the number of keys that must sign. It is 1 for an account
+  // with a single key, and at least the account's own threshold for a multisig.
+  uint32 threshold = 2;
+  // keys are the keys to register, without duplicates.
+  repeated AccountKey keys = 3
+      [ (gogoproto.nullable) = false, (amino.dont_omitempty) = true ];
+  // proofs show that each key can sign: one signature per key, in the same
+  // order, over the registration's proof bytes (AccountKeysProofBytes).
+  repeated bytes proofs = 4;
+}
+
+// MsgSetAccountKeysResponse is the response message for MsgSetAccountKeys.
+message MsgSetAccountKeysResponse {}

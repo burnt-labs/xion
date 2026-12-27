@@ -1,0 +1,48 @@
+syntax = "proto3";
+package abstractaccount.v1;
+
+import "gogoproto/gogo.proto";
+
+option go_package = "github.com/burnt-labs/xion/x/abstractaccount/types";
+
+// KeyScheme is the signature scheme and parameter set of a registered key.
+enum KeyScheme {
+  option (gogoproto.goproto_enum_prefix) = false;
+
+  // KEY_SCHEME_UNSPECIFIED is never valid.
+  KEY_SCHEME_UNSPECIFIED = 0;
+  // KEY_SCHEME_ML_DSA_65 is ML-DSA-65 (FIPS 204), pure mode, empty context.
+  KEY_SCHEME_ML_DSA_65 = 1;
+  // KEY_SCHEME_ML_DSA_87 is ML-DSA-87 (FIPS 204), pure mode, empty context.
+  KEY_SCHEME_ML_DSA_87 = 2;
+}
+
+// AccountKey is one post-quantum public key with its parameter set.
+message AccountKey {
+  // scheme is the key's signature scheme.
+  KeyScheme scheme = 1;
+  // key is the FIPS 204 encoded public key.
+  bytes key = 2;
+}
+
+// AccountKeys is the set of post-quantum keys registered for a regular
+// account. The account itself (address, public key, account number, sequence)
+// is not changed by registering them.
+message AccountKeys {
+  // address is the account's address.
+  string address = 1;
+  // threshold is the number of keys that must sign.
+  uint32 threshold = 2;
+  // keys are the registered keys. Signatures follow this order.
+  repeated AccountKey keys = 3 [ (gogoproto.nullable) = false ];
+}
+
+// MlDsa87PubKey is an ML-DSA-87 public key. It exists so that a registered key
+// can be verified through the SDK's signature checks. It is not registered as
+// an account public key type, so no account can be created from one.
+message MlDsa87PubKey {
+  option (gogoproto.goproto_stringer) = false;
+
+  // key is the FIPS 204 encoded public key.
+  bytes key = 1;
+}

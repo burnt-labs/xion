@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"testing"
 
+	"github.com/cloudflare/circl/sign/mldsa/mldsa87"
 	"github.com/stretchr/testify/require"
 
 	"github.com/cosmos/cosmos-sdk/crypto/keys/secp256k1"
@@ -38,6 +39,33 @@ func BenchmarkVerify(b *testing.B) {
 			}
 		}
 	}
+}
+
+// BenchmarkMLDSA compares ML-DSA-87 with ML-DSA-65, key decoding included. The
+// ratio sets the ML-DSA-87 gas in x/abstractaccount from x/auth's ML-DSA-65
+// price.
+func BenchmarkMLDSA(b *testing.B) {
+	msg := make([]byte, 1024)
+	kp := newMLDSA65(b)
+	sig65 := kp.sign(msg, nil)
+	b.Run("65", func(b *testing.B) {
+		for b.Loop() {
+			if ok, err := pqverify.Verify(kp.alg, kp.pk, msg, sig65, nil); err != nil || !ok {
+				b.Fatal("ML-DSA-65 signature did not verify")
+			}
+		}
+	})
+	pub, priv, err := mldsa87.GenerateKey(nil)
+	require.NoError(b, err)
+	pk, sig87 := pub.Bytes(), make([]byte, mldsa87.SignatureSize)
+	require.NoError(b, mldsa87.SignTo(priv, msg, nil, false, sig87))
+	b.Run("87", func(b *testing.B) {
+		for b.Loop() {
+			if !pqverify.VerifyMLDSA87(pk, msg, sig87, nil) {
+				b.Fatal("ML-DSA-87 signature did not verify")
+			}
+		}
+	})
 }
 
 // BenchmarkSecp256k1Anchor measures the SDK's secp256k1 signature

@@ -28,7 +28,7 @@ func TestTxCmdCreation(t *testing.T) {
 
 	// Check that subcommands are properly added
 	subCommands := cmd.Commands()
-	require.Len(t, subCommands, 3)
+	require.Len(t, subCommands, 5)
 
 	var registerFound, updateParamsFound, guardianApproveFound bool
 	for _, subCmd := range subCommands {

@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/cloudflare/circl/sign/mldsa/mldsa65"
+	"github.com/cloudflare/circl/sign/mldsa/mldsa87"
 	"github.com/cloudflare/circl/sign/slhdsa"
 	"github.com/stretchr/testify/require"
 
@@ -20,7 +21,7 @@ import (
 )
 
 // acvpFixture is testdata/pq_acvp_sigver.json: the external/pure sigVer test
-// groups for ML-DSA-65 (tgId 3), SLH-DSA-SHA2-128s (tgId 19) and
+// groups for ML-DSA-65 (tgId 3), ML-DSA-87 (tgId 5), SLH-DSA-SHA2-128s (tgId 19) and
 // SLH-DSA-SHAKE-128s (tgId 25) from
 // usnistgov/ACVP-Server at the commit named in "source".
 type acvpFixture struct {
@@ -72,6 +73,9 @@ func loadVectors(tb testing.TB) []vectorCase {
 	}
 	var out []vectorCase
 	for _, g := range f.Groups {
+		if g.Algorithm == "ML_DSA_87" {
+			continue // not a query algorithm: TestNISTSigVerVectorsMLDSA87
+		}
 		alg, ok := algs[g.Algorithm]
 		require.True(tb, ok, "unknown algorithm %q in fixture", g.Algorithm)
 		for _, tc := range g.Tests {
@@ -107,7 +111,50 @@ func TestNISTSigVerVectors(t *testing.T) {
 	t.Logf("checked %d NIST ACVP sigVer cases (%d valid)", len(cases), valid)
 }
 
+// TestNISTSigVerVectorsMLDSA87 runs the pinned NIST ACVP ML-DSA-87 vectors
+// through VerifyMLDSA87.
+func TestNISTSigVerVectorsMLDSA87(t *testing.T) {
+	bz, err := os.ReadFile(filepath.Join("testdata", "pq_acvp_sigver.json"))
+	require.NoError(t, err)
+	var f acvpFixture
+	require.NoError(t, json.Unmarshal(bz, &f))
+	cases, valid := 0, 0
+	for _, g := range f.Groups {
+		if g.Algorithm != "ML_DSA_87" {
+			continue
+		}
+		for _, tc := range g.Tests {
+			got := pqverify.VerifyMLDSA87(mustHex(t, tc.Pk), mustHex(t, tc.Message), mustHex(t, tc.Signature), mustHex(t, tc.Context))
+			require.Equal(t, tc.TestPassed, got, "tc%d %s", tc.TcID, tc.Reason)
+			cases++
+			if got {
+				valid++
+			}
+		}
+	}
+	require.Equal(t, 15, cases)
+	require.Equal(t, 3, valid)
+}
+
+func TestVerifyMLDSA87RejectsOtherSizes(t *testing.T) {
+	pub, priv, err := mldsa87.GenerateKey(nil)
+	require.NoError(t, err)
+	msg := []byte("message")
+	sig := make([]byte, mldsa87.SignatureSize)
+	require.NoError(t, mldsa87.SignTo(priv, msg, nil, false, sig))
+	require.True(t, pqverify.VerifyMLDSA87(pub.Bytes(), msg, sig, nil))
+
+	require.False(t, pqverify.VerifyMLDSA87(pub.Bytes()[:pqverify.MLDSA65PublicKeySize], msg, sig, nil))
+	require.False(t, pqverify.VerifyMLDSA87(pub.Bytes(), msg, sig[:pqverify.MLDSA65SignatureSize], nil))
+	require.False(t, pqverify.VerifyMLDSA87(pub.Bytes(), msg, append(bytes.Clone(sig), 0), nil))
+	require.False(t, pqverify.VerifyMLDSA87(nil, msg, nil, nil))
+	require.False(t, pqverify.VerifyMLDSA87(pub.Bytes(), msg, sig, []byte("context")))
+	require.False(t, pqverify.VerifyMLDSA87(pub.Bytes(), msg, sig, make([]byte, pqverify.MaxContextSize+1)))
+}
+
 func TestSizesMatchFIPS(t *testing.T) {
+	require.Equal(t, mldsa87.PublicKeySize, pqverify.MLDSA87PublicKeySize)
+	require.Equal(t, mldsa87.SignatureSize, pqverify.MLDSA87SignatureSize)
 	require.Equal(t, mldsa65.PublicKeySize, pqverify.MLDSA65PublicKeySize)
 	require.Equal(t, mldsa65.SignatureSize, pqverify.MLDSA65SignatureSize)
 	require.Equal(t, slhdsa.SHA2_128s.Scheme().PublicKeySize(), pqverify.SLHDSASHA2128sPublicKeySize)

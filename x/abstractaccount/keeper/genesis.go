@@ -49,6 +49,11 @@ func (k Keeper) InitGenesis(ctx sdk.Context, gs *types.GenesisState) []abci.Vali
 	}
 
 	k.initClassicalGenesis(ctx, gs)
+	for _, entry := range gs.AccountKeys {
+		if err := k.SetAccountKeys(ctx, entry); err != nil {
+			panic(err)
+		}
+	}
 
 	// The authenticator index is derived from the accounts' contracts and is
 	// not part of the genesis state: it is rebuilt from the imported accounts.
@@ -105,6 +110,12 @@ func (k Keeper) ExportGenesis(ctx sdk.Context) *types.GenesisState {
 	policy := k.GetClassicalPolicy(ctx)
 	guardians := k.GetGuardianSet(ctx)
 
+	var accountKeys []types.AccountKeys
+	k.IterateAccountKeys(ctx, func(keys types.AccountKeys) bool {
+		accountKeys = append(accountKeys, keys)
+		return false
+	})
+
 	return &types.GenesisState{
 		Params:            params,
 		NextAccountId:     k.GetNextAccountID(ctx),
@@ -112,5 +123,6 @@ func (k Keeper) ExportGenesis(ctx sdk.Context) *types.GenesisState {
 		ClassicalPolicy:   &policy,
 		GuardianSet:       &guardians,
 		GuardianApprovals: k.GetGuardianApprovals(ctx),
+		AccountKeys:       accountKeys,
 	}
 }

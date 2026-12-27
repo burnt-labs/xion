@@ -36,6 +36,8 @@ func GetTxCmd() *cobra.Command {
 		registerCmd(),
 		updateParamsCmd(),
 		guardianApproveCmd(),
+		setAccountKeysCmd(),
+		accountKeysProofBytesCmd(),
 	)
 
 	return cmd

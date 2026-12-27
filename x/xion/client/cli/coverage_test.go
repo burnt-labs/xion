@@ -104,6 +104,18 @@ func (m *mockAbstractAccountQueryClient) AccountAddress(
 	return args.Get(0).(*aatypes.QueryAccountAddressResponse), args.Error(1)
 }
 
+func (m *mockAbstractAccountQueryClient) AccountKeys(
+	ctx context.Context,
+	req *aatypes.QueryAccountKeysRequest,
+	opts ...grpc.CallOption,
+) (*aatypes.QueryAccountKeysResponse, error) {
+	args := m.Called(ctx, req, opts)
+	if args.Get(0) == nil {
+		return nil, args.Error(1)
+	}
+	return args.Get(0).(*aatypes.QueryAccountKeysResponse), args.Error(1)
+}
+
 func (m *mockAbstractAccountQueryClient) ClassicalPolicy(
 	ctx context.Context,
 	req *aatypes.QueryClassicalPolicyRequest,

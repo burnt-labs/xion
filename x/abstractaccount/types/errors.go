@@ -34,4 +34,11 @@ var (
 	ErrGuardianKeyNotPostQuantum  = errors.Register(ModuleName, 35, "guardian account must hold an ML-DSA-65 public key")
 	ErrPolicyNotTighter           = errors.Register(ModuleName, 36, "guardians can only tighten the classical policy")
 	ErrGuardianNotTxSigner        = errors.Register(ModuleName, 37, "guardian approval must be signed by the guardian's own key in the transaction")
+
+	// Codes 40-49 are reserved for registered account keys.
+	ErrInvalidAccountKeys       = errors.Register(ModuleName, 40, "invalid account keys")
+	ErrAccountKeysNotAllowed    = errors.Register(ModuleName, 41, "account cannot register keys")
+	ErrAccountKeysNotTxSigner   = errors.Register(ModuleName, 42, "account keys can only be set by a message in a transaction the account itself signs")
+	ErrAccountKeysNotSignedWith = errors.Register(ModuleName, 43, "registered account keys can only be replaced in a transaction signed with them")
+	ErrAccountKeyProof          = errors.Register(ModuleName, 44, "a key's proof does not verify")
 )

@@ -40,7 +40,24 @@ func (gs *GenesisState) Validate() error {
 	if err := validateAccountAddresses(gs.AccountAddresses); err != nil {
 		return err
 	}
-	return gs.validateClassical()
+	if err := gs.validateClassical(); err != nil {
+		return err
+	}
+	return validateGenesisAccountKeys(gs.AccountKeys)
+}
+
+func validateGenesisAccountKeys(entries []AccountKeys) error {
+	seen := make(map[string]struct{}, len(entries))
+	for _, entry := range entries {
+		if err := entry.Validate(); err != nil {
+			return err
+		}
+		if _, dup := seen[entry.Address]; dup {
+			return ErrInvalidAccountKeys.Wrapf("duplicate genesis entry for %s", entry.Address)
+		}
+		seen[entry.Address] = struct{}{}
+	}
+	return nil
 }
 
 // validateClassical checks the classical policy, the guardian set and the

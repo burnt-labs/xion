@@ -9,7 +9,7 @@ import (
 // CheckClassicalPolicy exposes checkClassicalPolicy to the external test
 // package.
 func (d BeforeTxDecorator) CheckClassicalPolicy(ctx sdk.Context, tx sdk.Tx, simulate bool) error {
-	return d.checkClassicalPolicy(ctx, tx, simulate)
+	return d.checkClassicalPolicy(ctx, tx, simulate, accountKeySigners(ctx, tx, d.aak))
 }
 
 // TouchedContracts exposes touchedContracts to the external test package.

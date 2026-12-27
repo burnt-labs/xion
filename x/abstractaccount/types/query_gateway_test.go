@@ -43,6 +43,14 @@ func (c *capturingQueryClient) AuthenticatorIndexStatus(
 	}}, nil
 }
 
+func (c *capturingQueryClient) AccountKeys(
+	_ context.Context,
+	req *types.QueryAccountKeysRequest,
+	_ ...grpc.CallOption,
+) (*types.QueryAccountKeysResponse, error) {
+	return &types.QueryAccountKeysResponse{AccountKeys: types.AccountKeys{Address: req.Address, Threshold: 1}}, nil
+}
+
 func (c *capturingQueryClient) Params(
 	context.Context,
 	*types.QueryParamsRequest,

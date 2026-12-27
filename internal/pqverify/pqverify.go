@@ -10,6 +10,10 @@
 // the SDK fork's crypto/keys/mldsa65). With an empty context, ML-DSA-65
 // verification here is the same check those keys perform.
 //
+// VerifyMLDSA87 checks ML-DSA-87 (FIPS 204) signatures of transactions, for keys
+// that accounts register in x/abstractaccount. It is a separate function: the
+// contract-callable query does not offer ML-DSA-87.
+//
 // The package has no Cosmos SDK dependencies so that other modules can import
 // it.
 //
@@ -28,6 +32,7 @@ import (
 	"fmt"
 
 	"github.com/cloudflare/circl/sign/mldsa/mldsa65"
+	"github.com/cloudflare/circl/sign/mldsa/mldsa87"
 	"github.com/cloudflare/circl/sign/slhdsa"
 )
 
@@ -89,6 +94,10 @@ const (
 	MLDSA65PublicKeySize = 1952
 	// MLDSA65SignatureSize is the encoded ML-DSA-65 signature size.
 	MLDSA65SignatureSize = 3309
+	// MLDSA87PublicKeySize is the encoded ML-DSA-87 public key size.
+	MLDSA87PublicKeySize = 2592
+	// MLDSA87SignatureSize is the encoded ML-DSA-87 signature size.
+	MLDSA87SignatureSize = 4627
 	// SLHDSASHA2128sPublicKeySize is the encoded SLH-DSA-SHA2-128s public key size.
 	SLHDSASHA2128sPublicKeySize = 32
 	// SLHDSASHA2128sSignatureSize is the encoded SLH-DSA-SHA2-128s signature size.
@@ -202,4 +211,20 @@ func verifySLHDSA(id slhdsa.ID, publicKey, message, signature, context []byte) b
 		return false
 	}
 	return slhdsa.Verify(&pk, slhdsa.NewMessage(message), signature, context)
+}
+
+// VerifyMLDSA87 reports whether signature is a valid pure-mode ML-DSA-87
+// signature of message under publicKey and context. The key, signature and
+// context lengths are checked before anything is parsed. The message has no
+// size limit here: callers pass a transaction's sign bytes, which the
+// transaction size bounds.
+func VerifyMLDSA87(publicKey, message, signature, context []byte) bool {
+	if len(publicKey) != MLDSA87PublicKeySize || len(signature) != MLDSA87SignatureSize || len(context) > MaxContextSize {
+		return false
+	}
+	var pk mldsa87.PublicKey
+	if err := pk.UnmarshalBinary(publicKey); err != nil {
+		return false
+	}
+	return mldsa87.Verify(&pk, message, context, signature)
 }

@@ -1,6 +1,7 @@
 syntax = "proto3";
 package abstractaccount.v1;
 
+import "abstractaccount/v1/account_keys.proto";
 import "abstractaccount/v1/classical.proto";
 import "abstractaccount/v1/params.proto";
 import "gogoproto/gogo.proto";
@@ -24,6 +25,8 @@ message GenesisState {
   // guardian_approvals are the pending guardian approvals.
   repeated GuardianApproval guardian_approvals = 6
       [ (gogoproto.nullable) = false ];
+  // account_keys are the post-quantum keys registered for regular accounts.
+  repeated AccountKeys account_keys = 7 [ (gogoproto.nullable) = false ];
 }
 
 // AccountAddress is an exported sender/salt registry entry.
