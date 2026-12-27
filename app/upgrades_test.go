@@ -448,3 +448,62 @@ func TestNextUpgradeHandlerStartsTheAuthenticatorIndexSweep(t *testing.T) {
 	require.Equal(t, aatypes.AuthenticatorIndexState_STATUS_COMPLETE, k.GetAuthenticatorIndexState(ctx).Status)
 	require.True(t, k.HasAuthenticatorIndexEntry(ctx, ref, account, 2))
 }
+
+// TestNextUpgradeHandlerKeepsAStartedAuthenticatorIndexSweep runs the upgrade
+// on a chain where v36 has started the sweep. A running sweep goes on from its
+// cursor and visits no account twice, and a finished one is not repeated.
+func TestNextUpgradeHandlerKeepsAStartedAuthenticatorIndexSweep(t *testing.T) {
+	gapp := Setup(t)
+	const startHeight, upgradeHeight = 50, 100
+	ctx := gapp.NewContext(false).WithBlockHeight(startHeight)
+	k := gapp.AbstractAccountKeeper
+	raw := []byte(`{"Jwt":{"aud":"upgrade","sub":"existing"}}`)
+	ref, err := authenticator.LookupRefKey(raw)
+	require.NoError(t, err)
+
+	const smartAccounts = 5
+	var accounts []sdk.AccAddress
+	for range smartAccounts {
+		address := RandomAccAddress()
+		base := gapp.AccountKeeper.NewAccount(ctx, authtypes.NewBaseAccountWithAddress(address))
+		gapp.AccountKeeper.SetAccount(ctx, aatypes.NewAbstractAccountFromAccount(base))
+		prefix.NewStore(ctx.KVStore(gapp.GetKey(wasmtypes.StoreKey)), wasmtypes.GetContractStorePrefix(address)).
+			Set(aakeeper.ContractAuthenticatorKey(2), raw)
+		accounts = append(accounts, address)
+	}
+	total := uint64(0)
+	gapp.AccountKeeper.IterateAccounts(ctx, func(sdk.AccountI) bool { total++; return false })
+	upgrade := func() {
+		t.Helper()
+		_, err := gapp.NextUpgradeHandler(ctx, upgradetypes.Plan{Name: UpgradeName, Height: upgradeHeight}, gapp.ModuleManager.GetVersionMap())
+		require.NoError(t, err)
+	}
+
+	k.StartAuthenticatorIndexBackfill(ctx)
+	require.NoError(t, k.RunAuthenticatorIndexBackfill(ctx, 3))
+	running := k.GetAuthenticatorIndexState(ctx)
+	require.Equal(t, aatypes.AuthenticatorIndexState_STATUS_RUNNING, running.Status)
+	require.NotEmpty(t, running.Cursor)
+	require.Equal(t, uint64(3), running.Visited)
+
+	ctx = ctx.WithBlockHeight(upgradeHeight)
+	upgrade()
+	require.Equal(t, running, k.GetAuthenticatorIndexState(ctx), "a running sweep keeps its progress")
+
+	_, err = gapp.ModuleManager.EndBlock(ctx)
+	require.NoError(t, err)
+	complete := k.GetAuthenticatorIndexState(ctx)
+	require.Equal(t, aatypes.AuthenticatorIndexState_STATUS_COMPLETE, complete.Status)
+	require.Equal(t, int64(startHeight), complete.StartedHeight)
+	require.Equal(t, total, complete.Visited, "every account is visited once")
+	require.Equal(t, uint64(smartAccounts), complete.IndexedAccounts)
+	for _, address := range accounts {
+		require.True(t, k.HasAuthenticatorIndexEntry(ctx, ref, address, 2))
+	}
+
+	ctx = ctx.WithBlockHeight(upgradeHeight + 1)
+	upgrade()
+	_, err = gapp.ModuleManager.EndBlock(ctx)
+	require.NoError(t, err)
+	require.Equal(t, complete, k.GetAuthenticatorIndexState(ctx), "a finished sweep is not repeated")
+}
