@@ -24,7 +24,7 @@ func TestGetQueryCmd(t *testing.T) {
 
 	// Test that subcommands are properly added
 	subCommands := cmd.Commands()
-	require.Len(t, subCommands, 2)
+	require.Len(t, subCommands, 5)
 
 	// Verify the params subcommand is present
 	paramsCommand, _, err := cmd.Find([]string{"params"})
@@ -194,7 +194,7 @@ func TestCommandIntegration(t *testing.T) {
 	// Verify that the subcommand returned by paramsCmd() has the same structure
 	// as the one added to the main command
 	subCommands := mainCmd.Commands()
-	require.Len(t, subCommands, 2)
+	require.Len(t, subCommands, 5)
 
 	addedParamsCmd, _, err := mainCmd.Find([]string{"params"})
 	require.NoError(t, err)
@@ -253,7 +253,7 @@ func TestCompleteWorkflow(t *testing.T) {
 
 	// Verify subcommand structure
 	subCommands := mainCmd.Commands()
-	require.Len(t, subCommands, 2)
+	require.Len(t, subCommands, 5)
 
 	paramsCmd, _, findErr := mainCmd.Find([]string{"params"})
 	require.NoError(t, findErr)
@@ -314,7 +314,7 @@ func TestGetQueryCmdStructure(t *testing.T) {
 
 	// Test subcommands
 	subCmds := cmd.Commands()
-	require.Len(t, subCmds, 2)
+	require.Len(t, subCmds, 5)
 	paramsSubCmd, _, err := cmd.Find([]string{"params"})
 	require.NoError(t, err)
 	require.Equal(t, "params", paramsSubCmd.Use)

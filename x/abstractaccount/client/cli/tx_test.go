@@ -28,20 +28,23 @@ func TestTxCmdCreation(t *testing.T) {
 
 	// Check that subcommands are properly added
 	subCommands := cmd.Commands()
-	require.Len(t, subCommands, 2)
+	require.Len(t, subCommands, 3)
 
-	var registerFound, updateParamsFound bool
+	var registerFound, updateParamsFound, guardianApproveFound bool
 	for _, subCmd := range subCommands {
 		switch subCmd.Use {
 		case "register [code-id] [msg] --salt [string] --funds [coins,optional]":
 			registerFound = true
 		case "update-params [json-encoded-params]":
 			updateParamsFound = true
+		case "guardian-approve [smart-accounts-mode] [base-accounts-mode]":
+			guardianApproveFound = true
 		}
 	}
 
 	require.True(t, registerFound, "register command should be present")
 	require.True(t, updateParamsFound, "update-params command should be present")
+	require.True(t, guardianApproveFound, "guardian-approve command should be present")
 }
 
 // TestRegisterCmdCreation tests that the register command can be created successfully

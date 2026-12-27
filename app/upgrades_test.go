@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	wasmtypes "github.com/CosmWasm/wasmd/x/wasm/types"
 	"github.com/stretchr/testify/require"
 
 	abci "github.com/cometbft/cometbft/abci/types"
@@ -23,6 +24,7 @@ import (
 	"github.com/cosmos/cosmos-sdk/client/flags"
 	"github.com/cosmos/cosmos-sdk/crypto/keys/secp256k1"
 	"github.com/cosmos/cosmos-sdk/server"
+	"github.com/cosmos/cosmos-sdk/store/v2/prefix"
 	storetypes "github.com/cosmos/cosmos-sdk/store/v2/types"
 	"github.com/cosmos/cosmos-sdk/testutil/mock"
 	simtestutil "github.com/cosmos/cosmos-sdk/testutil/sims"
@@ -33,6 +35,9 @@ import (
 	stakingtypes "github.com/cosmos/cosmos-sdk/x/staking/types"
 	upgradetypes "github.com/cosmos/cosmos-sdk/x/upgrade/types"
 
+	"github.com/burnt-labs/xion/x/abstractaccount/authenticator"
+	aakeeper "github.com/burnt-labs/xion/x/abstractaccount/keeper"
+	aatypes "github.com/burnt-labs/xion/x/abstractaccount/types"
 	globalfeetypes "github.com/burnt-labs/xion/x/globalfee/types"
 	jwktypes "github.com/burnt-labs/xion/x/jwk/types"
 )
@@ -402,4 +407,42 @@ func TestNextUpgradeHandlerVeronaDenomMetadata(t *testing.T) {
 			require.Equal(t, stateBefore, snapshot())
 		})
 	}
+}
+
+// TestNextUpgradeHandlerStartsTheAuthenticatorIndexSweep runs the upgrade on
+// a chain whose abstract accounts predate the authenticator index: the
+// handler starts the sweep at the upgrade height, and the module's end
+// blocks then index every existing account.
+func TestNextUpgradeHandlerStartsTheAuthenticatorIndexSweep(t *testing.T) {
+	gapp := Setup(t)
+	const upgradeHeight = 100
+	ctx := gapp.NewContext(false).WithBlockHeight(upgradeHeight)
+
+	raw := `{"Jwt":{"aud":"upgrade","sub":"existing"}}`
+	account := RandomAccAddress()
+	base := gapp.AccountKeeper.NewAccount(ctx, authtypes.NewBaseAccountWithAddress(account))
+	gapp.AccountKeeper.SetAccount(ctx, aatypes.NewAbstractAccountFromAccount(base))
+	prefix.NewStore(ctx.KVStore(gapp.GetKey(wasmtypes.StoreKey)), wasmtypes.GetContractStorePrefix(account)).
+		Set(aakeeper.ContractAuthenticatorKey(2), []byte(raw))
+	// A chain before this release has no index state.
+	ctx.KVStore(gapp.GetKey(aatypes.StoreKey)).Delete(aatypes.KeyAuthenticatorIndexState)
+
+	_, err := gapp.NextUpgradeHandler(ctx, upgradetypes.Plan{Name: UpgradeName, Height: upgradeHeight}, gapp.ModuleManager.GetVersionMap())
+	require.NoError(t, err)
+
+	k := gapp.AbstractAccountKeeper
+	state := k.GetAuthenticatorIndexState(ctx)
+	require.Equal(t, aatypes.AuthenticatorIndexState_STATUS_RUNNING, state.Status)
+	require.Empty(t, state.Cursor)
+	require.Zero(t, state.Visited)
+	require.Equal(t, int64(upgradeHeight), state.StartedHeight)
+
+	ref, err := authenticator.LookupRefKey([]byte(raw))
+	require.NoError(t, err)
+	require.False(t, k.HasAuthenticatorIndexEntry(ctx, ref, account, 2))
+
+	_, err = gapp.ModuleManager.EndBlock(ctx)
+	require.NoError(t, err)
+	require.Equal(t, aatypes.AuthenticatorIndexState_STATUS_COMPLETE, k.GetAuthenticatorIndexState(ctx).Status)
+	require.True(t, k.HasAuthenticatorIndexEntry(ctx, ref, account, 2))
 }

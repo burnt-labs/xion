@@ -25,12 +25,12 @@ Tests core DKIM module functionality:
   - Remove DKIM record via governance proposal
   - Verify record was removed
 
-- **TestDKIMKeyRevocation** - Private key revocation flow
-  - Generate RSA-2048 key pair
-  - Compute Poseidon hash for public key
-  - Register key via governance proposal
-  - Revoke key using private key proof (`rdkim`)
-  - Verify key was revoked
+- **TestDKIMRevokedKeyCannotBeReadded** - Governance revocation and restore
+  - Generate RSA-2048 key pair and register it via governance proposal
+  - A direct `revoke-dkim` tx from an ordinary account is rejected and the record stays
+  - Revoke the key via governance proposal (`MsgRevokeDkimPubKey` signed by the gov module)
+  - A proposal that registers the revoked key again fails
+  - A second proposal unrevokes the key (`MsgUnrevokeDkimPubKey`) and registers the record again
 
 ### zk_email_test.go
 

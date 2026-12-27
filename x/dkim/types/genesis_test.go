@@ -6,6 +6,7 @@ import (
 	"crypto/rsa"
 	"crypto/x509"
 	"encoding/base64"
+	"strings"
 	"testing"
 
 	"github.com/google/uuid"
@@ -258,6 +259,22 @@ func TestCanonicalRevokedPubKey(t *testing.T) {
 		got, err := types.CanonicalRevokedPubKey(want, types.DefaultMaxPubKeySizeBytes)
 		require.NoError(t, err)
 		require.Equal(t, want, got)
+	})
+
+	t.Run("a sha256 entry in another base64 text becomes the standard one", func(t *testing.T) {
+		// The last character of a 32-byte value carries two unused bits.
+		const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+		last := strings.IndexByte(alphabet, want[42])
+		require.Zero(t, last%4)
+		for name, entry := range map[string]string{
+			"line break":  want[:20] + "\r\n" + want[20:],
+			"unused bits": want[:42] + string(alphabet[last+1]) + "=",
+		} {
+			require.NotEqual(t, want, entry, name)
+			got, err := types.CanonicalRevokedPubKey(entry, types.DefaultMaxPubKeySizeBytes)
+			require.NoError(t, err, name)
+			require.Equal(t, want, got, name)
+		}
 	})
 
 	t.Run("a legacy DER entry becomes the hash the message path looks up", func(t *testing.T) {

@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"sync"
 
 	"github.com/CosmWasm/wasmd/x/wasm"
 	wasmkeeper "github.com/CosmWasm/wasmd/x/wasm/keeper"
@@ -70,6 +71,7 @@ import (
 	"github.com/cosmos/cosmos-sdk/server/config"
 	servertypes "github.com/cosmos/cosmos-sdk/server/types"
 	"github.com/cosmos/cosmos-sdk/std"
+	"github.com/cosmos/cosmos-sdk/store/v2/rootmulti"
 	storetypes "github.com/cosmos/cosmos-sdk/store/v2/types"
 	sdk "github.com/cosmos/cosmos-sdk/types"
 	"github.com/cosmos/cosmos-sdk/types/module"
@@ -128,12 +130,14 @@ import (
 	"github.com/burnt-labs/xion/indexer"
 	owasm "github.com/burnt-labs/xion/wasmbindings"
 	aa "github.com/burnt-labs/xion/x/abstractaccount"
+	aaauthenticator "github.com/burnt-labs/xion/x/abstractaccount/authenticator"
 	aakeeper "github.com/burnt-labs/xion/x/abstractaccount/keeper"
 	aatypes "github.com/burnt-labs/xion/x/abstractaccount/types"
 	dkim "github.com/burnt-labs/xion/x/dkim"
 	dkimkeeper "github.com/burnt-labs/xion/x/dkim/keeper"
 	dkimtypes "github.com/burnt-labs/xion/x/dkim/types"
 	"github.com/burnt-labs/xion/x/globalfee"
+	globalfeeante "github.com/burnt-labs/xion/x/globalfee/ante"
 	globalfeekeeper "github.com/burnt-labs/xion/x/globalfee/keeper"
 	"github.com/burnt-labs/xion/x/jwk"
 	jwkabci "github.com/burnt-labs/xion/x/jwk/abci"
@@ -275,6 +279,10 @@ type WasmApp struct {
 
 	// indexer
 	indexerService *indexer.StreamService
+
+	// shadowVerifier re-verifies abstract-account txs natively; nil when
+	// app.toml sets abstractaccount.shadow-verify = "off".
+	shadowVerifier *aa.ShadowVerifier
 	storeTracer    *storeTracer
 
 	// jwkFetcher keeps this node's view of the x/jwk trusted issuers' key
@@ -283,6 +291,9 @@ type WasmApp struct {
 	// jwkProposal puts agreed x/jwk key-set updates into blocks, checks
 	// them in ProcessProposal and applies them in PreBlocker.
 	jwkProposal *jwkabci.ProposalHandler
+
+	closeOnce sync.Once
+	closeErr  error
 }
 
 // NewWasmApp returns a reference to an initialized WasmApp.
@@ -745,6 +756,7 @@ func NewWasmApp(
 		wasmkeeper.NewGovPermissionKeeperWithAddressHash(app.WasmKeeper),
 		&app.WasmKeeper,
 		authtypes.NewModuleAddress(govtypes.ModuleName).String(),
+		app.JwkKeeper,
 	)
 
 	app.ContractKeeper = wasmkeeper.NewDefaultPermissionKeeper(app.WasmKeeper)
@@ -835,7 +847,7 @@ func NewWasmApp(
 		upgrademodule.NewAppModule(app.UpgradeKeeper, app.AccountKeeper.AddressCodec()),
 		evidence.NewAppModule(app.EvidenceKeeper),
 		authzmodule.NewAppModule(appCodec, app.AuthzKeeper, app.AccountKeeper, app.BankKeeper, app.interfaceRegistry),
-		consensus.NewAppModule(appCodec, app.ConsensusParamsKeeper),
+		newConsensusModule(app.ConsensusParamsKeeper, app.StakingKeeper, app.SlashingKeeper, consensus.NewAppModule(appCodec, app.ConsensusParamsKeeper)),
 		// non sdk modules
 		tokenfactory.NewAppModule(app.TokenFactoryKeeper, app.AccountKeeper, app.BankKeeper),
 		jwk.NewAppModule(appCodec, app.JwkKeeper, runtime.NewKVStoreService(keys[legacyParamsStoreKey]), legacyAmino),
@@ -961,15 +973,15 @@ func NewWasmApp(
 	}
 
 	// Configure Indexer
-	app.indexerService = indexer.New(homePath, app.appCodec, authcodec.NewBech32Codec(sdk.GetConfig().GetBech32AccountAddrPrefix()), app.Logger())
+	app.indexerService = indexer.NewForNode(indexer.NewConfigFromOptions(appOpts).Enabled, homePath, rootmulti.GetLatestVersion(db), app.appCodec,
+		authcodec.NewBech32Codec(sdk.GetConfig().GetBech32AccountAddrPrefix()), app.Logger())
 	if err = app.indexerService.RegisterServices(app.configurator); err != nil {
 		// Log the error but don't panic - indexer is not consensus-critical
 		app.Logger().Error("Failed to register indexer services", "error", err)
 	}
 
-	indexerConfig := indexer.NewConfigFromOptions(appOpts)
 	services := []storetypes.ABCIListener{}
-	if indexerConfig.Enabled {
+	if app.indexerService.Available() {
 		// Add listeners to commitmultistore
 		// otherwise the ABCILister attached to the streammanager
 		// will receive block information but empty []ChangeSet
@@ -1045,6 +1057,23 @@ func NewWasmApp(
 	app.SetPreBlocker(app.PreBlocker)
 	app.SetBeginBlocker(app.BeginBlocker)
 	app.SetEndBlocker(app.EndBlocker)
+	shadowConfig, err := ReadShadowConfig(appOpts)
+	if err != nil {
+		panic(fmt.Sprintf("error while reading abstractaccount config: %s", err))
+	}
+	if shadowConfig.Mode != aa.ShadowOff {
+		app.shadowVerifier = aa.NewShadowVerifier(
+			app.AbstractAccountKeeper,
+			aaauthenticator.NewRegistry(aaauthenticator.Deps{
+				JWK:     app.JwkKeeper,
+				ZKEmail: aakeeper.NewZKEmailVerifier(app.DkimKeeper),
+			}),
+			txConfig.SignModeHandler(),
+			shadowConfig,
+			homePath,
+			logger,
+		)
+	}
 	app.setAnteHandler(txConfig, nodeConfig, keys[wasmtypes.StoreKey])
 
 	// must be before Loading version
@@ -1099,24 +1128,33 @@ func NewWasmApp(
 }
 
 func (app *WasmApp) setAnteHandler(txConfig client.TxConfig, nodeConfig wasmtypes.NodeConfig, txCounterStoreKey *storetypes.KVStoreKey) {
-	anteHandler, err := NewAnteHandler(
-		HandlerOptions{
-			HandlerOptions: ante.HandlerOptions{
-				AccountKeeper:   app.AccountKeeper,
-				BankKeeper:      app.BankKeeper,
-				SignModeHandler: txConfig.SignModeHandler(),
-				FeegrantKeeper:  app.FeeGrantKeeper,
-				SigGasConsumer:  aa.SigVerificationGasConsumer,
-			},
-
-			AbstractAccountKeeper: app.AbstractAccountKeeper,
-			IBCKeeper:             app.IBCKeeper,
-			NodeConfig:            &nodeConfig,
-			TXCounterStoreService: runtime.NewKVStoreService(txCounterStoreKey),
-			GlobalFeeKeeper:       &app.GlobalFeeKeeper,
-			StakingKeeper:         app.StakingKeeper,
+	options := HandlerOptions{
+		HandlerOptions: ante.HandlerOptions{
+			AccountKeeper:   app.AccountKeeper,
+			BankKeeper:      app.BankKeeper,
+			SignModeHandler: txConfig.SignModeHandler(),
+			FeegrantKeeper:  app.FeeGrantKeeper,
+			SigGasConsumer:  aa.SigVerificationGasConsumer,
 		},
-	)
+
+		AbstractAccountKeeper: app.AbstractAccountKeeper,
+		IBCKeeper:             app.IBCKeeper,
+		NodeConfig:            &nodeConfig,
+		TXCounterStoreService: runtime.NewKVStoreService(txCounterStoreKey),
+		GlobalFeeKeeper:       &app.GlobalFeeKeeper,
+		StakingKeeper:         app.StakingKeeper,
+		BypassPrecheck: globalfeeante.BypassPrecheckKeepers{
+			Bank:     app.BankKeeper,
+			Authz:    app.AuthzKeeper,
+			Feegrant: app.FeeGrantKeeper,
+			Xion:     app.XionKeeper,
+			Jwk:      app.JwkKeeper,
+		},
+	}
+	if app.shadowVerifier != nil {
+		options.AbstractAccountObserver = app.shadowVerifier
+	}
+	anteHandler, err := NewAnteHandler(options)
 	if err != nil {
 		panic(fmt.Errorf("failed to create AnteHandler: %s", err))
 	}
@@ -1136,6 +1174,12 @@ func (app *WasmApp) setPostHandler() {
 	}
 
 	app.SetPostHandler(postHandler)
+}
+
+// AbstractAccountShadow returns the node's shadow verifier, or nil when
+// shadow verification is off.
+func (app *WasmApp) AbstractAccountShadow() *aa.ShadowVerifier {
+	return app.shadowVerifier
 }
 
 // Name returns the name of the App
@@ -1179,7 +1223,15 @@ func (app *WasmApp) InitChainer(ctx sdk.Context, req *abci.RequestInitChain) (*a
 		panic(err)
 	}
 	response, err := app.ModuleManager.InitGenesis(ctx, app.appCodec, genesisState)
-	return response, err
+	if err != nil {
+		return response, err
+	}
+	app.indexerService.StartAt(req.InitialHeight)
+	// IBC genesis doesn't carry the v2 aliases of open v1 channels.
+	if n := app.restoreIBCChannelAliases(ctx); n > 0 {
+		app.Logger().Info("restored IBC v2 aliases of open v1 channels", "channels", n)
+	}
+	return response, nil
 }
 
 // LoadHeight loads a particular height
@@ -1283,7 +1335,14 @@ func (app *WasmApp) RegisterNodeService(clientCtx client.Context, cfg config.Con
 
 // Close wraps BaseApp Close() to
 // perform graceful shutdown of our own services.
+// It is idempotent: SDK v0.55 server shutdown calls it twice, and some database
+// backends (pebble) panic on a second close.
 func (app *WasmApp) Close() error {
+	app.closeOnce.Do(func() { app.closeErr = app.close() })
+	return app.closeErr
+}
+
+func (app *WasmApp) close() error {
 	var errs []error
 
 	err := app.BaseApp.Close()

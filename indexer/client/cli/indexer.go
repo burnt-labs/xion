@@ -1,6 +1,8 @@
 package cmd
 
 import (
+	"errors"
+	"fmt"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -21,6 +23,7 @@ import (
 	"github.com/cosmos/cosmos-sdk/x/feegrant"
 
 	xionapp "github.com/burnt-labs/xion/app"
+	"github.com/burnt-labs/xion/indexer"
 	indexerauthz "github.com/burnt-labs/xion/indexer/authz"
 	indexerfeegrant "github.com/burnt-labs/xion/indexer/feegrant"
 )
@@ -52,8 +55,12 @@ func Indexer(appCreator servertypes.AppCreator, defaultNodeHome string) *cobra.C
 func ReIndex(appCreator servertypes.AppCreator, defaultNodeHome string) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "re-index",
-		Short: "re-index",
-		Args:  cobra.NoArgs,
+		Short: "Rebuild the authz and fee grant index from chain state",
+		Long: `Rebuild the authz and fee grant index from chain state. Stop the node first.
+
+--app-db-backend must be the backend the node uses. Opening the application
+database with another one can damage it.`,
+		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			serverCtx := server.GetServerContextFromCmd(cmd)
 			config := serverCtx.Config
@@ -70,72 +77,72 @@ func ReIndex(appCreator servertypes.AppCreator, defaultNodeHome string) *cobra.C
 				return err
 			}
 
-			// in our test, it's important to close db explicitly for pebbledb to write to disk.
-			defer db.Close()
-
 			logger := log.NewLogger(cmd.OutOrStdout(), log.LevelOption(zerolog.ErrorLevel))
 
+			// The index is replaced only once the app has started on the chain
+			// state it is rebuilt from. The app itself does not open the index.
+			serverCtx.Viper.Set("indexer.enabled", false)
 			app := appCreator(logger, db, serverCtx.Viper)
 			wasmApp := app.(*xionapp.WasmApp)
 
-			authzHandler := wasmApp.IndexerService().AuthzHandler()
-
-			totalAuthz := 0
-			wasmApp.AuthzKeeper.IterateGrants(wasmApp.NewContext(true),
-				func(granterAddr sdk.AccAddress, granteeAddr sdk.AccAddress, grant authz.Grant) bool {
-					authorization, err := grant.GetAuthorization()
-					if err != nil {
-						logger.Error("error unpacking authorization", "error", err)
-						return true
-					}
-					msgType := authorization.MsgTypeURL()
-					err = authzHandler.SetGrant(wasmApp.NewContext(true), granterAddr, granteeAddr, msgType, grant)
-					if err != nil {
-						logger.Error("error setting grant", "error", err)
-						return true
-					}
-					totalAuthz++
-					return false
-				})
-
-			feeGrantHandler := wasmApp.IndexerService().FeeGrantHandler()
-			totalFeeGrant := 0
-			addressCodec := wasmApp.AccountKeeper.AddressCodec()
-			if err := wasmApp.FeeGrantKeeper.IterateAllFeeAllowances(wasmApp.NewContext(true), func(grant feegrant.Grant) bool {
-				granter, err := addressCodec.StringToBytes(grant.Granter)
-				if err != nil {
-					logger.Error("error parsing granter", "error", err)
-					return true
-				}
-				grantee, err := addressCodec.StringToBytes(grant.Grantee)
-				if err != nil {
-					logger.Error("error parsing grantee", "error", err)
-					return true
-				}
-
-				err = feeGrantHandler.SetGrant(wasmApp.NewContext(true), granter, grantee, grant)
-				if err != nil {
-					logger.Error("error setting grant", "error", err)
-					return true
-				}
-				totalFeeGrant++
-				return false
-			}); err != nil {
-				logger.Error("error iterating fee allowances", "error", err)
-				return err
-			}
-			slog.Info("totals", "authz grants", totalAuthz, "fee grants", totalFeeGrant)
-			// close to flush the db
-			err = wasmApp.Close()
+			err = indexer.Rebuild(homeDir, wasmApp.LastBlockHeight(), wasmApp.AppCodec(), wasmApp.AccountKeeper.AddressCodec(), logger, func(index *indexer.StreamService) error {
+				return reIndex(wasmApp, index)
+			})
 			if err != nil {
-				return err
+				err = fmt.Errorf("the index is incomplete, run re-index again: %w", err)
 			}
-			return nil
+			// Closing the app closes the application database.
+			return errors.Join(err, wasmApp.Close())
 		},
 	}
 	cmd.Flags().String(flags.FlagHome, defaultNodeHome, "The application home directory")
 	cmd.Flags().String(FlagAppDBBackend, "", "The type of database for application and snapshots databases")
 	return cmd
+}
+
+// reIndex copies every authz grant and fee allowance from chain state to the
+// index.
+func reIndex(wasmApp *xionapp.WasmApp, index *indexer.StreamService) error {
+	ctx := wasmApp.NewContext(true)
+
+	var indexErr error
+	totalAuthz := 0
+	wasmApp.AuthzKeeper.IterateGrants(ctx, func(granter, grantee sdk.AccAddress, grant authz.Grant) bool {
+		authorization, err := grant.GetAuthorization()
+		if err == nil {
+			err = index.AuthzHandler().SetGrant(ctx, granter, grantee, authorization.MsgTypeURL(), grant)
+		}
+		if err != nil {
+			indexErr = fmt.Errorf("authz grant from %s to %s: %w", granter, grantee, err)
+			return true
+		}
+		totalAuthz++
+		return false
+	})
+	if indexErr != nil {
+		return indexErr
+	}
+
+	totalFeeGrant := 0
+	addressCodec := wasmApp.AccountKeeper.AddressCodec()
+	err := wasmApp.FeeGrantKeeper.IterateAllFeeAllowances(ctx, func(grant feegrant.Grant) bool {
+		granter, granterErr := addressCodec.StringToBytes(grant.Granter)
+		grantee, err := addressCodec.StringToBytes(grant.Grantee)
+		if err = errors.Join(granterErr, err); err == nil {
+			err = index.FeeGrantHandler().SetGrant(ctx, granter, grantee, grant)
+		}
+		if err != nil {
+			indexErr = fmt.Errorf("fee allowance from %s to %s: %w", grant.Granter, grant.Grantee, err)
+			return true
+		}
+		totalFeeGrant++
+		return false
+	})
+	if err = errors.Join(err, indexErr); err != nil {
+		return err
+	}
+	slog.Info("totals", "authz grants", totalAuthz, "fee grants", totalFeeGrant)
+	return nil
 }
 
 func QueryGrantsByGrantee() *cobra.Command {

@@ -10,6 +10,9 @@ import (
 var (
 	_ sdk.Msg = &MsgUpdateParams{}
 	_ sdk.Msg = &MsgRegisterAccount{}
+	_ sdk.Msg = &MsgSetClassicalPolicy{}
+	_ sdk.Msg = &MsgUpdateGuardianSet{}
+	_ sdk.Msg = &MsgGuardianApprove{}
 )
 
 // ------------------------------- UpdateParams --------------------------------
@@ -59,4 +62,49 @@ func (m *MsgRegisterAccount) GetSigners() []sdk.AccAddress {
 	senderAddr, _ := sdk.AccAddressFromBech32(m.Sender)
 
 	return []sdk.AccAddress{senderAddr}
+}
+
+// ---------------------------- SetClassicalPolicy -----------------------------
+
+func (m *MsgSetClassicalPolicy) ValidateBasic() error {
+	if _, err := sdk.AccAddressFromBech32(m.Authority); err != nil {
+		return sdkerrors.ErrInvalidRequest.Wrap("invalid authority address")
+	}
+	return m.Policy.Validate()
+}
+
+func (m *MsgSetClassicalPolicy) GetSigners() []sdk.AccAddress {
+	addr, _ := sdk.AccAddressFromBech32(m.Authority)
+
+	return []sdk.AccAddress{addr}
+}
+
+// ---------------------------- UpdateGuardianSet -----------------------------
+
+func (m *MsgUpdateGuardianSet) ValidateBasic() error {
+	if _, err := sdk.AccAddressFromBech32(m.Authority); err != nil {
+		return sdkerrors.ErrInvalidRequest.Wrap("invalid authority address")
+	}
+	return m.GuardianSet.Validate()
+}
+
+func (m *MsgUpdateGuardianSet) GetSigners() []sdk.AccAddress {
+	addr, _ := sdk.AccAddressFromBech32(m.Authority)
+
+	return []sdk.AccAddress{addr}
+}
+
+// ----------------------------- GuardianApprove ------------------------------
+
+func (m *MsgGuardianApprove) ValidateBasic() error {
+	if _, err := sdk.AccAddressFromBech32(m.Guardian); err != nil {
+		return sdkerrors.ErrInvalidRequest.Wrap("invalid guardian address")
+	}
+	return m.Target.Validate()
+}
+
+func (m *MsgGuardianApprove) GetSigners() []sdk.AccAddress {
+	addr, _ := sdk.AccAddressFromBech32(m.Guardian)
+
+	return []sdk.AccAddress{addr}
 }

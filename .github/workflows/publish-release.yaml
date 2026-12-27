@@ -10,7 +10,7 @@ on:
         required: false
         type: string
       packages_only:
-        description: "Republish the apt/yum/apk packages only: skip the xion-types, xion-assets and network-upgrade dispatches."
+        description: "Publish the apt/yum/apk packages only: skip the xion-types, xion-assets and network-upgrade dispatches. Also the only way to publish packages for a historical release."
         required: false
         type: boolean
         default: false
@@ -59,7 +59,9 @@ jobs:
       # A historical release (ENG-2238) is a rebuild of an older major. It is
       # never the latest release and must not move Gemfury, xion-types, the
       # xion-assets registry or the network repositories, so every job below
-      # except this one skips. Two rules make a release historical: the tag's
+      # except this one skips. The exception is a packages_only dispatch, which
+      # adds the release's own version to Gemfury next to the newer ones; apt,
+      # yum and apk still pick the highest version. Two rules make a release historical: the tag's
       # tree carries .github/release-line.env with RELEASE_HISTORICAL=true, or
       # it is a stable tag whose major is below the latest release's (a patch
       # of an older line). An rc keeps its testnet dispatches.
@@ -94,12 +96,12 @@ jobs:
           fi
           echo "historical=${historical}" >> "$GITHUB_OUTPUT"
           if [ "$historical" = true ]; then
-            echo "::notice::${TAG} is a historical release: no Gemfury, xion-types, registry or network-upgrade dispatch"
+            echo "::notice::${TAG} is a historical release: no xion-types, registry or network-upgrade dispatch, and Gemfury only when packages_only is set"
           fi
 
   publish-fury:
     name: Publish to Fury
-    if: github.repository == 'burnt-labs/xion' && needs.resolve-tag.outputs.historical != 'true'
+    if: github.repository == 'burnt-labs/xion' && (needs.resolve-tag.outputs.historical != 'true' || inputs.packages_only)
     needs: resolve-tag
     runs-on: ubicloud-standard-2
 

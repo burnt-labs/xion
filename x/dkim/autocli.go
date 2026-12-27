@@ -62,6 +62,10 @@ func (am AppModule) AutoCLIOptions() *autocliv1.ModuleOptions {
 					},
 					Skip: true, // set to true if authority gated
 				},
+				{
+					RpcMethod: "UnrevokeDkimPubKey",
+					Skip:      true, // authority gated: submit through a governance proposal
+				},
 			},
 		},
 	}
