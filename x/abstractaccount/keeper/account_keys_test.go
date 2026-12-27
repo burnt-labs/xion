@@ -132,8 +132,8 @@ func TestAccountKeysForAnte(t *testing.T) {
 	require.False(t, found)
 }
 
-// InitGenesis stores records without calling GenesisState.Validate, so the
-// keeper itself must refuse a malformed one.
+// The keeper's InitGenesis does not call GenesisState.Validate (the module's
+// does), so SetAccountKeys itself must refuse a malformed record.
 func TestInvalidAccountKeysAreNotStored(t *testing.T) {
 	app := xionapp.Setup(t)
 	ctx := app.NewContext(false)

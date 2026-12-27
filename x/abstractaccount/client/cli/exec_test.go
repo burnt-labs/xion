@@ -474,3 +474,40 @@ func TestSetAccountKeysNeedsAChainID(t *testing.T) {
 	err = cli.SetAccountKeys(clientCtx.WithChainID(""), cmd.Flags(), []string{arg})
 	require.ErrorContains(t, err, "chain-id is required")
 }
+
+// DecodeString returns what it decoded before an error, so a valid proof with
+// junk after it passes unless the error is checked.
+func TestSetAccountKeysRejectsJunkAfterAProof(t *testing.T) {
+	clientCtx, _ := newGenerateOnlyClientContext(t)
+	priv, err := mldsa65.GenPrivKey()
+	require.NoError(t, err)
+	key := types.AccountKey{Scheme: types.KEY_SCHEME_ML_DSA_65, Key: priv.PubKey().Bytes()}
+	proof, err := priv.Sign(types.AccountKeysProofBytes(clientCtx.ChainID, types.AccountKeys{
+		Address: clientCtx.GetFromAddress().String(), Threshold: 1, Keys: []types.AccountKey{key},
+	}))
+	require.NoError(t, err)
+	b64 := base64.StdEncoding.EncodeToString
+	arg := "ml-dsa-65:" + b64(key.Key) + ":" + b64(proof)
+	cmd := subcommand(t, cli.GetTxCmd(), "set-account-keys")
+	require.NoError(t, cli.SetAccountKeys(clientCtx, cmd.Flags(), []string{arg}))
+	require.ErrorContains(t, cli.SetAccountKeys(clientCtx, cmd.Flags(), []string{arg + "!"}), "base64")
+}
+
+// The SDK refuses a chain ID with --offline --generate-only, and the proofs
+// need one. The command must work with both flags anyway.
+func TestSetAccountKeysOfflineGenerateOnly(t *testing.T) {
+	clientCtx, out := newGenerateOnlyClientContext(t)
+	priv, err := mldsa65.GenPrivKey()
+	require.NoError(t, err)
+	key := types.AccountKey{Scheme: types.KEY_SCHEME_ML_DSA_65, Key: priv.PubKey().Bytes()}
+	proof, err := priv.Sign(types.AccountKeysProofBytes("test-chain", types.AccountKeys{
+		Address: clientCtx.GetFromAddress().String(), Threshold: 1, Keys: []types.AccountKey{key},
+	}))
+	require.NoError(t, err)
+	b64 := base64.StdEncoding.EncodeToString
+	cmd := subcommand(t, cli.GetTxCmd(), "set-account-keys")
+	require.NoError(t, cmd.Flags().Set(flags.FlagAccountNumber, "1"))
+	require.NoError(t, cmd.Flags().Set(flags.FlagSequence, "0"))
+	require.NoError(t, cli.SetAccountKeys(clientCtx.WithOffline(true), cmd.Flags(), []string{"ml-dsa-65:" + b64(key.Key) + ":" + b64(proof)}))
+	require.Contains(t, out.String(), "MsgSetAccountKeys")
+}

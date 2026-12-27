@@ -759,8 +759,8 @@ func TestAccountKeysFreezeChecksEverySigner(t *testing.T) {
 }
 
 // SIGN_MODE_DIRECT_AUX puts the signer's public key in the signed document.
-// The existing test signs a document with the account's own key, which would
-// not verify against a registered key even if the mode were accepted.
+// TestAccountKeysWithOtherSigners signs a document with the account's own key,
+// which would not verify against a registered key even if the mode were accepted.
 func TestAccountKeysRefuseDirectAux(t *testing.T) {
 	c := newAccountKeysChain(t)
 	key := newKey87(t)

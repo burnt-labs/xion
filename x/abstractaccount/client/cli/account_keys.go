@@ -80,6 +80,10 @@ func SetAccountKeys(clientCtx client.Context, flagSet *pflag.FlagSet, args []str
 	if err := msg.VerifyProofs(clientCtx.ChainID, func(uint64) {}); err != nil {
 		return err
 	}
+	if clientCtx.Offline && clientCtx.GenerateOnly {
+		// The proofs needed the chain ID; the SDK refuses one with these flags.
+		clientCtx = clientCtx.WithChainID("")
+	}
 	return tx.GenerateOrBroadcastTxCLI(clientCtx, flagSet, msg)
 }
 

@@ -8,11 +8,14 @@ import (
 
 	"github.com/cosmos/cosmos-sdk/crypto/keys/mldsa65"
 	"github.com/cosmos/cosmos-sdk/crypto/keys/multisig"
+	"github.com/cosmos/cosmos-sdk/crypto/keys/secp256k1"
 	cryptotypes "github.com/cosmos/cosmos-sdk/crypto/types"
 	multisigtypes "github.com/cosmos/cosmos-sdk/crypto/types/multisig"
 	storetypes "github.com/cosmos/cosmos-sdk/store/v2/types"
 	sdk "github.com/cosmos/cosmos-sdk/types"
+	sdkerrors "github.com/cosmos/cosmos-sdk/types/errors"
 	"github.com/cosmos/cosmos-sdk/types/tx/signing"
+	authsigning "github.com/cosmos/cosmos-sdk/x/auth/signing"
 	authtypes "github.com/cosmos/cosmos-sdk/x/auth/types"
 
 	"github.com/burnt-labs/xion/x/abstractaccount"
@@ -145,7 +148,7 @@ func TestSigGasCorners(t *testing.T) {
 	require.NoError(t, abstractaccount.SigVerificationGasConsumer(meter, signing.SignatureV2{PubKey: outer, Data: wrap(wrap(&signing.SingleSignatureData{}))}, params))
 	require.Equal(t, params.SigVerifyCostSecp256k1, meter.GasConsumed())
 
-	// A nil consumer means the module's own, which knows ML-DSA-87.
+	// A nil consumer means the module's own. The SDK's refuses a NilPubKey.
 	user := newSecpSigner(t, app, ctx)
 	tx := buildClassicalTx(t, app, ctx, []sdk.Msg{send(user.acc.GetAddress(), user.acc.GetAddress())}, []classicalSigner{user}, false)
 	require.NoError(t, user.acc.SetPubKey(&types.NilPubKey{}))
@@ -155,8 +158,8 @@ func TestSigGasCorners(t *testing.T) {
 	require.NoError(t, err)
 }
 
-// TestMlDsa87GasNeverBelowMlDsa65 covers every sig_verify_cost_mldsa65 that
-// x/auth accepts: the ML-DSA-87 price must not wrap around.
+// x/auth accepts any sig_verify_cost_mldsa65 above zero. The ML-DSA-87 price
+// must not wrap around: the prices here sit on both sides of where it would.
 func TestMlDsa87GasNeverBelowMlDsa65(t *testing.T) {
 	priv, err := mldsa65.GenPrivKey()
 	require.NoError(t, err)
@@ -172,5 +175,79 @@ func TestMlDsa87GasNeverBelowMlDsa65(t *testing.T) {
 		require.GreaterOrEqual(t,
 			gas(signing.SignatureV2{PubKey: &types.MlDsa87PubKey{Key: make([]byte, 2592)}}),
 			gas(signing.SignatureV2{PubKey: priv.PubKey()}), "price %d", price)
+	}
+}
+
+// A classical signature by an account that has registered keys is left to the
+// SDK on recheck, like that of an account without any. A bad signature shows
+// whether it was verified again.
+func TestRecheckLeavesAClassicalSignatureToTheSDK(t *testing.T) {
+	app, ctx := classicalCtx(t)
+	user := newSecpSigner(t, app, ctx)
+	key, err := mldsa65.GenPrivKey()
+	require.NoError(t, err)
+	require.NoError(t, app.AbstractAccountKeeper.SetAccountKeys(ctx, types.AccountKeys{
+		Address: user.acc.GetAddress().String(), Threshold: 1,
+		Keys: []types.AccountKey{{Scheme: types.KEY_SCHEME_ML_DSA_65, Key: key.PubKey().Bytes()}},
+	}))
+	user.priv = secp256k1.GenPrivKey()
+	tx := buildClassicalTx(t, app, ctx, []sdk.Msg{send(user.acc.GetAddress(), user.acc.GetAddress())}, []classicalSigner{user}, true)
+	_, err = runBeforeTx(app, ctx.WithIsCheckTx(true), tx, false)
+	require.ErrorIs(t, err, sdkerrors.ErrUnauthorized)
+	_, err = runBeforeTx(app, ctx.WithIsCheckTx(true).WithIsReCheckTx(true), tx, false)
+	require.NoError(t, err)
+}
+
+// extraSignatureTx has more signatures than signers.
+type extraSignatureTx struct{ authsigning.Tx }
+
+func (tx extraSignatureTx) GetSignaturesV2() ([]signing.SignatureV2, error) {
+	sigs, err := tx.Tx.GetSignaturesV2()
+	return append(sigs, sigs...), err
+}
+
+type unsignedTx struct{ sdk.Tx }
+
+// The registered keys lookup runs before the SDK's own checks, so it must not
+// fail on a transaction that those reject.
+func TestMalformedTransactionsReachTheSDKsChecks(t *testing.T) {
+	app, ctx := classicalCtx(t)
+	user := newSecpSigner(t, app, ctx)
+	key, err := mldsa65.GenPrivKey()
+	require.NoError(t, err)
+	user.priv = &key
+	tx := buildClassicalTx(t, app, ctx, []sdk.Msg{send(user.acc.GetAddress(), user.acc.GetAddress())}, []classicalSigner{user}, true)
+	next := func(ctx sdk.Context, _ sdk.Tx, _ bool) (sdk.Context, error) { return ctx, nil }
+	gas := abstractaccount.NewSigGasConsumeDecorator(app.AbstractAccountKeeper, app.AccountKeeper, nil)
+	for name, tc := range map[string]struct {
+		tx  sdk.Tx
+		err error
+	}{
+		"more signatures than signers": {extraSignatureTx{tx}, sdkerrors.ErrUnauthorized},
+		"no signatures at all":         {unsignedTx{tx}, sdkerrors.ErrTxDecode},
+	} {
+		t.Run(name, func(t *testing.T) {
+			for _, ctx := range []sdk.Context{ctx, ctx.WithIsCheckTx(true).WithIsReCheckTx(true)} {
+				_, err := runBeforeTx(app, ctx, tc.tx, false)
+				require.ErrorIs(t, err, tc.err)
+			}
+		})
+	}
+	_, err = gas.AnteHandle(ctx, unsignedTx{tx}, false, next)
+	require.ErrorIs(t, err, sdkerrors.ErrTxDecode)
+}
+
+// 8/5 of the ML-DSA-65 price, or the largest price when that does not fit.
+func TestMlDsa87GasAtTheLimit(t *testing.T) {
+	const last = 11529215046068469759 // 8/5 of it, rounded, is just below 2^64
+	for price, want := range map[uint64]uint64{
+		750: 1200, last: last + last/5*3, last + 1: math.MaxUint64, math.MaxUint64: math.MaxUint64,
+	} {
+		params := authtypes.DefaultParams()
+		params.SigVerifyCostMlDsa65 = price
+		meter := storetypes.NewInfiniteGasMeter()
+		sig := signing.SignatureV2{PubKey: &types.MlDsa87PubKey{Key: make([]byte, 2592)}}
+		require.NoError(t, abstractaccount.SigVerificationGasConsumer(meter, sig, params))
+		require.Equal(t, want, meter.GasConsumed(), "price %d", price)
 	}
 }
