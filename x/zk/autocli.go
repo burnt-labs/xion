@@ -6,5 +6,5 @@ import (
 
 // AutoCLIOptions implements the autocli.HasAutoCLIConfig interface.
 func (am AppModule) AutoCLIOptions() *autocliv1.ModuleOptions {
-	return nil
+	return &autocliv1.ModuleOptions{}
 }
