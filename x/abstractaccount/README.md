@@ -121,9 +121,13 @@ Build and sign the transaction as for any account, with these differences:
   (`ModeInfo.Single`), also when the account itself is a multisig. In
   `SIGN_MODE_DIRECT` the bit array is part of the sign bytes, so agree on who
   signs first.
-- Keep the account's own public key in `SignerInfo.public_key`. The chain also
-  accepts a transaction without it, but a node that runs an application mempool
-  needs it to identify the sender. Never put the ML-DSA key there.
+- Put the account's own public key in `SignerInfo.public_key`, or leave it out.
+  An account whose registered keys are all ML-DSA-65 can put those there
+  instead: the key itself (`/cosmos.crypto.mldsa65.PubKey`), or for two or more
+  a `LegacyAminoPubKey` with the registered threshold and order. That is what a
+  wallet built for the Cosmos SDK's account rekeying (ADR-034) sends. A node
+  that runs an application mempool needs the account's own key to identify the
+  sender. An ML-DSA-87 key cannot be attached.
 - To estimate gas, simulate with a placeholder signature of the real size and
   one of the two sign modes above in `mode_info`. Signature bytes are most of
   the cost. An empty signature, or `SIGN_MODE_UNSPECIFIED`, counts as the

@@ -55,12 +55,27 @@ func accountKeySigners(ctx sdk.Context, tx sdk.Tx, aak keeper.Keeper) map[string
 		if !found || !keys.Matches(sig.Data) {
 			continue
 		}
+		pubKey := keys.PubKey()
+		if signsWithOwnMLDSAKey(sig.PubKey, pubKey) {
+			continue
+		}
 		if registered == nil {
 			registered = make(map[string]cryptotypes.PubKey, len(sigs))
 		}
-		registered[string(signers[i])] = keys.PubKey()
+		registered[string(signers[i])] = pubKey
 	}
 	return registered
+}
+
+// signsWithOwnMLDSAKey reports whether the public key attached to a signature
+// says that the account's own key made it, although it has the form of the
+// registered keys. Two ML-DSA keys can only be told apart by the attached key.
+//
+// An account that holds an ML-DSA key cannot register others, so no account has
+// both today. It could once the SDK lets an account replace its own key
+// (ADR-034).
+func signsWithOwnMLDSAKey(attached, registered cryptotypes.PubKey) bool {
+	return attached != nil && !attached.Equals(registered) && types.HoldsMLDSAKey(attached)
 }
 
 // mustVerifyOnRecheck reports whether a signature may be by registered keys of

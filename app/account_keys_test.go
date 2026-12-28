@@ -885,3 +885,60 @@ func TestAccountKeysNestedMultisig(t *testing.T) {
 	c.ok(sendStake(addr, c.alice, 1), many(addr, pub, x.sign, y.sign))
 	c.fails(sdkerrors.ErrUnauthorized, sendStake(addr, c.alice, 1), many(addr, pub, x.sign, nil))
 }
+
+// A wallet built for the SDK's account rekeying (ADR-034) attaches the key it
+// signs with.
+func TestAccountKeysCanAttachTheRegisteredKey(t *testing.T) {
+	c := newAccountKeysChain(t)
+	key, other, to := newKey65(t), newKey65(t), RandomAccAddress()
+	pub := func(k pqKey) cryptotypes.PubKey { return &mldsa65.PubKey{Key: k.key.Key} }
+	alicePub, aliceSign := c.alicePriv.PubKey(), signWith(t, c.alicePriv)
+
+	c.fails(sdkerrors.ErrInvalidPubKey, sendStake(c.alice, to, 1), one(c.alice, pub(key), key.sign))
+	c.ok(setKeys(c.alice, 1, key), one(c.alice, alicePub, aliceSign))
+	before := c.accountJSON(c.alice)
+
+	c.ok(sendStake(c.alice, to, 10), one(c.alice, pub(key), key.sign))
+	amino := one(c.alice, pub(key), key.sign)
+	amino.mode = signing.SignMode_SIGN_MODE_LEGACY_AMINO_JSON
+	c.ok(sendStake(c.alice, to, 10), amino)
+	res := c.block(c.build([]sdk.Msg{sendStake(c.alice, to, 10)}, true, one(c.alice, pub(key), key.sign)))[0]
+	require.Zero(t, res.Code, res.Log)
+	for _, e := range res.Events {
+		for _, a := range e.Attributes {
+			require.NotEqual(t, sdk.AttributeKeyAccountSequence, a.Key, "an unordered transaction has no sequence")
+		}
+	}
+	require.Equal(t, int64(30), c.balance(to))
+	require.Equal(t, before, c.accountJSON(c.alice), "the attached key is not stored on the account")
+
+	// The attached key must be the signer's own or registered key, and must
+	// be the one that signed.
+	c.fails(sdkerrors.ErrInvalidPubKey, sendStake(c.alice, to, 1), one(c.alice, pub(other), other.sign))
+	c.fails(sdkerrors.ErrInvalidPubKey, sendStake(c.alice, to, 1), one(c.alice, pub(other), key.sign))
+	c.fails(sdkerrors.ErrUnauthorized, sendStake(c.alice, to, 1), one(c.alice, pub(key), other.sign))
+	c.fails(sdkerrors.ErrInvalidPubKey, sendStake(c.alice, to, 1), one(c.alice, pub(key), aliceSign))
+	c.fails(sdkerrors.ErrInvalidPubKey, sendStake(c.grantee, to, 1), one(c.grantee, pub(key), key.sign))
+
+	// With another signer in the transaction, and for replacing the keys.
+	res = c.block(c.build([]sdk.Msg{sendStake(c.alice, to, 5), sendStake(c.grantee, to, 5)}, false,
+		one(c.alice, pub(key), key.sign), one(c.grantee, c.granteePriv.PubKey(), signWith(t, c.granteePriv))))[0]
+	require.Zero(t, res.Code, res.Log)
+	c.ok(setKeys(c.alice, 1, other), one(c.alice, pub(key), key.sign))
+	c.fails(sdkerrors.ErrInvalidPubKey, sendStake(c.alice, to, 1), one(c.alice, pub(key), key.sign))
+	c.ok(sendStake(c.alice, to, 10), one(c.alice, pub(other), other.sign))
+	require.Equal(t, int64(50), c.balance(to))
+}
+
+func TestAccountKeysCanAttachTheRegisteredMultisigKey(t *testing.T) {
+	c := newAccountKeysChain(t)
+	a, b, d := newKey65(t), newKey65(t), newKey65(t)
+	c.ok(setKeys(c.multisig, 2, a, b, d), many(c.multisig, c.msigPub, signWith(t, c.msigPrivs[0]), signWith(t, c.msigPrivs[1]), nil))
+	members := []cryptotypes.PubKey{&mldsa65.PubKey{Key: a.key.Key}, &mldsa65.PubKey{Key: b.key.Key}, &mldsa65.PubKey{Key: d.key.Key}}
+
+	c.ok(sendStake(c.multisig, c.alice, 1), many(c.multisig, multisig.NewLegacyAminoPubKey(2, members), a.sign, nil, d.sign))
+	c.fails(sdkerrors.ErrInvalidPubKey, sendStake(c.multisig, c.alice, 1),
+		many(c.multisig, multisig.NewLegacyAminoPubKey(1, members), a.sign, nil, d.sign))
+	c.fails(sdkerrors.ErrUnauthorized, sendStake(c.multisig, c.alice, 1),
+		many(c.multisig, multisig.NewLegacyAminoPubKey(2, members), a.sign, nil, nil))
+}

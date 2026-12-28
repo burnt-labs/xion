@@ -104,7 +104,9 @@ func NewAnteHandler(options HandlerOptions) (sdk.AnteHandler, error) {
 			options.FeegrantKeeper,
 			options.TxFeeChecker,
 		),
-		ante.NewSetPubKeyDecorator(options.AccountKeeper), // SetPubKeyDecorator must be called before all signature verification decorators
+		// SetPubKeyDecorator must be called before all signature verification decorators.
+		// It also accepts a signer's registered account key as the attached key.
+		abstractaccount.NewSetPubKeyDecorator(options.AbstractAccountKeeper, options.AccountKeeper),
 		ante.NewValidateSigCountDecorator(options.AccountKeeper),
 		// replaces the default NewSigGasConsumeDecorator to price registered account keys
 		abstractaccount.NewSigGasConsumeDecorator(options.AbstractAccountKeeper, options.AccountKeeper, options.SigGasConsumer),

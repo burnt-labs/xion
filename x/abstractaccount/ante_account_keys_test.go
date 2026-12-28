@@ -251,3 +251,71 @@ func TestMlDsa87GasAtTheLimit(t *testing.T) {
 		require.Equal(t, want, meter.GasConsumed(), "price %d", price)
 	}
 }
+
+// ADR-034 will let an account replace its own key with an ML-DSA-65 key. Such
+// an account can already have registered one. The attached key then says which
+// of the two signed.
+func TestAttachedMLDSAKeySelectsTheSigningKey(t *testing.T) {
+	app, ctx := classicalCtx(t)
+	user := newSecpSigner(t, app, ctx)
+	registered, err := mldsa65.GenPrivKey()
+	require.NoError(t, err)
+	require.NoError(t, app.AbstractAccountKeeper.SetAccountKeys(ctx, types.AccountKeys{
+		Address: user.acc.GetAddress().String(), Threshold: 1,
+		Keys: []types.AccountKey{{Scheme: types.KEY_SCHEME_ML_DSA_65, Key: registered.PubKey().Bytes()}},
+	}))
+	own, err := mldsa65.GenPrivKey()
+	require.NoError(t, err)
+	stored := app.AccountKeeper.GetAccount(ctx, user.acc.GetAddress())
+	require.NoError(t, stored.SetPubKey(own.PubKey()))
+	app.AccountKeeper.SetAccount(ctx, stored)
+
+	for _, tc := range []struct {
+		name             string
+		attached, signer *mldsa65.PrivKey
+		ok               bool
+	}{
+		{"own key", &own, &own, true},
+		{"registered key", &registered, &registered, true},
+		{"own key attached, registered key signs", &own, &registered, false},
+		{"registered key attached, own key signs", &registered, &own, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			acc := app.AccountKeeper.GetAccount(ctx, user.acc.GetAddress())
+			require.NoError(t, acc.SetPubKey(tc.attached.PubKey()))
+			signer := classicalSigner{acc: acc, priv: tc.signer}
+			tx := buildClassicalTx(t, app, ctx, []sdk.Msg{send(acc.GetAddress(), acc.GetAddress())}, []classicalSigner{signer}, true)
+			_, err := runBeforeTx(app, ctx, tx, false)
+			if tc.ok {
+				require.NoError(t, err)
+			} else {
+				require.ErrorIs(t, err, sdkerrors.ErrUnauthorized)
+			}
+		})
+	}
+}
+
+// The decorator leaves malformed transactions to the SDK's, and hands the
+// original transaction on.
+func TestSetPubKeyDecoratorHandsOnTheOriginalTransaction(t *testing.T) {
+	app, ctx := classicalCtx(t)
+	user := newSecpSigner(t, app, ctx)
+	key, err := mldsa65.GenPrivKey()
+	require.NoError(t, err)
+	require.NoError(t, app.AbstractAccountKeeper.SetAccountKeys(ctx, types.AccountKeys{
+		Address: user.acc.GetAddress().String(), Threshold: 1,
+		Keys: []types.AccountKey{{Scheme: types.KEY_SCHEME_ML_DSA_65, Key: key.PubKey().Bytes()}},
+	}))
+	require.NoError(t, user.acc.SetPubKey(key.PubKey()))
+	user.priv = &key
+	tx := buildClassicalTx(t, app, ctx, []sdk.Msg{send(user.acc.GetAddress(), user.acc.GetAddress())}, []classicalSigner{user}, true)
+
+	decorator := abstractaccount.NewSetPubKeyDecorator(app.AbstractAccountKeeper, app.AccountKeeper)
+	var seen sdk.Tx
+	next := func(ctx sdk.Context, tx sdk.Tx, _ bool) (sdk.Context, error) { seen = tx; return ctx, nil }
+	_, err = decorator.AnteHandle(ctx, tx, false, next)
+	require.NoError(t, err)
+	require.Same(t, tx, seen)
+	_, err = decorator.AnteHandle(ctx, unsignedTx{tx}, false, next)
+	require.ErrorIs(t, err, sdkerrors.ErrTxDecode)
+}
