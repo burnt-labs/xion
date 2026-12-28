@@ -272,7 +272,11 @@ func (q Querier) ProofVerifyUltraHonk(c context.Context, req *types.QueryVerifyU
 		return nil, err
 	}
 
+	// Like any other wrong input, a wrong count is a verdict and not an error.
 	numChunks := len(publicInputs) / barretenberg.FieldElementSize
+	if uint64(numChunks) != types.UltraHonkPublicInputs(vkey.KeyBytes) {
+		return &types.ProofVerifyUltraHonkResponse{Verified: false, VkeySha256: vkeySum[:]}, nil
+	}
 	chunks := make([][]byte, numChunks)
 	for i := 0; i < numChunks; i++ {
 		start := i * barretenberg.FieldElementSize

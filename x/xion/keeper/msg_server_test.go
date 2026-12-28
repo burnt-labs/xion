@@ -725,7 +725,7 @@ func TestGetPlatformCoins(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			result := getPlatformCoins(tt.coins, tt.percentage)
+			result := GetPlatformCoins(tt.coins, tt.percentage)
 			require.True(t, tt.expected.Equal(result),
 				"expected %s, got %s", tt.expected, result)
 		})
@@ -763,7 +763,7 @@ func TestGetPlatformCoins_LargeAmounts(t *testing.T) {
 
 			var result sdk.Coins
 			require.NotPanics(t, func() {
-				result = getPlatformCoins(coins, math.NewInt(tt.percentage))
+				result = GetPlatformCoins(coins, math.NewInt(tt.percentage))
 			})
 
 			expectedCoins := sdk.NewCoins(sdk.NewCoin("uxion", ceilFee(tt.amount, tt.percentage)))
@@ -773,6 +773,6 @@ func TestGetPlatformCoins_LargeAmounts(t *testing.T) {
 	}
 
 	// At 100% the fee is the whole amount, including at the 256-bit maximum.
-	full := getPlatformCoins(sdk.NewCoins(sdk.NewCoin("uxion", maxAmount)), math.NewInt(10000))
+	full := GetPlatformCoins(sdk.NewCoins(sdk.NewCoin("uxion", maxAmount)), math.NewInt(10000))
 	require.True(t, full.AmountOf("uxion").Equal(maxAmount))
 }

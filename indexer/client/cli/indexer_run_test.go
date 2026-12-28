@@ -20,7 +20,6 @@ import (
 	dbm "github.com/cosmos/cosmos-db"
 
 	"cosmossdk.io/log/v2"
-	"github.com/cosmos/cosmos-sdk/x/feegrant"
 
 	"github.com/cosmos/cosmos-sdk/client"
 	"github.com/cosmos/cosmos-sdk/client/flags"
@@ -30,9 +29,11 @@ import (
 	"github.com/cosmos/cosmos-sdk/server"
 	servertypes "github.com/cosmos/cosmos-sdk/server/types"
 	"github.com/cosmos/cosmos-sdk/std"
+	simtestutil "github.com/cosmos/cosmos-sdk/testutil/sims"
 	sdk "github.com/cosmos/cosmos-sdk/types"
 	"github.com/cosmos/cosmos-sdk/x/authz"
 	banktypes "github.com/cosmos/cosmos-sdk/x/bank/types"
+	"github.com/cosmos/cosmos-sdk/x/feegrant"
 
 	xionapp "github.com/burnt-labs/xion/app"
 	"github.com/burnt-labs/xion/indexer"
@@ -259,14 +260,24 @@ func TestReIndex_RebuildsIndexFromChainState(t *testing.T) {
 		return app
 	}
 
+	// the index still holds a grant that is no longer on chain
+	cdc := testCodec()
+	addrCodec := addresscodec.NewBech32Codec("xion")
+	old := indexer.New(home, cdc, addrCodec, log.NewNopLogger())
+	revoked, err := authz.NewGrant(time.Now(), sendAuth, nil)
+	require.NoError(t, err)
+	require.NoError(t, old.AuthzHandler().SetGrant(context.Background(), testGrantee, testGranter, sendAuth.MsgTypeURL(), revoked))
+	require.NoError(t, old.Close())
+
 	cmd := newReIndexCommand(t, appCreator, home, string(dbm.MemDBBackend))
 	require.NoError(t, cmd.RunE(cmd, nil))
 
 	// the command closed the indexer database; reopen it and check the copies
-	cdc := testCodec()
-	addrCodec := addresscodec.NewBech32Codec("xion")
 	service := indexer.New(home, cdc, addrCodec, log.NewNopLogger())
 	defer func() { _ = service.Close() }()
+
+	_, err = service.AuthzHandler().GetGrant(context.Background(), testGrantee, testGranter, sendAuth.MsgTypeURL())
+	require.Error(t, err, "a revoked grant does not survive a re-index")
 
 	grant, err := service.AuthzHandler().GetGrant(context.Background(), testGranter, testGrantee, sendAuth.MsgTypeURL())
 	require.NoError(t, err)
@@ -275,4 +286,34 @@ func TestReIndex_RebuildsIndexFromChainState(t *testing.T) {
 	feeGrant, err := service.FeeGrantHandler().GetGrant(context.Background(), testGranter, testGrantee)
 	require.NoError(t, err)
 	require.NotNil(t, feeGrant.Allowance)
+}
+
+// TestReIndex_KeepsTheIndexWhenTheAppDoesNotStart covers a wrong app.toml or a
+// running node: the app fails to start, and the index must still be there.
+func TestReIndex_KeepsTheIndexWhenTheAppDoesNotStart(t *testing.T) {
+	home := t.TempDir()
+	writeGenesisPlaceholder(t, home)
+	require.NoError(t, indexer.New(home, testCodec(), addresscodec.NewBech32Codec("xion"), log.NewNopLogger()).Close())
+	appCreator := func(log.Logger, dbm.DB, servertypes.AppOptions) servertypes.Application { panic("bad config") }
+
+	cmd := newReIndexCommand(t, appCreator, home, string(dbm.MemDBBackend))
+	require.PanicsWithValue(t, "bad config", func() { _ = cmd.RunE(cmd, nil) })
+	service := indexer.NewForNode(true, home, 0, testCodec(), addresscodec.NewBech32Codec("xion"), log.NewNopLogger())
+	require.True(t, service.Available())
+	require.NoError(t, service.Close())
+}
+
+func TestReIndex_ReportsAnIncompleteIndex(t *testing.T) {
+	home := t.TempDir()
+	writeGenesisPlaceholder(t, home)
+	require.NoError(t, os.WriteFile(filepath.Join(home, "data"), []byte("not a directory"), 0o600))
+	appCreator := func(logger log.Logger, db dbm.DB, _ servertypes.AppOptions) servertypes.Application {
+		return xionapp.NewWasmAppWithCustomOptions(t, false, xionapp.SetupOptions{
+			Logger:  logger,
+			DB:      db.(*dbm.MemDB),
+			AppOpts: simtestutil.AppOptionsMap{flags.FlagHome: t.TempDir()},
+		})
+	}
+	cmd := newReIndexCommand(t, appCreator, home, string(dbm.MemDBBackend))
+	require.ErrorContains(t, cmd.RunE(cmd, nil), "the index is incomplete")
 }

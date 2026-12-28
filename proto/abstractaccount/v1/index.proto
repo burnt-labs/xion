@@ -1,0 +1,40 @@
+syntax = "proto3";
+package abstractaccount.v1;
+
+option go_package = "github.com/burnt-labs/xion/x/abstractaccount/types";
+
+// AuthenticatorIndexState is the progress of the sweep that builds the
+// authenticator to account index from the existing accounts.
+message AuthenticatorIndexState {
+  // Status is where the sweep is.
+  enum Status {
+    // STATUS_UNSPECIFIED means no sweep was ever started.
+    STATUS_UNSPECIFIED = 0;
+    // STATUS_RUNNING means the sweep visits more accounts at each block end.
+    STATUS_RUNNING = 1;
+    // STATUS_COMPLETE means every account that existed when the sweep started
+    // has been visited.
+    STATUS_COMPLETE = 2;
+  }
+
+  // status is where the sweep is.
+  Status status = 1;
+  // cursor is the last x/auth account address visited.
+  bytes cursor = 2;
+  // visited counts the x/auth accounts visited.
+  uint64 visited = 3;
+  // indexed_accounts counts the abstract accounts indexed.
+  uint64 indexed_accounts = 4;
+  // started_height is the block height the sweep started at.
+  int64 started_height = 5;
+  // completed_height is the block height the sweep completed at.
+  int64 completed_height = 6;
+}
+
+// AccountAuthenticatorRef names one authenticator of one account.
+message AccountAuthenticatorRef {
+  // address is the account's address.
+  string address = 1;
+  // authenticator_id is the authenticator's id in the account contract.
+  uint32 authenticator_id = 2;
+}

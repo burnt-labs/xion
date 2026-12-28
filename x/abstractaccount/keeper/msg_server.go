@@ -165,6 +165,10 @@ func (ms msgServer) RegisterAccount(goCtx context.Context, req *types.MsgRegiste
 	// we overwrite this BaseAccount with our AbstractAccount
 	ms.k.ak.SetAccount(ctx, types.NewAbstractAccountFromAccount(acc))
 	ms.k.SetAccountAddress(ctx, senderAddr, req.Salt, contractAddr)
+	if err := ms.k.ReconcileAccountIndex(ctx, contractAddr); err != nil {
+		ms.k.Logger(ctx).Error("indexing the new account's authenticators",
+			types.AttributeKeyContractAddr, contractAddr.String(), "error", err.Error())
+	}
 
 	ms.k.Logger(ctx).Info(
 		"account registered",

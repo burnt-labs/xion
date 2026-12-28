@@ -11,7 +11,7 @@ import (
 	upgradetypes "github.com/cosmos/cosmos-sdk/x/upgrade/types"
 )
 
-const UpgradeName = "v35"
+const UpgradeName = "v36"
 
 // The legacy x/params store, read by the globalfee 2->3 and jwk 3->4
 // migrations. Both networks ran them in v32; removing the store takes a store
@@ -51,7 +51,7 @@ func (app *WasmApp) NextStoreLoader(upgradeInfo upgradetypes.Plan) (storeLoader 
 	return storeLoader
 }
 
-// nextStoreUpgrades lists the stores the upgrade adds, renames, or deletes. v35
+// nextStoreUpgrades lists the stores the upgrade adds, renames, or deletes. v36
 // changes none; v32 already deleted the retired module stores.
 func nextStoreUpgrades() storetypes.StoreUpgrades {
 	return storetypes.StoreUpgrades{
@@ -92,6 +92,11 @@ func (app *WasmApp) NextUpgradeHandler(ctx context.Context, plan upgradetypes.Pl
 	sdkCtx := sdktypes.UnwrapSDKContext(ctx)
 	sdkCtx.Logger().Info("running module migrations", "name", plan.Name)
 
+	// Drop the empty ContractInfo extensions the v25 fixer wrote, which break
+	// genesis export and the contract-info query for those contracts.
+	cleared := app.clearEmptyContractExtensions(sdkCtx)
+	sdkCtx.Logger().Info("cleared empty wasm contract extensions", "contracts", cleared)
+
 	// Initialize module if not already initialized
 	// if !app.isModuleInitialized(ctx, app.<module>Keeper.Params) {
 	// 	sdkCtx.Logger().Info("initializing <module> module")
@@ -104,6 +109,10 @@ func (app *WasmApp) NextUpgradeHandler(ctx context.Context, plan upgradetypes.Pl
 	if err != nil {
 		panic(fmt.Sprintf("failed to run migrations: %s", err))
 	}
+
+	// Index the authenticators of every existing abstract account, a batch at
+	// the end of each block.
+	app.AbstractAccountKeeper.StartAuthenticatorIndexBackfill(sdkCtx)
 
 	sdkCtx.Logger().Info("upgrade complete", "name", plan.Name)
 	return migrations, err

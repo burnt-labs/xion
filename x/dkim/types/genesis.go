@@ -2,6 +2,7 @@ package types
 
 import (
 	"bytes"
+	"encoding/base64"
 	"fmt"
 )
 
@@ -108,8 +109,9 @@ func (gs GenesisState) Validate() error {
 //
 // An entry is either:
 //   - a base64 32-byte SHA-256 hash, as produced by CanonicalizeRSAPublicKey
-//     and written by RevokeDkimPubKey and ExportGenesis. It is returned
-//     unchanged.
+//     and written by RevokeDkimPubKey and ExportGenesis. It is returned in the
+//     standard encoding, because base64 also decodes the same hash from other
+//     texts (with line breaks, for example), which a lookup would never match.
 //   - a base64 DER-encoded RSA public key (PKIX or PKCS#1), the legacy form.
 //     It is returned as CanonicalizeRSAPublicKey of that key, because the
 //     message path looks revocations up by that hash only. Stored as given,
@@ -126,7 +128,7 @@ func CanonicalRevokedPubKey(entry string, maxPubKeySizeBytes uint64) (string, er
 	}
 	// 32 bytes is not valid ASN.1, so a 32-byte entry can only be a hash.
 	if len(pubKeyBytes) == 32 {
-		return entry, nil
+		return base64.StdEncoding.EncodeToString(pubKeyBytes), nil
 	}
 	rsaPubKey, err := ParseRSAPublicKey(pubKeyBytes)
 	if err != nil {

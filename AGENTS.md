@@ -30,7 +30,7 @@ A manual run must target an existing release tag, never a branch: `check-ref` re
 
 **Homebrew** (`burnt-labs/homebrew-xion`) is updated automatically by GoReleaser in `create-release.yaml` via `HOMEBREW_TAP_TOKEN` — it pushes a branch and creates a PR in homebrew-xion with the release tarballs' checksums. `publish-release.yaml` skips Homebrew: it re-packs the binaries, so its archives hash differently from the release assets.
 
-To republish only the apt/yum/apk packages for a release that is already out (for example after a failed Gemfury upload), dispatch `publish-release.yaml` with `packages_only`; it builds from the release tag itself and skips every downstream dispatch: `gh workflow run publish-release.yaml -R burnt-labs/xion --ref main -f release_tag=v31.0.1 -f packages_only=true`.
+To republish only the apt/yum/apk packages for a release that is already out (for example after a failed Gemfury upload), dispatch `publish-release.yaml` with `packages_only`; it builds from the release tag itself and skips every downstream dispatch: `gh workflow run publish-release.yaml -R burnt-labs/xion --ref main -f release_tag=v31.0.1 -f packages_only=true`. It is also the only way to get a historical release's packages into the repositories; run those one at a time, because a new dispatch on the same ref cancels the one in progress.
 
 ### Reusable Workflows (called by other jobs)
 
@@ -96,9 +96,22 @@ These rules apply in xion, xion_private and every fork, to people, bots and auto
 - **Sign every commit, including local ones.** Keep `commit.gpgsign` and `tag.gpgsign` on, and never turn them off for a commit you "will fix later". If signing fails, stop and fix the signing setup. Don't commit without it.
 - **Never push an unsigned commit to any branch,** work branches included. GitHub rejects unsigned commits on `main` and `release/**`, but an unsigned commit on a work branch still reaches them through a merge.
 - **Never add attribution.** No `Co-authored-by`, `Signed-off-by`, `Claude-Session` or any other attribution trailer, and no tool or model credit in the message. Credit people in the PR description if needed. Coding tools that add trailers by default must have that setting turned off.
-- **Squash-merge PRs.** A work PR into `release/vN` is squashed. The only merge commit is `release/vN` → `main`, and nothing else merges into `main`. Rebase merges are turned off. Never use "Update branch" (`gh pr update-branch`) or any other GitHub write that creates a commit we didn't sign.
+- Never use "Update branch" (`gh pr update-branch`) or any other GitHub write that creates a commit we didn't sign.
 - **Never force-push or delete `main` or `release/**`.** History on those branches is final, so fix mistakes forward with a new PR. Rewriting it requires removing the ruleset, and that is twiceburnt's decision.
-- **Commits authored by bots or Actions don't land on `main` or `release/**`.** A workflow that needs to commit signs with a key we hold or opens a PR for a person to sign.
+
+### Release spine
+
+The canonical release tags from v4 onward must appear in order on the first-parent history of each public release line through its own version.
+
+1. **Create each new `release/vN` from the current tip of `main`.** Fetch the remote branches and tags first. Confirm the preceding release has landed on `main` before cutting the next branch.
+2. **Target work PRs only at the intended `release/vN`.** Squash-merge each approved work PR into that release branch after checks pass, so each PR is one commit with one parent. This covers every kind of change, including docs, CI and the upgrade handler rename. Never target `main` with a work PR.
+3. **Never push to `release/**`.** Every commit arrives by merging a PR. The only push allowed is the one that creates a new `release/vN`. Never fast-forward a release branch to a reviewed commit, even when a PR shows that commit.
+4. **Keep open release branches in order.** When a predecessor advances, refresh the existing branches from oldest to newest. For example, while v35 is on `main`, check `main` → `release/v36` → `release/v37`. Each predecessor’s current tip must be an ancestor of the next branch.
+5. **Carry a predecessor forward with a sync PR.** On a work branch cut from the later release, make a signed merge of the predecessor's tip and review the combined tree, preserving changes specific to the later release. Open a PR into the later release branch and merge it with a merge commit, because squashing loses the parent link. This is the only merge commit allowed on a release branch.
+6. **Changing the first-parent path of an open release branch is a rebuild.** For example, once v36 lands on `main`, v37 needs the new `main` tip as its base. A rebuild rewrites history, so it is twiceburnt's decision (see above). Rebuild as one signed commit per PR and check that the final tree is unchanged.
+7. **Merge releases into `main` in version order.** Only a release branch may merge into `main`. Never squash or rebase a release into `main`. Use a signed merge commit with the reviewed release tip as first parent and the previous `main` tip as second parent. After checks and approvals, fast-forward `main` to that exact commit.
+8. **Verify before and after each update.** Fetch current refs and tags. Check that the previous destination tip and the expected predecessor are both ancestors (`git merge-base --is-ancestor`). Check every canonical tag target (`git rev-parse <tag>^{commit}`) in order on the first-parent path (`git rev-list --first-parent <tip>`). If a ref moved during review, recheck the proposed merge against the new tips. Stop on missing or out-of-order commits. Preserve existing tags, including RCs and variants outside the canonical spine.
+9. **Check the actual release commit.** Before tagging or building, verify the candidate’s first-parent path. Before signing or publishing, repeat the check on the live tag target and confirm the build ran on that exact commit.
 
 ## Public and private repositories
 

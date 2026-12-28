@@ -20,7 +20,7 @@ compatibility with the latest cosmos-sdk and CosmWasm releases.
 ## Prerequisites
 
 - [golang](https://golang.org) - Go programming language
-- [docker](https://docs.docker.com/get-docker/) - Required for protobuf generation and some build targets
+- [Docker](https://docs.docker.com/get-docker/) - Required for Linux builds, protobuf generation and container targets
 - [heighliner](https://github.com/strangelove-ventures/heighliner) - Required for integration testing
 
 ## Quick Start
@@ -37,6 +37,9 @@ make help
 ```
 
 ## Build Targets
+
+On Linux, `make build` and `make install` use the same static musl configuration as releases.
+`make build` writes `build/xiond`. `make install` also copies it to Go's binary directory.
 
 | Target | Description |
 |--------|-------------|

@@ -148,7 +148,7 @@ func TestStoreIteratorFailures(t *testing.T) {
 		require.ErrorIs(t, err, errStoreFault)
 
 		_, err = f.msgServer.RevokeDkimPubKey(f.ctx, &types.MsgRevokeDkimPubKey{
-			Signer:  f.addrs[0].String(),
+			Signer:  f.govModAddr,
 			Domain:  "example.com",
 			PrivKey: pemKey,
 		})
@@ -179,7 +179,7 @@ func TestRevokeDkimPubKeyStoreFailures(t *testing.T) {
 		f.faults.arm(types.DkimPrefix, false, true, false)
 		defer f.faults.disarm()
 		_, err := f.msgServer.RevokeDkimPubKey(f.ctx, &types.MsgRevokeDkimPubKey{
-			Signer:  f.addrs[0].String(),
+			Signer:  f.govModAddr,
 			Domain:  "example.com",
 			PrivKey: pemKey,
 		})
@@ -190,7 +190,7 @@ func TestRevokeDkimPubKeyStoreFailures(t *testing.T) {
 		f.faults.arm(types.DkimRevokedPrefix, true, false, false)
 		defer f.faults.disarm()
 		_, err := f.msgServer.RevokeDkimPubKey(f.ctx, &types.MsgRevokeDkimPubKey{
-			Signer:  f.addrs[0].String(),
+			Signer:  f.govModAddr,
 			Domain:  "example.com",
 			PrivKey: pemKey,
 		})
@@ -199,7 +199,7 @@ func TestRevokeDkimPubKeyStoreFailures(t *testing.T) {
 
 	t.Run("revocation succeeds once the store recovers", func(t *testing.T) {
 		_, err := f.msgServer.RevokeDkimPubKey(f.ctx, &types.MsgRevokeDkimPubKey{
-			Signer:  f.addrs[0].String(),
+			Signer:  f.govModAddr,
 			Domain:  "example.com",
 			PrivKey: pemKey,
 		})

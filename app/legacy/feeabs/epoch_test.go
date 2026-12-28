@@ -12,39 +12,6 @@ func TestEpochConstants(t *testing.T) {
 	require.Equal(t, time.Minute*1, DefaultQueryPeriod)
 	require.Equal(t, "swap", DefaultSwapEpochIdentifier)
 	require.Equal(t, "query", DefaultQueryEpochIdentifier)
-	require.Equal(t, int64(32), int64(ExponentialMaxJump))
-	require.Equal(t, int64(4), int64(ExponentialOutdatedJump))
-}
-
-func TestKeyPrefix(t *testing.T) {
-	tests := []struct {
-		name     string
-		input    string
-		expected []byte
-	}{
-		{
-			name:     "empty string",
-			input:    "",
-			expected: []byte(""),
-		},
-		{
-			name:     "simple string",
-			input:    "test",
-			expected: []byte("test"),
-		},
-		{
-			name:     "complex string",
-			input:    "test-key-123",
-			expected: []byte("test-key-123"),
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			result := KeyPrefix(tt.input)
-			require.Equal(t, tt.expected, result)
-		})
-	}
 }
 
 func TestEpochInfoValidate(t *testing.T) {

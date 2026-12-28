@@ -31,6 +31,9 @@ func init() {
 func RegisterLegacyAminoCodec(cdc *codec.LegacyAmino) {
 	legacy.RegisterAminoMsg(cdc, &MsgRegisterAccount{}, "abstract-account/MsgRegisterAccount")
 	legacy.RegisterAminoMsg(cdc, &MsgUpdateParams{}, "abstract-account/MsgUpdateParams")
+	legacy.RegisterAminoMsg(cdc, &MsgSetClassicalPolicy{}, "abstract-account/MsgSetClassicalPolicy")
+	legacy.RegisterAminoMsg(cdc, &MsgUpdateGuardianSet{}, "abstract-account/MsgUpdateGuardianSet")
+	legacy.RegisterAminoMsg(cdc, &MsgGuardianApprove{}, "abstract-account/MsgGuardianApprove")
 
 	cdc.RegisterConcrete(&NilPubKey{}, "abstract-account/NilPubKey", nil)
 	cdc.RegisterConcrete(&Params{}, "abstract-account/Params", nil)
@@ -43,6 +46,9 @@ func RegisterInterfaces(registry codectypes.InterfaceRegistry) {
 
 	registry.RegisterImplementations((*sdk.Msg)(nil), &MsgRegisterAccount{})
 	registry.RegisterImplementations((*sdk.Msg)(nil), &MsgUpdateParams{})
+	registry.RegisterImplementations((*sdk.Msg)(nil), &MsgSetClassicalPolicy{})
+	registry.RegisterImplementations((*sdk.Msg)(nil), &MsgUpdateGuardianSet{})
+	registry.RegisterImplementations((*sdk.Msg)(nil), &MsgGuardianApprove{})
 
 	msgservice.RegisterMsgServiceDesc(registry, &_Msg_serviceDesc)
 }
