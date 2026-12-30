@@ -74,6 +74,7 @@ func TestUltraHonkVKeyHeader(t *testing.T) {
 			err := types.ValidateUltraHonkVKey(b)
 			if tc.ok {
 				require.NoError(t, err)
+				require.Equal(t, tc.inputs-8, types.UltraHonkPublicInputs(b))
 			} else {
 				require.ErrorIs(t, err, types.ErrInvalidVKey)
 			}

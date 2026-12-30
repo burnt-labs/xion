@@ -102,3 +102,22 @@ Tests verify:
 - Ascending and descending order
 - Type compatibility with different key types (string, uint64)
 - Proper iterator lifecycle (Valid, Next, Close)
+
+## Operating the indexer
+
+The indexer is not part of consensus and does not keep a node from starting. It records the last block it indexed, and refuses queries with gRPC `Unavailable` instead of answering from an index that misses blocks. Over REST that is HTTP 503, or a generic error when `grpc.enable` is `false`. That happens when:
+
+- `indexer.enabled` is `false` in `app.toml`;
+- the index database does not open, or a change cannot be applied to it;
+- the node ran without the indexer for a while, was restored from a snapshot or state sync, or was rolled back;
+- the index was written by a release before v36, which did not record its height. Those releases could lose the last blocks when the node was killed.
+
+A failed write to the index's own log, for example on a full disk, ends the node's process, as it does for the application database. After a restart the node runs without the index.
+
+The node's log names the cause. Except for a disabled indexer, stop the node, rebuild the index from chain state and start it again:
+
+```bash
+xiond indexer re-index --app-db-backend <the node's own backend>
+```
+
+Opening the application database with another backend than the node's can damage it. If the rebuild fails, the index stays unavailable; run the command again.

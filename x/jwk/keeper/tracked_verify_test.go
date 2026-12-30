@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/cloudflare/circl/sign/mldsa/mldsa65"
 	"github.com/stretchr/testify/require"
 
 	storetypes "github.com/cosmos/cosmos-sdk/store/v2/types"
@@ -463,4 +464,34 @@ func TestBoundVerifyGas(t *testing.T) {
 	_, err = env.k.VerifyJWSPayload(ctx, "aud", token)
 	require.NoError(t, err)
 	require.Equal(t, want, ctx.GasMeter().GasConsumed()-before)
+}
+
+// Every key that can verify a token of the issuer's audiences counts, a
+// retiring one until its grace period ends.
+func TestIssuerKeysArePostQuantum(t *testing.T) {
+	e := newTrackedEnv(t, "A")
+	pq := func(at time.Time) bool { return e.k.IssuerKeysArePostQuantum(e.ctx.WithBlockTime(at), "test") }
+	pk, _, err := mldsa65.GenerateKey(rand.Reader)
+	require.NoError(t, err)
+	mldsa, rs256 := mustJSON(t, akpPublicJWK(pk, "P")), e.jwkAs(t, "A", "A", "RS256")
+
+	require.False(t, e.k.IssuerKeysArePostQuantum(e.ctx, "unknown"))
+	require.False(t, pq(trackedT), "no key set yet")
+
+	e.applyJWKs(t, trackedT, rs256)
+	require.False(t, pq(trackedT), "RS256 only")
+	e.applyJWKs(t, trackedT, rs256, mldsa)
+	require.False(t, pq(trackedT), "both")
+
+	e.applyJWKs(t, trackedT, mldsa)
+	tracked, found := e.k.GetTrackedJWKS(e.ctx, "test")
+	require.True(t, found)
+	require.Equal(t, []string{"A"}, retiringKids(tracked))
+	until := tracked.Retiring[0].Until
+	require.False(t, pq(until.Add(-time.Nanosecond)), "RS256 key retiring")
+	require.True(t, pq(until), "ML-DSA-65 only")
+
+	tracked.Keys[0].Jwk = "{"
+	e.k.SetTrackedJWKS(e.ctx, tracked)
+	require.False(t, pq(until), "a key that does not parse")
 }

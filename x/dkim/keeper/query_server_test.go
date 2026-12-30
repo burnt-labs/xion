@@ -1511,3 +1511,29 @@ func TestNewQuerier(t *testing.T) {
 		require.NotNil(res)
 	})
 }
+
+// TestQueryDkimPubKeysLongNames pages through keys whose domain and selector
+// together are longer than 1024 bytes. Nothing limits their length.
+func TestQueryDkimPubKeysLongNames(t *testing.T) {
+	f := SetupTest(t)
+	record := types.DefaultDkimPubKeys()[0]
+	record.Domain = strings.Repeat("a", 2000) + ".com"
+	for _, selector := range []string{"s1", "s2", "s3"} {
+		record.Selector = strings.Repeat("b", 1500) + selector
+		require.NoError(t, f.k.DkimPubKeys.Set(f.ctx, collections.Join(record.Domain, record.Selector), record))
+	}
+
+	var selectors []string
+	page := &query.PageRequest{Limit: 1}
+	for {
+		res, err := f.queryServer.DkimPubKeys(f.ctx, &types.QueryDkimPubKeysRequest{Domain: record.Domain, Pagination: page})
+		require.NoError(t, err)
+		require.Len(t, res.DkimPubKeys, 1)
+		selectors = append(selectors, strings.TrimLeft(res.DkimPubKeys[0].Selector, "b"))
+		if res.Pagination.NextKey == nil {
+			break
+		}
+		page = &query.PageRequest{Limit: 1, Key: res.Pagination.NextKey}
+	}
+	require.Equal(t, []string{"s1", "s2", "s3"}, selectors)
+}

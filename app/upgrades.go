@@ -13,6 +13,8 @@ import (
 	"github.com/cosmos/cosmos-sdk/types/module"
 	banktypes "github.com/cosmos/cosmos-sdk/x/bank/types"
 	upgradetypes "github.com/cosmos/cosmos-sdk/x/upgrade/types"
+
+	aatypes "github.com/burnt-labs/xion/x/abstractaccount/types"
 )
 
 const UpgradeName = "v37"
@@ -96,6 +98,11 @@ func (app *WasmApp) NextUpgradeHandler(ctx context.Context, plan upgradetypes.Pl
 	sdkCtx := sdktypes.UnwrapSDKContext(ctx)
 	sdkCtx.Logger().Info("running module migrations", "name", plan.Name)
 
+	// Drop the empty ContractInfo extensions the v25 fixer wrote, which break
+	// genesis export and the contract-info query for those contracts.
+	cleared := app.clearEmptyContractExtensions(sdkCtx)
+	sdkCtx.Logger().Info("cleared empty wasm contract extensions", "contracts", cleared)
+
 	// Initialize module if not already initialized
 	// if !app.isModuleInitialized(ctx, app.<module>Keeper.Params) {
 	// 	sdkCtx.Logger().Info("initializing <module> module")
@@ -113,6 +120,14 @@ func (app *WasmApp) NextUpgradeHandler(ctx context.Context, plan upgradetypes.Pl
 		return nil, err
 	}
 	app.setVeronaDenomMetadata(sdkCtx)
+
+	// Index the authenticators of every existing abstract account, a batch at
+	// the end of each block. A chain that ran v36 has already started this
+	// sweep: a finished one stays finished, and a running one goes on from its
+	// cursor.
+	if app.AbstractAccountKeeper.GetAuthenticatorIndexState(sdkCtx).Status == aatypes.AuthenticatorIndexState_STATUS_UNSPECIFIED {
+		app.AbstractAccountKeeper.StartAuthenticatorIndexBackfill(sdkCtx)
+	}
 
 	sdkCtx.Logger().Info("upgrade complete", "name", plan.Name)
 	return migrations, err

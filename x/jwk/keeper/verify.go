@@ -113,6 +113,23 @@ func (k Keeper) loadBoundVerifier(ctx sdk.Context, issuerID string) (*audienceVe
 	return v, nil
 }
 
+// IssuerKeysArePostQuantum reports whether every key that verifies the tokens
+// of an audience bound to issuerID is ML-DSA-65: the issuer's active keys and
+// its retiring keys still within their grace period. An unknown issuer, an
+// empty set or a key that does not parse is not post-quantum.
+func (k Keeper) IssuerKeysArePostQuantum(ctx sdk.Context, issuerID string) bool {
+	verifier, err := k.loadBoundVerifier(ctx, issuerID)
+	if err != nil {
+		return false
+	}
+	for _, key := range verifier.keys.Keys {
+		if key.Alg != types.AlgMLDSA65 {
+			return false
+		}
+	}
+	return true
+}
+
 // candidateKey is one key a token may be verified under.
 type candidateKey struct {
 	alg jwa.KeyAlgorithm

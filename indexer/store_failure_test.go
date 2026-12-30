@@ -3,25 +3,31 @@ package indexer
 import (
 	"context"
 	"errors"
+	"os"
+	"path/filepath"
 	"testing"
 	"time"
 
 	"github.com/stretchr/testify/require"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
+
+	abci "github.com/cometbft/cometbft/abci/types"
 
 	db "github.com/cosmos/cosmos-db"
 
 	"cosmossdk.io/collections"
 	"cosmossdk.io/collections/corecompat"
 	"cosmossdk.io/log/v2"
-	storetypes "github.com/cosmos/cosmos-sdk/store/v2/types"
-	"github.com/cosmos/cosmos-sdk/x/feegrant"
-	feegrantv2 "github.com/cosmos/cosmos-sdk/x/feegrant/migrations/v2"
 
 	codectypes "github.com/cosmos/cosmos-sdk/codec/types"
+	storetypes "github.com/cosmos/cosmos-sdk/store/v2/types"
 	sdk "github.com/cosmos/cosmos-sdk/types"
 	"github.com/cosmos/cosmos-sdk/types/query"
 	"github.com/cosmos/cosmos-sdk/x/authz"
 	banktypes "github.com/cosmos/cosmos-sdk/x/bank/types"
+	"github.com/cosmos/cosmos-sdk/x/feegrant"
+	feegrantv2 "github.com/cosmos/cosmos-sdk/x/feegrant/migrations/v2"
 
 	indexerauthz "github.com/burnt-labs/xion/indexer/authz"
 	indexerfeegrant "github.com/burnt-labs/xion/indexer/feegrant"
@@ -169,117 +175,85 @@ func TestFeeGrantHandlerHandleUpdate_Errors(t *testing.T) {
 	})
 }
 
-func TestSafeAuthzHandlerUpdate_StoreFailures(t *testing.T) {
-	_, cdc, _ := setupTest(t)
-	ctx := context.Background()
-	logger := log.NewTestLogger(t)
-	store := newFaultyStore()
-
-	handler, err := NewAuthzHandler(store, cdc)
-	require.NoError(t, err)
-
-	granter := sdk.AccAddress([]byte("granter_address_____"))
-	grantee := sdk.AccAddress([]byte("grantee_address_____"))
-	grant, msgType := newSendGrant(t)
-	key := createGrantStoreKey(granter, grantee, msgType)
-	grantBz, err := cdc.Marshal(&grant)
-	require.NoError(t, err)
-
-	t.Run("has failure on delete is swallowed", func(t *testing.T) {
-		store.failHas = true
-		defer func() { store.failHas = false }()
-
-		err := SafeAuthzHandlerUpdate(ctx, handler, &storetypes.StoreKVPair{Key: key, Delete: true}, logger)
-		require.NoError(t, err)
-	})
-
-	t.Run("remove failure on delete is swallowed", func(t *testing.T) {
-		require.NoError(t, handler.SetGrant(ctx, granter, grantee, msgType, grant))
-		store.failDelete = true
-		defer func() { store.failDelete = false }()
-
-		err := SafeAuthzHandlerUpdate(ctx, handler, &storetypes.StoreKVPair{Key: key, Delete: true}, logger)
-		require.NoError(t, err)
-
-		// the grant survived the failed removal
-		_, err = handler.GetGrant(ctx, granter, grantee, msgType)
-		require.NoError(t, err)
-	})
-
-	t.Run("set failure on create is swallowed", func(t *testing.T) {
-		require.NoError(t, handler.Authorizations.Remove(ctx, collections.Join3(granter, grantee, msgType)))
-		store.failSet = true
-		defer func() { store.failSet = false }()
-
-		err := SafeAuthzHandlerUpdate(ctx, handler, &storetypes.StoreKVPair{Key: key, Value: grantBz}, logger)
-		require.NoError(t, err)
-
-		has, err := handler.Authorizations.Has(ctx, collections.Join3(granter, grantee, msgType))
-		require.NoError(t, err)
-		require.False(t, has)
-	})
-}
-
-func TestSafeFeeGrantHandlerUpdate_StoreFailures(t *testing.T) {
+// TestFailedUpdateStopsTheIndexer checks that a change that was not applied is
+// not covered by the recorded height, and that queries are refused from then on.
+func TestFailedUpdateStopsTheIndexer(t *testing.T) {
 	_, cdc, addrCodec := setupTest(t)
-	ctx := context.Background()
-	logger := log.NewTestLogger(t)
-	store := newFaultyStore()
-
-	handler, err := NewFeeGrantHandler(store, cdc)
-	require.NoError(t, err)
-
 	granter := sdk.AccAddress([]byte("granter_address_____"))
 	grantee := sdk.AccAddress([]byte("grantee_address_____"))
 	granterStr, err := addrCodec.BytesToString(granter)
 	require.NoError(t, err)
 	granteeStr, err := addrCodec.BytesToString(grantee)
 	require.NoError(t, err)
-	grant := newBasicAllowance(t, granterStr, granteeStr)
-	key := feegrantv2.FeeAllowanceKey(granter, grantee)
+
+	grant, msgType := newSendGrant(t)
 	grantBz, err := cdc.Marshal(&grant)
 	require.NoError(t, err)
+	allowance := newBasicAllowance(t, granterStr, granteeStr)
+	allowanceBz, err := cdc.Marshal(&allowance)
+	require.NoError(t, err)
+	keys := map[string][]byte{
+		authz.ModuleName:    createGrantStoreKey(granter, grantee, msgType),
+		feegrant.ModuleName: feegrantv2.FeeAllowanceKey(granter, grantee),
+	}
+	values := map[string][]byte{authz.ModuleName: grantBz, feegrant.ModuleName: allowanceBz}
 
-	t.Run("has failure on delete is swallowed", func(t *testing.T) {
-		store.failHas = true
-		defer func() { store.failHas = false }()
+	for name, tc := range map[string]struct {
+		fail   func(*faultyStore)
+		change func(module string) *storetypes.StoreKVPair
+	}{
+		"set": {
+			func(s *faultyStore) { s.failSet = true },
+			func(m string) *storetypes.StoreKVPair {
+				return &storetypes.StoreKVPair{StoreKey: m, Key: keys[m], Value: values[m]}
+			},
+		},
+		"delete": {
+			func(s *faultyStore) { s.failDelete = true },
+			func(m string) *storetypes.StoreKVPair {
+				return &storetypes.StoreKVPair{StoreKey: m, Key: keys[m], Delete: true}
+			},
+		},
+		"unreadable value": {
+			func(*faultyStore) {},
+			func(m string) *storetypes.StoreKVPair {
+				return &storetypes.StoreKVPair{StoreKey: m, Key: keys[m], Value: []byte("not protobuf")}
+			},
+		},
+	} {
+		for module := range keys {
+			t.Run(name+" "+module, func(t *testing.T) {
+				ctx := context.Background()
+				store := newFaultyStore()
+				ss := NewWithDB(store, cdc, addrCodec, log.NewNopLogger())
+				ss.homeDir = t.TempDir()
+				require.NoError(t, os.Mkdir(filepath.Join(ss.homeDir, "data"), 0o700))
+				created := &storetypes.StoreKVPair{StoreKey: module, Key: keys[module], Value: values[module]}
+				require.NoError(t, ss.ListenCommit(ctx, abci.ResponseCommit{}, []*storetypes.StoreKVPair{created}))
+				require.NoError(t, ss.refusal())
 
-		err := SafeFeeGrantHandlerUpdate(ctx, handler, &storetypes.StoreKVPair{Key: key, Delete: true}, logger)
-		require.NoError(t, err)
-	})
+				tc.fail(store)
+				require.NoError(t, ss.ListenCommit(ctx, abci.ResponseCommit{}, []*storetypes.StoreKVPair{tc.change(module)}))
+				require.Equal(t, codes.Unavailable, status.Code(ss.refusal()))
+				require.Equal(t, int64(1), ss.height)
+				require.FileExists(t, incompletePath(ss.homeDir))
+			})
+		}
+	}
+}
 
-	t.Run("remove failure on delete is swallowed", func(t *testing.T) {
-		require.NoError(t, handler.SetGrant(ctx, granter, grantee, grant))
-		store.failDelete = true
-		defer func() { store.failDelete = false }()
-
-		err := SafeFeeGrantHandlerUpdate(ctx, handler, &storetypes.StoreKVPair{Key: key, Delete: true}, logger)
-		require.NoError(t, err)
-
-		_, err = handler.GetGrant(ctx, granter, grantee)
-		require.NoError(t, err)
-	})
-
-	t.Run("set failure on create is swallowed", func(t *testing.T) {
-		require.NoError(t, handler.FeeAllowances.Remove(ctx, collections.Join(granter, grantee)))
-		store.failSet = true
-		defer func() { store.failSet = false }()
-
-		err := SafeFeeGrantHandlerUpdate(ctx, handler, &storetypes.StoreKVPair{Key: key, Value: grantBz}, logger)
-		require.NoError(t, err)
-
-		_, err = handler.GetGrant(ctx, granter, grantee)
-		require.Error(t, err)
-	})
-
-	t.Run("key with out of range address length is skipped", func(t *testing.T) {
-		// long enough to pass the length check, but the grantee length byte
-		// points past the end of the key so address parsing panics
-		key := []byte{0x00, 0xff, 0x01, 0x02, 0x03}
-
-		err := SafeFeeGrantHandlerUpdate(ctx, handler, &storetypes.StoreKVPair{Key: key, Value: grantBz}, logger)
-		require.NoError(t, err)
-	})
+// TestUndecodableGrantKeyStopsTheIndexer checks that such a key is not stored
+// under empty addresses.
+func TestUndecodableGrantKeyStopsTheIndexer(t *testing.T) {
+	memDB, cdc, addrCodec := setupTest(t)
+	ss := NewWithDB(memDB, cdc, addrCodec, log.NewNopLogger())
+	grant, _ := newSendGrant(t)
+	bz, err := cdc.Marshal(&grant)
+	require.NoError(t, err)
+	pair := &storetypes.StoreKVPair{StoreKey: authz.ModuleName, Key: []byte{0x01, 0x02}, Value: bz}
+	require.NoError(t, ss.ListenCommit(context.Background(), abci.ResponseCommit{}, []*storetypes.StoreKVPair{pair}))
+	require.Equal(t, codes.Unavailable, status.Code(ss.refusal()))
+	require.Zero(t, ss.height)
 }
 
 func TestAuthzQuerier_StoreFailures(t *testing.T) {
@@ -368,4 +342,17 @@ func TestFeegrantQuerier_StoreFailures(t *testing.T) {
 		_, err := querier.Allowances(ctx, &indexerfeegrant.QueryAllowancesRequest{Grantee: granteeStr})
 		require.ErrorIs(t, err, errStoreFailure)
 	})
+}
+
+// Helper function to create grant store key (mimics the real implementation)
+func createGrantStoreKey(granter, grantee sdk.AccAddress, msgType string) []byte {
+	// This mimics the actual key structure used in authz module
+	// Format: 0x01 | len(granter) | granter | len(grantee) | grantee | msgType
+	key := []byte{0x01}
+	key = append(key, byte(len(granter)))
+	key = append(key, granter...)
+	key = append(key, byte(len(grantee)))
+	key = append(key, grantee...)
+	key = append(key, []byte(msgType)...)
+	return key
 }

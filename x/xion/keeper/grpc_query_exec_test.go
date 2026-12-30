@@ -109,8 +109,8 @@ func TestWebAuthNVerifyRegister_ParseErrorAfterValidation(t *testing.T) {
 func TestWebAuthNVerifyRegister_RecoversFromPanic(t *testing.T) {
 	k, _ := newWebAuthnKeeper(t)
 
-	// A context that does not carry an sdk.Context makes the unwrap after
-	// parsing panic; the handler must turn that into an error.
+	// A context that does not carry an sdk.Context makes the unwrap panic;
+	// the handler must turn that into an error.
 	res, err := k.WebAuthNVerifyRegister(context.Background(), &types.QueryWebAuthNVerifyRegisterRequest{
 		Rp:        webAuthnRelyingParty,
 		Addr:      webAuthnAccount,

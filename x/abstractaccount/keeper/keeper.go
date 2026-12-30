@@ -9,6 +9,7 @@ import (
 	wasmkeeper "github.com/CosmWasm/wasmd/x/wasm/keeper"
 	wasmtypes "github.com/CosmWasm/wasmd/x/wasm/types"
 
+	"cosmossdk.io/collections"
 	log "cosmossdk.io/log/v2"
 
 	"github.com/cosmos/cosmos-sdk/codec"
@@ -26,14 +27,19 @@ type Keeper struct {
 	transientStoreKey storetypes.StoreKey
 	ak                authkeeper.AccountKeeperI
 	ck                wasmtypes.ContractOpsKeeperWithAddressHash
-	vk                wasmtypes.ViewKeeper
+	vk                types.WasmViewKeeper
+	jwk               types.JwkKeeper
 	authority         string
+
+	// accounts is the x/auth account collection the authenticator index sweep
+	// walks. It is nil when ak is not the SDK's account keeper (test fakes).
+	accounts *collections.IndexedMap[sdk.AccAddress, sdk.AccountI, authkeeper.AccountsIndexes]
 }
 
 func NewKeeper(
 	cdc codec.BinaryCodec, storeKey storetypes.StoreKey, transientStoreKey storetypes.StoreKey,
-	ak authkeeper.AccountKeeperI, ck wasmtypes.ContractOpsKeeperWithAddressHash, vk wasmtypes.ViewKeeper,
-	authority string,
+	ak authkeeper.AccountKeeperI, ck wasmtypes.ContractOpsKeeperWithAddressHash, vk types.WasmViewKeeper,
+	authority string, jwkKeeper types.JwkKeeper,
 ) Keeper {
 	if ak == nil {
 		panic("AccountKeeperI cannot be nil")
@@ -47,6 +53,18 @@ func NewKeeper(
 		panic("ViewKeeper cannot be nil")
 	}
 
+	if jwkKeeper == nil {
+		panic("JwkKeeper cannot be nil")
+	}
+
+	var accounts *collections.IndexedMap[sdk.AccAddress, sdk.AccountI, authkeeper.AccountsIndexes]
+	switch concrete := ak.(type) {
+	case authkeeper.AccountKeeper:
+		accounts = concrete.Accounts
+	case *authkeeper.AccountKeeper:
+		accounts = concrete.Accounts
+	}
+
 	return Keeper{
 		cdc:               cdc,
 		storeKey:          storeKey,
@@ -54,7 +72,9 @@ func NewKeeper(
 		ak:                ak,
 		ck:                ck,
 		vk:                vk,
+		jwk:               jwkKeeper,
 		authority:         authority,
+		accounts:          accounts,
 	}
 }
 

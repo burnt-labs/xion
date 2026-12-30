@@ -32,6 +32,19 @@ func (app *WasmApp) ExportAppStateAndValidators(forZeroHeight bool, jailAllowedA
 		app.prepForZeroHeightGenesis(ctx, jailAllowedAddrs)
 	}
 
+	// Make live state importable. ctx is a branch of the check state that the
+	// export never commits, so these touch only the exported genesis.
+	if n := app.clearEmptyContractExtensions(ctx); n > 0 {
+		app.Logger().Info("export: cleared empty wasm contract extensions", "contracts", n)
+	}
+	swept, err := app.sweepGovExcessToCommunityPool(ctx)
+	if err != nil {
+		return servertypes.ExportedApp{}, err
+	}
+	if !swept.IsZero() {
+		app.Logger().Info("export: moved gov module balance beyond deposits to the community pool", "amount", swept.String())
+	}
+
 	genState, err := app.ModuleManager.ExportGenesisForModules(ctx, app.appCodec, modulesToExport)
 	if err != nil {
 		return servertypes.ExportedApp{}, err
