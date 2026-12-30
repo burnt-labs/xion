@@ -254,6 +254,50 @@ func TestAccountsByAuthenticatorBoundsPageSize(t *testing.T) {
 	}
 }
 
+// Counting the accounts, or skipping to an offset, reads entries the page does
+// not return, so a lookup does neither.
+func TestAccountsByAuthenticatorReadsOnlyThePage(t *testing.T) {
+	app := xionapp.Setup(t)
+	ctx := app.NewContext(false).WithBlockTime(time.Unix(1_700_000_000, 0))
+	r := newCode55Registrar(t, app, ctx)
+	priv := secp256k1.GenPrivKeyFromSecret([]byte("shared key"))
+	for i := range 3 {
+		r.register(t, ctx, user, fmt.Sprintf("salt-%d", i), priv)
+	}
+	lookup := func(page *query.PageRequest) (*types.QueryAccountsByAuthenticatorResponse, error) {
+		return keeper.NewQueryServerImpl(app.AbstractAccountKeeper).AccountsByAuthenticator(ctx, &types.QueryAccountsByAuthenticatorRequest{
+			Authenticator: []byte(secp256k1Authenticator(priv.PubKey().Bytes())),
+			Pagination:    page,
+		})
+	}
+
+	// query.Paginate counts every entry when the limit is zero.
+	noLimit := &query.PageRequest{}
+	for name, page := range map[string]*query.PageRequest{"no pagination": nil, "no limit": noLimit} {
+		t.Run(name, func(t *testing.T) {
+			res, err := lookup(page)
+			require.NoError(t, err)
+			require.Len(t, res.Accounts, 3)
+			require.Zero(t, res.Pagination.Total)
+		})
+	}
+	require.Equal(t, &query.PageRequest{}, noLimit, "the request is not modified")
+
+	first, err := lookup(&query.PageRequest{Limit: 1})
+	require.NoError(t, err)
+	for name, page := range map[string]*query.PageRequest{
+		"count":              {Limit: 1, CountTotal: true},
+		"count with a key":   {Limit: 1, CountTotal: true, Key: first.Pagination.NextKey},
+		"offset":             {Limit: 1, Offset: 1},
+		"the largest offset": {Limit: 1, Offset: math.MaxUint64},
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, err := lookup(page)
+			require.ErrorIs(t, err, types.ErrInvalidAuthenticatorLookup)
+		})
+	}
+}
+
 func TestReconcileAccountIndexIsIdempotent(t *testing.T) {
 	acc := registerCode55Account(t)
 	k := acc.app.AbstractAccountKeeper

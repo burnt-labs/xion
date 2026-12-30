@@ -129,7 +129,10 @@ func accountsByAuthenticatorCmd() *cobra.Command {
 		Long: `Query the accounts that hold an authenticator, with the id each holds it under.
 The authenticator is given as the account contract stores it, for example
 {"Secp256K1":{"pubkey":"<base64>"}}, or for a passkey as
-{"Passkey":{"credential_id":"<base64url>"}}.`,
+{"Passkey":{"credential_id":"<base64url>"}}.
+
+A page has at most 100 accounts. To read the next one, pass the next_key of the
+response as --page-key. --page, --offset and --count-total are not supported.`,
 		Args: cobra.ExactArgs(1),
 		RunE: queryAccountsByAuthenticator,
 	}
@@ -145,7 +148,11 @@ func queryAccountsByAuthenticator(cmd *cobra.Command, args []string) error {
 	if err != nil {
 		return err
 	}
-	pageReq, err := client.ReadPageRequest(cmd.Flags())
+	flagSet, err := client.FlagSetWithPageKeyDecoded(cmd.Flags())
+	if err != nil {
+		return err
+	}
+	pageReq, err := client.ReadPageRequest(flagSet)
 	if err != nil {
 		return err
 	}
