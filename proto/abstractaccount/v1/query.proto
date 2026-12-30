@@ -1,8 +1,13 @@
 syntax = "proto3";
 package abstractaccount.v1;
 
+import "abstractaccount/v1/account_keys.proto";
+import "abstractaccount/v1/classical.proto";
+import "abstractaccount/v1/index.proto";
 import "abstractaccount/v1/params.proto";
+import "cosmos/base/query/v1beta1/pagination.proto";
 import "cosmos/query/v1/query.proto";
+import "gogoproto/gogo.proto";
 import "google/api/annotations.proto";
 
 option go_package = "github.com/burnt-labs/xion/x/abstractaccount/types";
@@ -20,6 +25,39 @@ service Query {
   rpc AccountAddress(QueryAccountAddressRequest) returns (QueryAccountAddressResponse) {
     option (cosmos.query.v1.module_query_safe) = true;
     option (google.api.http).get = "/abstractaccount/v1/account_address/{sender}";
+  }
+
+  // ClassicalPolicy returns the classical signature policy, the guardian set
+  // and the pending guardian approvals.
+  rpc ClassicalPolicy(QueryClassicalPolicyRequest)
+      returns (QueryClassicalPolicyResponse) {
+    option (cosmos.query.v1.module_query_safe) = true;
+    option (google.api.http).get = "/abstractaccount/v1/classical_policy";
+  }
+
+  // AccountsByAuthenticator returns the accounts that hold an authenticator,
+  // with the id each holds it under.
+  rpc AccountsByAuthenticator(QueryAccountsByAuthenticatorRequest)
+      returns (QueryAccountsByAuthenticatorResponse) {
+    option (cosmos.query.v1.module_query_safe) = true;
+    option (google.api.http).get =
+        "/abstractaccount/v1/accounts_by_authenticator";
+  }
+
+  // AuthenticatorIndexStatus returns the progress of the sweep that indexes
+  // the authenticators of existing accounts.
+  rpc AuthenticatorIndexStatus(QueryAuthenticatorIndexStatusRequest)
+      returns (QueryAuthenticatorIndexStatusResponse) {
+    option (cosmos.query.v1.module_query_safe) = true;
+    option (google.api.http).get =
+        "/abstractaccount/v1/authenticator_index_status";
+  }
+
+  // AccountKeys returns the post-quantum keys registered for a regular
+  // account. It returns NotFound when there are none.
+  rpc AccountKeys(QueryAccountKeysRequest) returns (QueryAccountKeysResponse) {
+    option (cosmos.query.v1.module_query_safe) = true;
+    option (google.api.http).get = "/abstractaccount/v1/account_keys/{address}";
   }
 }
 
@@ -51,4 +89,74 @@ message QueryAccountAddressResponse {
   // registered reports whether an AbstractAccount already exists for the
   // namespace.
   bool registered = 2;
+}
+
+// ----------------------------- Classical policy ------------------------------
+
+// QueryClassicalPolicyRequest is the request type for the
+// Query/ClassicalPolicy RPC method.
+message QueryClassicalPolicyRequest {}
+
+// QueryClassicalPolicyResponse is the response type for the
+// Query/ClassicalPolicy RPC method.
+message QueryClassicalPolicyResponse {
+  // policy is the current classical signature policy.
+  ClassicalPolicy policy = 1 [ (gogoproto.nullable) = false ];
+  // guardian_set is the current guardian set.
+  GuardianSet guardian_set = 2 [ (gogoproto.nullable) = false ];
+  // approvals are the pending guardian approvals.
+  repeated GuardianApproval approvals = 3 [ (gogoproto.nullable) = false ];
+}
+
+// --------------------------- Authenticator index -----------------------------
+
+// QueryAccountsByAuthenticatorRequest is the request type for the
+// Query/AccountsByAuthenticator RPC method.
+message QueryAccountsByAuthenticatorRequest {
+  // authenticator is the authenticator as the account contract stores it, for
+  // example {"Secp256K1":{"pubkey":"<base64>"}}, or for a passkey the lookup
+  // form {"Passkey":{"credential_id":"<base64url>"}}.
+  bytes authenticator = 1;
+  // pagination defines an optional pagination for the request.
+  cosmos.base.query.v1beta1.PageRequest pagination = 2;
+}
+
+// QueryAccountsByAuthenticatorResponse is the response type for the
+// Query/AccountsByAuthenticator RPC method.
+message QueryAccountsByAuthenticatorResponse {
+  // accounts are the accounts holding the authenticator.
+  repeated AccountAuthenticatorRef accounts = 1
+      [ (gogoproto.nullable) = false ];
+  // index_complete reports whether every existing account has been indexed.
+  // While it is false, accounts not yet visited by the sweep are missing.
+  bool index_complete = 2;
+  // pagination defines the pagination in the response.
+  cosmos.base.query.v1beta1.PageResponse pagination = 3;
+}
+
+// QueryAuthenticatorIndexStatusRequest is the request type for the
+// Query/AuthenticatorIndexStatus RPC method.
+message QueryAuthenticatorIndexStatusRequest {}
+
+// QueryAuthenticatorIndexStatusResponse is the response type for the
+// Query/AuthenticatorIndexStatus RPC method.
+message QueryAuthenticatorIndexStatusResponse {
+  // state is the progress of the index sweep.
+  AuthenticatorIndexState state = 1 [ (gogoproto.nullable) = false ];
+}
+
+// ------------------------------- Account keys --------------------------------
+
+// QueryAccountKeysRequest is the request type for the Query/AccountKeys RPC
+// method.
+message QueryAccountKeysRequest {
+  // address is the account's address.
+  string address = 1;
+}
+
+// QueryAccountKeysResponse is the response type for the Query/AccountKeys RPC
+// method.
+message QueryAccountKeysResponse {
+  // account_keys are the account's registered keys.
+  AccountKeys account_keys = 1 [ (gogoproto.nullable) = false ];
 }

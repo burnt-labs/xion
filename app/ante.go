@@ -33,6 +33,13 @@ type HandlerOptions struct {
 	GlobalFeeKeeper       *globalfeekeeper.Keeper
 	StakingKeeper         *stakingkeeper.Keeper
 	AbstractAccountKeeper aakeeper.Keeper
+	// BypassPrecheck holds the lookups the globalfee decorator uses to reject
+	// zero-fee bypass transactions whose messages cannot succeed.
+	BypassPrecheck globalfeeante.BypassPrecheckKeepers
+	// AbstractAccountObserver, when set, sees every abstract-account tx
+	// after the account contract's before_tx call. It cannot change the
+	// tx's result.
+	AbstractAccountObserver abstractaccount.TxObserver
 }
 
 func NewAnteHandler(options HandlerOptions) (sdk.AnteHandler, error) {
@@ -57,6 +64,14 @@ func NewAnteHandler(options HandlerOptions) (sdk.AnteHandler, error) {
 	if options.TXCounterStoreService == nil {
 		return nil, errorsmod.Wrap(sdkerrors.ErrLogic, "wasm store service is required for ante builder")
 	}
+	if err := options.BypassPrecheck.Validate(); err != nil {
+		return nil, errorsmod.Wrap(sdkerrors.ErrLogic, err.Error())
+	}
+
+	var beforeTxOptions []abstractaccount.BeforeTxOption
+	if options.AbstractAccountObserver != nil {
+		beforeTxOptions = append(beforeTxOptions, abstractaccount.WithTxObserver(options.AbstractAccountObserver))
+	}
 
 	anteDecorators := []sdk.AnteDecorator{
 		ante.NewSetUpContextDecorator(), // outermost AnteDecorator. SetUpContext must be called first
@@ -71,7 +86,7 @@ func NewAnteHandler(options HandlerOptions) (sdk.AnteHandler, error) {
 				panic(err)
 			}
 			return bondDenom
-		}),
+		}).WithBypassPrecheck(options.BypassPrecheck),
 
 		// validation checks
 		ante.NewValidateBasicDecorator(),
@@ -89,14 +104,18 @@ func NewAnteHandler(options HandlerOptions) (sdk.AnteHandler, error) {
 			options.FeegrantKeeper,
 			options.TxFeeChecker,
 		),
-		ante.NewSetPubKeyDecorator(options.AccountKeeper), // SetPubKeyDecorator must be called before all signature verification decorators
+		// SetPubKeyDecorator must be called before all signature verification decorators.
+		// It also accepts a signer's registered account key as the attached key.
+		abstractaccount.NewSetPubKeyDecorator(options.AbstractAccountKeeper, options.AccountKeeper),
 		ante.NewValidateSigCountDecorator(options.AccountKeeper),
-		ante.NewSigGasConsumeDecorator(options.AccountKeeper, options.SigGasConsumer),
+		// replaces the default NewSigGasConsumeDecorator to price registered account keys
+		abstractaccount.NewSigGasConsumeDecorator(options.AbstractAccountKeeper, options.AccountKeeper, options.SigGasConsumer),
 		// BeforeTxDecorator replaces the default NewSigVerificationDecorator
 		abstractaccount.NewBeforeTxDecorator(
 			options.AbstractAccountKeeper,
 			options.AccountKeeper,
 			options.SignModeHandler,
+			beforeTxOptions...,
 		),
 		ante.NewIncrementSequenceDecorator(options.AccountKeeper),
 		ibcante.NewRedundantRelayDecorator(options.IBCKeeper),
@@ -118,6 +137,7 @@ func NewPostHandler(options PostHandlerOptions) (sdk.PostHandler, error) {
 	}
 
 	postDecorators := []sdk.PostDecorator{
+		abstractaccount.NewIndexReconcileDecorator(options.AbstractAccountKeeper),
 		abstractaccount.NewAfterTxDecorator(options.AbstractAccountKeeper),
 	}
 

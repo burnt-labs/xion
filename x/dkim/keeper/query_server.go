@@ -111,7 +111,7 @@ func (k Querier) DkimPubKeys(ctx context.Context, msg *types.QueryDkimPubKeysReq
 			if err != nil {
 				return nil, err
 			}
-			buf := make([]byte, 1024)
+			buf := make([]byte, keyCodec.SizeNonTerminal(fullKey))
 			n, err := keyCodec.EncodeNonTerminal(buf, fullKey)
 			if err != nil {
 				return nil, err
@@ -179,7 +179,7 @@ func (k Querier) DkimPubKeys(ctx context.Context, msg *types.QueryDkimPubKeysReq
 	// Generate NextKey if there are more results
 	var nextKey []byte
 	if hasLastKey {
-		buf := make([]byte, 1024)
+		buf := make([]byte, keyCodec.SizeNonTerminal(lastKey))
 		n, err := keyCodec.EncodeNonTerminal(buf, lastKey)
 		if err != nil {
 			return nil, err

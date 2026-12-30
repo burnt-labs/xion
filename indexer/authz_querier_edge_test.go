@@ -1,6 +1,7 @@
 package indexer
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -8,11 +9,14 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/require"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 
 	db "github.com/cosmos/cosmos-db"
 
 	"cosmossdk.io/collections"
 	"cosmossdk.io/core/address"
+	"cosmossdk.io/log/v2"
 
 	sdk "github.com/cosmos/cosmos-sdk/types"
 	"github.com/cosmos/cosmos-sdk/types/query"
@@ -288,30 +292,25 @@ func TestGranteeGrantsCorruptIndexEntries(t *testing.T) {
 	})
 }
 
-func TestGranteeGrantsNextKeyEncodingErrors(t *testing.T) {
-	// A message type containing the string delimiter can be stored (the
-	// terminal encoding allows it) but cannot be re-encoded as a non-terminal
-	// pagination key.
+// TestGranteeGrantsNextKeyWithADelimiter pages to a grant whose message type
+// contains the key codec's string delimiter. The index can store it, so the
+// next page can start with it.
+func TestGranteeGrantsNextKeyWithADelimiter(t *testing.T) {
 	const delimitedMsgType = "/cosmos.bank.v1beta1.Msg\x00Send"
+	f := newGranteeQuerierFixture(t)
+	f.setGrants(t, 1)
+	require.NoError(t, f.handler.SetGrant(context.Background(), f.granter(1), f.grantee, delimitedMsgType, f.grant))
 
-	t.Run("standard iteration", func(t *testing.T) {
-		f := newGranteeQuerierFixture(t)
-		f.setGrants(t, 1)
-		require.NoError(t, f.handler.SetGrant(context.Background(), f.granter(1), f.grantee, delimitedMsgType, f.grant))
-
-		_, err := f.query(&query.PageRequest{Limit: 1})
-		require.ErrorIs(t, err, collections.ErrEncoding)
-	})
-
-	t.Run("raw iteration", func(t *testing.T) {
-		f := newGranteeQuerierFixture(t)
-		f.setGrants(t, 1)
-		require.NoError(t, f.handler.SetGrant(context.Background(), f.granter(1), f.grantee, delimitedMsgType, f.grant))
-		start := rawGranteeIndexKey(t, f.handler, f.grantee, f.granter(0), f.msgType)
-
-		_, err := f.query(&query.PageRequest{Key: start, Limit: 1})
-		require.ErrorIs(t, err, collections.ErrEncoding)
-	})
+	first := rawGranteeIndexKey(t, f.handler, f.grantee, f.granter(0), f.msgType)
+	second := rawGranteeIndexKey(t, f.handler, f.grantee, f.granter(1), delimitedMsgType)
+	for name, page := range map[string]*query.PageRequest{"standard iteration": {Limit: 1}, "raw iteration": {Key: first, Limit: 1}} {
+		t.Run(name, func(t *testing.T) {
+			res, err := f.query(page)
+			require.NoError(t, err)
+			require.Len(t, res.Grants, 1)
+			require.Equal(t, second, res.Pagination.NextKey)
+		})
+	}
 }
 
 func TestGranteeGrantsRawIterationContinuation(t *testing.T) {
@@ -370,4 +369,144 @@ func TestGranteeGrantsRawIterationFromExactPosition(t *testing.T) {
 	require.Equal(t, granter1Str, resp.Grants[0].Granter)
 	require.Empty(t, resp.Pagination.NextKey)
 	require.Equal(t, uint64(2), resp.Pagination.Total)
+}
+
+// TestGranteeGrantsPagesReturnEveryGrant pages through a grantee's grants, for
+// 20-byte accounts and for 32-byte contracts, whose index keys are longer than
+// 128 bytes. Another grantee's grants follow in the index.
+func TestGranteeGrantsPagesReturnEveryGrant(t *testing.T) {
+	const msgType = "/cosmwasm.wasm.v1.MsgExecuteContract"
+	for _, size := range []int{20, 32} {
+		for _, limit := range []int{1, 2, 3, 5, 6} {
+			t.Run(fmt.Sprintf("%d-byte addresses, %d per page", size, limit), func(t *testing.T) {
+				memDB, cdc, addrCodec := setupTest(t)
+				ss := NewWithDB(memDB, cdc, addrCodec, log.NewNopLogger())
+				ctx := context.Background()
+				grantee, next := bytes.Repeat([]byte{7}, size), bytes.Repeat([]byte{8}, size)
+				granteeStr, err := addrCodec.BytesToString(grantee)
+				require.NoError(t, err)
+				want := make([]string, 5)
+				for i := range want {
+					granter := bytes.Repeat([]byte{byte(i + 1)}, size)
+					want[i], err = addrCodec.BytesToString(granter)
+					require.NoError(t, err)
+					grant, err := authz.NewGrant(time.Now(), authz.NewGenericAuthorization(msgType), nil)
+					require.NoError(t, err)
+					require.NoError(t, ss.AuthzHandler().SetGrant(ctx, granter, grantee, msgType, grant))
+					require.NoError(t, ss.AuthzHandler().SetGrant(ctx, granter, next, msgType, grant))
+				}
+
+				var got []string
+				page := &query.PageRequest{Limit: uint64(limit), CountTotal: true}
+				for {
+					left := len(want) - len(got)
+					res, err := ss.AuthzQuerier().GranteeGrants(ctx, &indexerauthz.QueryGranteeGrantsRequest{Grantee: granteeStr, Pagination: page})
+					require.NoError(t, err)
+					require.Len(t, res.Grants, min(limit, left))
+					require.Equal(t, uint64(left), res.Pagination.Total)
+					for _, grant := range res.Grants {
+						got = append(got, grant.Granter)
+					}
+					if len(got) >= len(want) {
+						require.Empty(t, res.Pagination.NextKey, "another grantee's grants are not a next page")
+						break
+					}
+					page = &query.PageRequest{Limit: uint64(limit), CountTotal: true, Key: res.Pagination.NextKey}
+				}
+				require.Equal(t, want, got)
+			})
+		}
+	}
+}
+
+func TestGranteeGrantsRejectsForeignPageKeys(t *testing.T) {
+	f := newGranteeQuerierFixture(t)
+	f.setGrants(t, 2)
+	own := rawGranteeIndexKey(t, f.handler, f.grantee, f.granter(0), f.msgType)
+	other := rawGranteeIndexKey(t, f.handler, sdk.AccAddress("edge_grantee_other__"), f.granter(0), f.msgType)
+	for name, key := range map[string][]byte{"another grantee": other, "garbage": {0xFF, 1}, "truncated address": own[:5]} {
+		_, err := f.query(&query.PageRequest{Key: key})
+		require.Equal(t, codes.InvalidArgument, status.Code(err), name)
+	}
+	res, err := f.query(&query.PageRequest{Key: own})
+	require.NoError(t, err)
+	require.Len(t, res.Grants, 2)
+}
+
+// TestGrantsFilters covers every combination of the optional Grants filters.
+// Limits, page keys and totals must describe only the matching grants.
+func TestGrantsFilters(t *testing.T) {
+	memDB, cdc, addrCodec := setupTest(t)
+	ctx := context.Background()
+	handler, err := NewAuthzHandler(&kvAccessor{db: memDB}, cdc)
+	require.NoError(t, err)
+	querier := NewAuthzQuerier(handler, cdc, addrCodec)
+
+	msgTypes := []string{"/cosmos.bank.v1beta1.MsgSend", "/cosmos.gov.v1.MsgVote", "/cosmwasm.wasm.v1.MsgExecuteContract"}
+	accounts := make([]string, 6) // 0-2 are granters, 3-5 are grantees
+	addrs := make([]sdk.AccAddress, len(accounts))
+	for i := range accounts {
+		addrs[i] = bytes.Repeat([]byte{byte(i + 1)}, 20)
+		accounts[i], err = addrCodec.BytesToString(addrs[i])
+		require.NoError(t, err)
+	}
+
+	// The response does not name the accounts, so each grant is identified by
+	// its expiration.
+	type stored struct{ granter, grantee, msgType string }
+	grants := map[int64]stored{}
+	for granter := 0; granter < 3; granter++ {
+		for grantee := 3; grantee < 6; grantee++ {
+			for _, msgType := range msgTypes {
+				id := int64(len(grants) + 1)
+				expiration := time.Unix(id, 0).UTC()
+				grant, err := authz.NewGrant(time.Unix(0, 0), authz.NewGenericAuthorization(msgType), &expiration)
+				require.NoError(t, err)
+				require.NoError(t, handler.SetGrant(ctx, addrs[granter], addrs[grantee], msgType, grant))
+				grants[id] = stored{accounts[granter], accounts[grantee], msgType}
+			}
+		}
+	}
+
+	for _, granter := range []string{"", accounts[1]} {
+		for _, grantee := range []string{"", accounts[4]} {
+			for _, msgType := range []string{"", msgTypes[1], "/unknown.Msg"} {
+				var want []int64
+				for id, g := range grants {
+					if (granter == "" || granter == g.granter) && (grantee == "" || grantee == g.grantee) && (msgType == "" || msgType == g.msgType) {
+						want = append(want, id)
+					}
+				}
+				for _, limit := range []uint64{1, 2, 100} {
+					name := fmt.Sprintf("granter=%t grantee=%t type=%q limit=%d", granter != "", grantee != "", msgType, limit)
+					t.Run(name, func(t *testing.T) {
+						req := &indexerauthz.QueryGrantsRequest{Granter: granter, Grantee: grantee, MsgTypeUrl: msgType}
+						req.Pagination = &query.PageRequest{Limit: limit, CountTotal: true}
+						var got []int64
+						for {
+							res, err := querier.Grants(ctx, req)
+							require.NoError(t, err)
+							if req.Pagination.CountTotal {
+								require.Equal(t, uint64(len(want)), res.Pagination.Total)
+							}
+							for _, grant := range res.Grants {
+								got = append(got, grant.Expiration.Unix())
+							}
+							if len(res.Pagination.NextKey) == 0 {
+								break
+							}
+							require.Len(t, res.Grants, int(limit), "only the last page may be short")
+							req.Pagination = &query.PageRequest{Limit: limit, Key: res.Pagination.NextKey}
+						}
+						require.ElementsMatch(t, want, got)
+
+						req.Pagination = &query.PageRequest{Offset: 1, Limit: 100}
+						res, err := querier.Grants(ctx, req)
+						require.NoError(t, err)
+						require.Len(t, res.Grants, max(len(want)-1, 0), "the offset counts matching grants")
+					})
+				}
+			}
+		}
+	}
 }

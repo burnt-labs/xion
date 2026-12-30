@@ -28,7 +28,10 @@ func TestAuthzDecode(t *testing.T) {
 	key := append([]byte{0x01}, buf...)
 
 	// Decode using our function
-	decodedGranter, decodedGrantee, decodedMsgType := parseGrantStoreKey(key)
+	decodedGranter, decodedGrantee, decodedMsgType, err := parseGrantStoreKey(key)
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	if decodedGranter.String() != granter.String() {
 		t.Errorf("granter mismatch: got %s, want %s", decodedGranter.String(), granter.String())

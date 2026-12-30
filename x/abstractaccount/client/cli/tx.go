@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"strconv"
+	"strings"
 
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
@@ -34,6 +35,9 @@ func GetTxCmd() *cobra.Command {
 	cmd.AddCommand(
 		registerCmd(),
 		updateParamsCmd(),
+		guardianApproveCmd(),
+		setAccountKeysCmd(),
+		accountKeysProofBytesCmd(),
 	)
 
 	return cmd
@@ -133,6 +137,67 @@ func UpdateParams(clientCtx client.Context, flagSet *pflag.FlagSet, args []strin
 	msg := &types.MsgUpdateParams{
 		Sender: clientCtx.GetFromAddress().String(),
 		Params: &params,
+	}
+
+	if err := msg.ValidateBasic(); err != nil {
+		return err
+	}
+
+	return tx.GenerateOrBroadcastTxCLI(clientCtx, flagSet, msg)
+}
+
+// ParseClassicalMode parses a mode name for the guardian CLI: "allowed" or
+// "frozen", case-insensitive.
+func ParseClassicalMode(s string) (types.ClassicalMode, error) {
+	switch strings.ToLower(strings.TrimSpace(s)) {
+	case "allowed":
+		return types.CLASSICAL_MODE_ALLOWED, nil
+	case "frozen":
+		return types.CLASSICAL_MODE_FROZEN, nil
+	default:
+		return types.CLASSICAL_MODE_UNSPECIFIED, fmt.Errorf("unknown classical mode %q: expected allowed or frozen", s)
+	}
+}
+
+func guardianApproveCmd() *cobra.Command {
+	cmd := &cobra.Command{
+		Use:   "guardian-approve [smart-accounts-mode] [base-accounts-mode]",
+		Short: "Approve a stricter classical signature policy as a guardian",
+		Long: "Approve a stricter classical signature policy as a guardian. Each mode is " +
+			"allowed or frozen. The policy changes once the guardian set's threshold of " +
+			"guardians has approved the same target within the approval TTL.",
+		Args:         cobra.ExactArgs(2),
+		RunE:         runGuardianApproveCmd,
+		SilenceUsage: true,
+	}
+
+	flags.AddTxFlagsToCmd(cmd)
+
+	return cmd
+}
+
+func runGuardianApproveCmd(cmd *cobra.Command, args []string) error {
+	clientCtx, err := client.GetClientTxContext(cmd)
+	if err != nil {
+		return err
+	}
+
+	return GuardianApprove(clientCtx, cmd.Flags(), args)
+}
+
+func GuardianApprove(clientCtx client.Context, flagSet *pflag.FlagSet, args []string) error {
+	smart, err := ParseClassicalMode(args[0])
+	if err != nil {
+		return fmt.Errorf("smart accounts: %w", err)
+	}
+	base, err := ParseClassicalMode(args[1])
+	if err != nil {
+		return fmt.Errorf("base accounts: %w", err)
+	}
+
+	msg := &types.MsgGuardianApprove{
+		Guardian: clientCtx.GetFromAddress().String(),
+		Target:   types.ClassicalPolicy{SmartAccounts: smart, BaseAccounts: base},
 	}
 
 	if err := msg.ValidateBasic(); err != nil {

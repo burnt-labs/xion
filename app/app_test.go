@@ -21,6 +21,7 @@ import (
 	"cosmossdk.io/math"
 
 	"github.com/cosmos/cosmos-sdk/client"
+	"github.com/cosmos/cosmos-sdk/client/flags"
 	"github.com/cosmos/cosmos-sdk/server/api"
 	"github.com/cosmos/cosmos-sdk/server/config"
 	simtestutil "github.com/cosmos/cosmos-sdk/testutil/sims"
@@ -761,7 +762,7 @@ func TestIndexerService(t *testing.T) {
 	gapp := NewWasmAppWithCustomOptions(t, false, SetupOptions{
 		Logger:  log.NewLogger(os.Stdout),
 		DB:      db,
-		AppOpts: simtestutil.NewAppOptionsWithFlagHome(t.TempDir()),
+		AppOpts: simtestutil.AppOptionsMap{flags.FlagHome: t.TempDir(), "indexer.enabled": true},
 	})
 
 	// Test that IndexerService returns a valid service

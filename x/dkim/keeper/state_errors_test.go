@@ -30,13 +30,18 @@ func (f *TestFixture) corruptParams() {
 // corruptDkimPubKey writes undecodable bytes under the map key for domain/selector.
 func (f *TestFixture) corruptDkimPubKey(t *testing.T, domain, selector string) {
 	t.Helper()
+	f.ctx.KVStore(f.dkimKey).Set(corruptDkimPubKeyRawKey(t, f, domain, selector), undecodableValue)
+}
+
+// corruptDkimPubKeyRawKey is the raw store key of the domain/selector record.
+func corruptDkimPubKeyRawKey(t *testing.T, f *TestFixture, domain, selector string) []byte {
+	t.Helper()
 	pair := collections.Join(domain, selector)
 	keyCodec := f.k.DkimPubKeys.KeyCodec()
 	buf := make([]byte, keyCodec.Size(pair))
 	n, err := keyCodec.Encode(buf, pair)
 	require.NoError(t, err)
-	rawKey := append(append([]byte{}, types.DkimPrefix.Bytes()...), buf[:n]...)
-	f.ctx.KVStore(f.dkimKey).Set(rawKey, undecodableValue)
+	return append(append([]byte{}, types.DkimPrefix.Bytes()...), buf[:n]...)
 }
 
 // genRSAKeyPair returns a PEM-encoded PKCS1 private key and the base64 DER
@@ -78,13 +83,14 @@ func TestGetParamsUndecodable(t *testing.T) {
 	})
 	require.Error(t, err)
 
+	// Revocation does not read params, so it still works.
 	pemKey := genRSAPrivKeyPEM(t)
 	_, err = f.msgServer.RevokeDkimPubKey(f.ctx, &types.MsgRevokeDkimPubKey{
-		Signer:  f.addrs[0].String(),
+		Signer:  f.govModAddr,
 		Domain:  "x.com",
 		PrivKey: pemKey,
 	})
-	require.Error(t, err)
+	require.NoError(t, err)
 
 	require.Panics(t, func() {
 		f.k.ExportGenesis(f.ctx)
@@ -108,55 +114,66 @@ func TestUndecodableDkimPubKeyEntry(t *testing.T) {
 	require.Error(t, err)
 	require.Nil(t, res)
 
-	pemKey := genRSAPrivKeyPEM(t)
+	// Revocation skips the undecodable record and still removes the match.
+	pemKey, pubKey := genRSAKeyPair(t)
+	_, err = keeper.SaveDkimPubKey(f.ctx, types.DkimPubKey{Domain: "corrupt.com", Selector: "s2", PubKey: pubKey}, &f.k)
+	require.NoError(t, err)
 	_, err = f.msgServer.RevokeDkimPubKey(f.ctx, &types.MsgRevokeDkimPubKey{
-		Signer:  f.addrs[0].String(),
+		Signer:  f.govModAddr,
 		Domain:  "corrupt.com",
 		PrivKey: pemKey,
 	})
-	require.Error(t, err)
+	require.NoError(t, err)
+	has, err := f.k.DkimPubKeys.Has(f.ctx, collections.Join("corrupt.com", "s2"))
+	require.NoError(t, err)
+	require.False(t, has, "matching record must be removed")
+	require.True(t, f.ctx.KVStore(f.dkimKey).Has(corruptDkimPubKeyRawKey(t, f, "corrupt.com", "s1")),
+		"undecodable record is left in place")
 
 	require.Panics(t, func() {
 		f.k.ExportGenesis(f.ctx)
 	})
 }
 
-func TestRevokeDkimPubKeyStoredKeyUnparseable(t *testing.T) {
-	pemKey := genRSAPrivKeyPEM(t)
+// TestRevokeDkimPubKeySkipsUnreadableRecords checks that a stored record whose
+// key cannot be decoded or parsed does not block revoking the domain: the
+// matching record is removed, the unreadable ones are left, and the key is
+// recorded as revoked.
+func TestRevokeDkimPubKeySkipsUnreadableRecords(t *testing.T) {
+	f := SetupTest(t)
+	pemKey, pubKey := genRSAKeyPair(t)
+	const domain = "bad.com"
 
-	t.Run("stored key is not base64", func(t *testing.T) {
-		f := SetupTest(t)
-		_, err := keeper.SaveDkimPubKey(f.ctx, types.DkimPubKey{
-			Domain:   "bad.com",
-			Selector: "s1",
-			PubKey:   "!!not-base64!!",
-		}, &f.k)
+	for _, rec := range []types.DkimPubKey{
+		{Domain: domain, Selector: "not-base64", PubKey: "!!not-base64!!"},
+		{Domain: domain, Selector: "not-der", PubKey: base64.StdEncoding.EncodeToString([]byte("garbage bytes"))},
+		{Domain: domain, Selector: "good", PubKey: pubKey},
+	} {
+		_, err := keeper.SaveDkimPubKey(f.ctx, rec, &f.k)
 		require.NoError(t, err)
+	}
 
-		_, err = f.msgServer.RevokeDkimPubKey(f.ctx, &types.MsgRevokeDkimPubKey{
-			Signer:  f.addrs[0].String(),
-			Domain:  "bad.com",
-			PrivKey: pemKey,
-		})
-		require.ErrorIs(t, err, types.ErrInvalidPubKey)
+	_, err := f.msgServer.RevokeDkimPubKey(f.ctx, &types.MsgRevokeDkimPubKey{
+		Signer:  f.govModAddr,
+		Domain:  domain,
+		PrivKey: pemKey,
 	})
+	require.NoError(t, err)
 
-	t.Run("stored key is not DER", func(t *testing.T) {
-		f := SetupTest(t)
-		_, err := keeper.SaveDkimPubKey(f.ctx, types.DkimPubKey{
-			Domain:   "bad.com",
-			Selector: "s1",
-			PubKey:   base64.StdEncoding.EncodeToString([]byte("garbage bytes")),
-		}, &f.k)
+	has, err := f.k.DkimPubKeys.Has(f.ctx, collections.Join(domain, "good"))
+	require.NoError(t, err)
+	require.False(t, has, "matching record must be removed")
+	for _, sel := range []string{"not-base64", "not-der"} {
+		has, err := f.k.DkimPubKeys.Has(f.ctx, collections.Join(domain, sel))
 		require.NoError(t, err)
+		require.True(t, has, "unreadable record %s must be left in place", sel)
+	}
 
-		_, err = f.msgServer.RevokeDkimPubKey(f.ctx, &types.MsgRevokeDkimPubKey{
-			Signer:  f.addrs[0].String(),
-			Domain:  "bad.com",
-			PrivKey: pemKey,
-		})
-		require.ErrorIs(t, err, types.ErrInvalidPubKey)
-	})
+	canonical, err := types.ParseUnrevokePubKey(pubKey)
+	require.NoError(t, err)
+	revoked, err := f.k.RevokedKeys.Has(f.ctx, canonical)
+	require.NoError(t, err)
+	require.True(t, revoked, "key must be recorded as revoked")
 }
 
 func TestRevokeDkimPubKeyPKCS8NonRSA(t *testing.T) {
@@ -169,7 +186,7 @@ func TestRevokeDkimPubKeyPKCS8NonRSA(t *testing.T) {
 	pemKey := pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: der})
 
 	_, err = f.msgServer.RevokeDkimPubKey(f.ctx, &types.MsgRevokeDkimPubKey{
-		Signer:  f.addrs[0].String(),
+		Signer:  f.govModAddr,
 		Domain:  "example.com",
 		PrivKey: pemKey,
 	})

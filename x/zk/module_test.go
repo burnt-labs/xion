@@ -261,7 +261,7 @@ func TestAppModule_RegisterServices(t *testing.T) {
 func TestAppModule_AutoCLIOptions(t *testing.T) {
 	appModule, _ := setupModule(t)
 	opts := appModule.AutoCLIOptions()
-	require.Nil(t, opts)
+	require.NotNil(t, opts)
 	// Verify the structure has expected fields
 	// require.NotNil(t, opts.Query)
 	// require.NotNil(t, opts.Tx)
