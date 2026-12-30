@@ -68,7 +68,7 @@ func TestIBCTransfer(t *testing.T) {
 		relayer.StartupFlags("-b", "1"), // Batch every block for immediate relay in tests
 	)
 
-	r := rf.Build(t, client, network)
+	r := testlib.KeepRelayerLog(t, client, rf.Build(t, client, network))
 
 	ic := interchaintest.NewInterchain().
 		AddChain(xionChain).
