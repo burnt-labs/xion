@@ -1,0 +1,113 @@
+name: Build E2E Tests
+
+# reusable workflow, do not add triggers
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  # Compiles every e2e test binary once, in parallel with the Docker image.
+  # Each e2e matrix leg used to compile its own copy, about 170 s per leg.
+  build:
+    name: Build linux/amd64
+    runs-on: ubicloud-standard-8
+    env:
+      E2E_BIN_DIR: ${{ github.workspace }}/build/e2e
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: "e2e_tests/go.mod"
+          cache: false
+
+      - name: Configure access to private Go modules
+        uses: ./.github/actions/private-go-modules
+        with:
+          token: ${{ secrets.PRIVATE_MODULES_TOKEN }}
+
+      - name: Install clang and libc++
+        run: |
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends clang libc++-dev libc++abi-dev
+
+      - name: Build e2e test binaries
+        run: make test-e2e-build
+
+      # One archive per test directory, so a leg downloads only its own. The
+      # archives are already compressed.
+
+      - name: Upload abstract-account
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-linux-amd64-abstract-account
+          path: build/e2e/abstract-account.tar.zst
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
+      - name: Upload app
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-linux-amd64-app
+          path: build/e2e/app.tar.zst
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
+      - name: Upload dkim
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-linux-amd64-dkim
+          path: build/e2e/dkim.tar.zst
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
+      - name: Upload ibc
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-linux-amd64-ibc
+          path: build/e2e/ibc.tar.zst
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
+      - name: Upload indexer
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-linux-amd64-indexer
+          path: build/e2e/indexer.tar.zst
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
+      - name: Upload jwk
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-linux-amd64-jwk
+          path: build/e2e/jwk.tar.zst
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
+      - name: Upload xion
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-linux-amd64-xion
+          path: build/e2e/xion.tar.zst
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
+      - name: Upload zk
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-linux-amd64-zk
+          path: build/e2e/zk.tar.zst
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7

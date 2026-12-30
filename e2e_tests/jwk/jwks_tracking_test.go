@@ -556,8 +556,8 @@ func TestJWKSTrackingRotation(t *testing.T) {
 }
 
 // TestJWKSTrackingFailures checks that a split view under two thirds of
-// power changes nothing, that more than two thirds commits, and that a down,
-// slow or misbehaving server neither changes the set nor slows the chain.
+// power changes nothing, that more than two thirds commits, and that a down
+// or misbehaving server neither changes the set nor slows the chain.
 func TestJWKSTrackingFailures(t *testing.T) {
 	if testing.Short() {
 		t.Skip("skipping in short mode")
@@ -583,10 +583,7 @@ func TestJWKSTrackingFailures(t *testing.T) {
 	}
 	require.ElementsMatch(t, ips, c.server.SeenClients(c.ctx), "the server must see exactly the validators' addresses")
 
-	start := c.height(t)
-	c.waitBlocks(t, 20)
-	baseline := c.meanInterval(t, start, c.height(t))
-	t.Logf("baseline mean block interval: %s", baseline)
+	baseline := c.baselineInterval(t)
 
 	// Two of four validators (half the power) see K2: nothing changes, and
 	// the observations show the split.
@@ -633,30 +630,63 @@ func TestJWKSTrackingFailures(t *testing.T) {
 		{"private key", jwksserver.Behaviour{Mode: jwksserver.ModeOK, Body: jwksBody(t, k2.publicJWK(), privateMember)}},
 		{"RSA-8192", jwksserver.Behaviour{Mode: jwksserver.ModeOK, Body: jwksBody(t, k2.publicJWK(), bigMember)}},
 		{"too many keys", jwksserver.Behaviour{Mode: jwksserver.ModeOK, Body: jwksBody(t, tooMany...)}},
-		// A slow answer would move the set back to {k1} if one ever got
-		// through the fetcher's timeout; see the observation deadline below.
-		{"slow", jwksserver.Behaviour{Mode: jwksserver.ModeSlow, Body: setK1.body}},
 	}
 	for _, f := range failures {
 		if f.b.Mode == jwksserver.ModeOK {
 			_, err := jwktypes.ParseTrackedJWKS([]byte(f.b.Body), trackingDefaultMaxKeys)
 			require.Error(t, err, "%s: the served body must be one the chain rejects", f.name)
 		}
-		c.server.SetDefault(f.b)
-		from := c.height(t)
-		var deadline time.Time
-		if f.b.Mode == jwksserver.ModeSlow {
-			// With a broken timeout each slow answer lands after SlowDelay,
-			// and a validator observes {k1} only after stable-fetches of
-			// them. Watch long enough for that, plus 30s for fetch intervals
-			// and the commit.
-			deadline = time.Now().Add(trackingStableFetches*jwksserver.SlowDelay + 30*time.Second)
-		}
-		blocks := c.requireSetUntil(t, setK2, failureWindow, deadline)
-		interval := c.meanInterval(t, from, c.height(t))
-		byHash, recorded := c.observations(t)
-		t.Logf("%s: set unchanged for %d blocks, mean interval %s (baseline %s), observations at %d: %v",
-			f.name, blocks, interval, baseline, recorded, byHash)
-		require.LessOrEqual(t, interval, baseline*3/2, "%s: blocks slowed down", f.name)
+		c.requireFailureIgnored(t, f.name, f.b, setK2, baseline, time.Time{})
 	}
+}
+
+// TestJWKSTrackingSlowServer checks that a server too slow for the fetcher's
+// timeout neither changes the set nor slows the chain. It has its own chain so
+// that its long observation window runs beside TestJWKSTrackingFailures.
+func TestJWKSTrackingSlowServer(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping in short mode")
+	}
+	t.Parallel()
+
+	setK1, setK2 := newServedSet(t, newTrackingKey(t, "k1")), newServedSet(t, newTrackingKey(t, "k2"))
+
+	c := newTrackingChain(t)
+	c.server.SetDefault(setK2.ok())
+	c.addIssuer(t)
+	c.waitForSet(t, setK2, trackingWindow)
+	baseline := c.baselineInterval(t)
+
+	// A slow answer would move the set to {k1} if one ever got through the
+	// fetcher's timeout. With a broken timeout each slow answer lands after
+	// SlowDelay, and a validator observes {k1} only after stable-fetches of
+	// them. Watch long enough for that, plus 30s for fetch intervals and the
+	// commit.
+	slow := jwksserver.Behaviour{Mode: jwksserver.ModeSlow, Body: setK1.body}
+	deadline := time.Now().Add(trackingStableFetches*jwksserver.SlowDelay + 30*time.Second)
+	c.requireFailureIgnored(t, "slow", slow, setK2, baseline, deadline)
+}
+
+// baselineInterval measures the mean block interval while the server is healthy.
+func (c *trackingChain) baselineInterval(t *testing.T) time.Duration {
+	t.Helper()
+	start := c.height(t)
+	c.waitBlocks(t, 20)
+	baseline := c.meanInterval(t, start, c.height(t))
+	t.Logf("baseline mean block interval: %s", baseline)
+	return baseline
+}
+
+// requireFailureIgnored serves b and requires the committed set to stay want
+// and blocks to keep their pace, for failureWindow blocks and until deadline.
+func (c *trackingChain) requireFailureIgnored(t *testing.T, name string, b jwksserver.Behaviour, want servedSet, baseline time.Duration, deadline time.Time) {
+	t.Helper()
+	c.server.SetDefault(b)
+	from := c.height(t)
+	blocks := c.requireSetUntil(t, want, failureWindow, deadline)
+	interval := c.meanInterval(t, from, c.height(t))
+	byHash, recorded := c.observations(t)
+	t.Logf("%s: set unchanged for %d blocks, mean interval %s (baseline %s), observations at %d: %v",
+		name, blocks, interval, baseline, recorded, byHash)
+	require.LessOrEqual(t, interval, baseline*3/2, "%s: blocks slowed down", name)
 }

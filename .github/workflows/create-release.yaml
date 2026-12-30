@@ -160,10 +160,19 @@ jobs:
     uses: ./.github/workflows/docker-scout.yaml
     secrets: inherit
 
+  # A private build runs no e2e tests here (see check-ref).
+  build-e2e:
+    name: Build E2E Tests
+    needs: check-ref
+    if: needs.check-ref.outputs.private != 'true' && needs.check-ref.outputs.historical != 'true'
+    uses: ./.github/workflows/e2e-build.yaml
+    secrets: inherit
+
   e2e-tests:
     name: E2E tests
     needs:
       - build-docker
+      - build-e2e
     uses: ./.github/workflows/e2e-tests.yaml
     secrets: inherit
 

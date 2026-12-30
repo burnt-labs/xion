@@ -121,8 +121,9 @@ registers the gov v1beta1 query service.
 # Run all E2E tests
 make test-e2e
 
-# Compile E2E test binary
-make compile-e2e-tests
+# Compile every E2E test binary once, then run tests from them (as CI does)
+make test-e2e-build E2E_BIN_DIR=build/e2e
+make test-run E2E_BIN_DIR=build/e2e DIR_NAME=jwk TEST_NAME=TestJWKKeyRotation
 
 # Run specific module tests
 go test -v ./e2e_tests/jwk/... -timeout 20m

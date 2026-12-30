@@ -50,6 +50,7 @@ jobs:
           - { dir: "jwk", type: "JWKTransactionHash" }
           - { dir: "jwk", type: "JWKSTrackingRotation", timeout: "20m" }
           - { dir: "jwk", type: "JWKSTrackingFailures", timeout: "20m" }
+          - { dir: "jwk", type: "JWKSTrackingSlowServer", timeout: "20m" }
           - { dir: "xion", type: "XionMinFeeDefault" }
           - { dir: "xion", type: "XionMinFeeZero" }
           - { dir: "xion", type: "XionMinFeeMultiDenom" }
@@ -84,9 +85,17 @@ jobs:
         with:
           token: ${{ secrets.PRIVATE_MODULES_TOKEN }}
 
-      - name: Install clang and libc++
-        run: |
-          sudo apt-get update && sudo apt-get install -y --no-install-recommends clang libc++-dev libc++abi-dev
+      # Built once by e2e-build.yaml. Go stays set up above because some tests
+      # run the go command themselves.
+      - name: Download e2e test binary
+        uses: actions/download-artifact@v8
+        with:
+          name: e2e-${{ matrix.os }}-${{ matrix.arch }}-${{ matrix.test.dir }}
+          path: ${{ runner.temp }}/e2e
+
+      - name: Unpack e2e test binary
+        working-directory: ${{ runner.temp }}/e2e
+        run: tar --zstd -xf "${{ matrix.test.dir }}.tar.zst"
 
       - name: Download docker image
         uses: actions/download-artifact@v8
@@ -103,12 +112,10 @@ jobs:
           # This allows interchaintest's UpgradeVersion to find it without pulling from registry
           docker tag xion:${{ matrix.os }}-${{ matrix.arch }} local/xion:${{ matrix.os }}-${{ matrix.arch }}
 
-      - name: Download libbarretenberg
-        run: make barretenberg-build-wrapper
-
       - name: Run e2e test
         env:
           E2E_SKIP_CLEANUP: true
+          E2E_BIN_DIR: ${{ runner.temp }}/e2e
           XION_IMAGE: local/xion:${{ matrix.os }}-${{ matrix.arch }}
           # The upgrade suites (AppUpgradeNetwork*, IBCUpgrade) start from this image
           # instead of whatever GitHub marks as the latest release, and fail rather

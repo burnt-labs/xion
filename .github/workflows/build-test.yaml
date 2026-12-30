@@ -87,6 +87,13 @@ jobs:
       arch: '["arm64"]'
     secrets: inherit
 
+  build-e2e:
+    name: Build E2E Tests
+    needs: mode
+    if: needs.mode.outputs.historical != 'true'
+    uses: ./.github/workflows/e2e-build.yaml
+    secrets: inherit
+
   e2e-tests:
     name: E2E tests
     needs:
@@ -95,6 +102,7 @@ jobs:
       - update-swagger
       - unit-tests
       - build-docker
+      - build-e2e
     uses: ./.github/workflows/e2e-tests.yaml
     secrets: inherit
 
