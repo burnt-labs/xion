@@ -1068,14 +1068,7 @@ func CosmosChainUpgradeTest(t *testing.T, xion *cosmos.CosmosChain, upgradeConta
 	_, err = cosmos.PollForProposalStatusV1(ctx, chain, height, height+HaltHeightDelta, prop.Id, govv1.StatusPassed)
 	require.NoError(t, err, "proposal status did not change to passed in expected number of blocks")
 
-	height, err = chain.Height(ctx)
-	require.NoError(t, err, "error fetching height before upgrade")
-
-	timeoutCtx, timeoutCtxCancel := context.WithTimeout(ctx, time.Second*45)
-	defer timeoutCtxCancel()
-
-	// this should timeout due to chain halt at upgrade height.
-	_ = testutil.WaitForBlocks(timeoutCtx, int(haltHeight-height), chain)
+	require.NoError(t, WaitForHalt(ctx, chain, haltHeight))
 
 	height, err = chain.Height(ctx)
 	require.NoError(t, err, "error fetching height after chain should have halted")
@@ -1116,7 +1109,7 @@ func CosmosChainUpgradeTest(t *testing.T, xion *cosmos.CosmosChain, upgradeConta
 	err = chain.StartAllNodes(ctx)
 	require.NoError(t, err, "error starting upgraded node(s)")
 
-	timeoutCtx, timeoutCtxCancel = context.WithTimeout(ctx, time.Second*45)
+	timeoutCtx, timeoutCtxCancel := context.WithTimeout(ctx, time.Second*45)
 	defer timeoutCtxCancel()
 
 	err = testutil.WaitForBlocks(timeoutCtx, int(BlocksAfterUpgrade), chain)

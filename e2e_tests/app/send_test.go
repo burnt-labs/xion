@@ -39,8 +39,7 @@ func TestAppSendPlatformFee(t *testing.T) {
 	fundAmount := math.NewInt(10_000_000)
 	users := ibctest.GetAndFundTestUsers(t, ctx, "default", fundAmount, xion)
 	xionUser := users[0]
-	currentHeight, _ := xion.Height(ctx)
-	testutil.WaitForBlocks(ctx, int(currentHeight)+8, xion)
+	require.NoError(t, testutil.WaitForBlocks(ctx, 8, xion))
 	t.Logf("created xion user %s", xionUser.FormattedAddress())
 
 	xionUserBalInitial, err := xion.GetBalance(ctx, xionUser.FormattedAddress(), xion.Config().Denom)
@@ -224,7 +223,7 @@ func TestAppSendPlatformFee(t *testing.T) {
 	)
 
 	require.NoError(t, err)
-	err = testutil.WaitForBlocks(ctx, int(currentHeight)+100, xion)
+	err = testutil.WaitForBlocks(ctx, 2, xion)
 	require.NoError(t, err)
 
 	postSendingBalance, err := xion.GetBalance(ctx, xionUser.FormattedAddress(), xion.Config().Denom)

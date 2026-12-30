@@ -108,9 +108,7 @@ func TestXionMinFeeZero(t *testing.T) {
 		require.Equal(t, uint32(0), txRes.Code, "Transaction should succeed")
 
 		// Wait for a few more blocks to ensure transaction is fully processed
-		currentHeight, err := xion.Height(ctx)
-		require.NoError(t, err)
-		testutil.WaitForBlocks(ctx, int(currentHeight)+2, xion)
+		require.NoError(t, testutil.WaitForBlocks(ctx, 2, xion))
 
 		balance, err := xion.GetBalance(ctx, xionUser.FormattedAddress(), xion.Config().Denom)
 		require.NoError(t, err)
@@ -134,8 +132,7 @@ func testMinimumFee(t *testing.T, xion *cosmos.CosmosChain, assert assertionFn) 
 	fundAmount := math.NewInt(10_000_000)
 	users := ibctest.GetAndFundTestUsers(t, ctx, "default", fundAmount, xion)
 	xionUser := users[0]
-	currentHeight, _ := xion.Height(ctx)
-	testutil.WaitForBlocks(ctx, int(currentHeight)+8, xion)
+	require.NoError(t, testutil.WaitForBlocks(ctx, 8, xion))
 	t.Logf("created xion user %s", xionUser.FormattedAddress())
 
 	xionUserBalInitial, err := xion.GetBalance(ctx, xionUser.FormattedAddress(), xion.Config().Denom)
@@ -203,9 +200,7 @@ func testMinimumFee(t *testing.T, xion *cosmos.CosmosChain, assert assertionFn) 
 	}, time.Second*11, time.Second, "failed to reach status PASSED after 11s")
 
 	// Wait for several blocks to ensure the proposal changes take effect
-	currentHeight, err = xion.Height(ctx)
-	require.NoError(t, err)
-	testutil.WaitForBlocks(ctx, int(currentHeight)+5, xion)
+	require.NoError(t, testutil.WaitForBlocks(ctx, 5, xion))
 
 	// Verify that the platform minimum has been set correctly
 	minimums, err := testlib.ExecQuery(t, ctx, xion.GetNode(), "xion", "platform-minimum")
@@ -279,8 +274,7 @@ func testMultiDenomFee(t *testing.T, xion *cosmos.CosmosChain, assert assertionF
 	fundAmount := math.NewInt(1_000_000_000)
 	users := ibctest.GetAndFundTestUsers(t, ctx, "default", fundAmount, xion)
 	xionUser := users[0]
-	currentHeight, _ := xion.Height(ctx)
-	testutil.WaitForBlocks(ctx, int(currentHeight)+8, xion)
+	require.NoError(t, testutil.WaitForBlocks(ctx, 8, xion))
 	t.Logf("created xion user %s", xionUser.FormattedAddress())
 
 	xionUserBalInitial, err := xion.GetBalance(ctx, xionUser.FormattedAddress(), xion.Config().Denom)
@@ -349,9 +343,7 @@ func testMultiDenomFee(t *testing.T, xion *cosmos.CosmosChain, assert assertionF
 	}, time.Second*11, time.Second, "failed to reach status PASSED after 11s")
 
 	// Wait for a few blocks to ensure the proposal changes take effect
-	currentHeight, err = xion.Height(ctx)
-	require.NoError(t, err)
-	testutil.WaitForBlocks(ctx, int(currentHeight)+3, xion)
+	require.NoError(t, testutil.WaitForBlocks(ctx, 3, xion))
 
 	// step 1: send a xion message with default (0%) platform fee
 	recipientKeyName := "recipient-key"
@@ -412,9 +404,7 @@ func testMultiDenomFee(t *testing.T, xion *cosmos.CosmosChain, assert assertionF
 	require.NoError(t, err)
 
 	// Wait for a few blocks to ensure the proposal changes take effect
-	currentHeight, err = xion.Height(ctx)
-	require.NoError(t, err)
-	testutil.WaitForBlocks(ctx, int(currentHeight)+3, xion)
+	require.NoError(t, testutil.WaitForBlocks(ctx, 3, xion))
 
 	storedParams, err := testlib.ExecQuery(t, ctx, xion.GetNode(), "globalfee", "params")
 	require.NoError(t, err)
@@ -444,8 +434,7 @@ func TestXionPlatformMinDirect(t *testing.T) {
 	fundAmount := math.NewInt(10_000_000)
 	users := ibctest.GetAndFundTestUsers(t, ctx, "default", fundAmount, xion)
 	xionUser := users[0]
-	currentHeight, _ := xion.Height(ctx)
-	testutil.WaitForBlocks(ctx, int(currentHeight)+8, xion)
+	require.NoError(t, testutil.WaitForBlocks(ctx, 8, xion))
 	t.Logf("created xion user %s", xionUser.FormattedAddress())
 
 	// Verify initial balance
@@ -561,9 +550,7 @@ func TestXionPlatformMinDirect(t *testing.T) {
 		}, time.Second*11, time.Second, "failed to reach status PASSED after 11s")
 
 		// Wait for execution
-		currentHeight, err := xion.Height(ctx)
-		require.NoError(t, err)
-		testutil.WaitForBlocks(ctx, int(currentHeight)+5, xion)
+		require.NoError(t, testutil.WaitForBlocks(ctx, 5, xion))
 
 		// Verify the platform minimum was actually set
 		minimums, err := testlib.ExecQuery(t, ctx, xion.GetNode(), "xion", "platform-minimum")

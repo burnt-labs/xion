@@ -50,8 +50,7 @@ func TestZKAddAuthenticators(t *testing.T) {
 	xionUser, err := ibctest.GetAndFundTestUserWithMnemonic(ctx, "zk-aa-auth", testlib.DeployerMnemonic, fundAmount, xion)
 	require.NoError(t, err)
 
-	currentHeight, _ := xion.Height(ctx)
-	err = testutil.WaitForBlocks(ctx, int(currentHeight)+8, xion)
+	err = testutil.WaitForBlocks(ctx, 8, xion)
 	require.NoError(t, err)
 
 	seedDKIMRecords(t, ctx, xion, xionUser, proposalTracker)
