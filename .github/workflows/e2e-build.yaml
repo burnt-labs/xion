@@ -17,10 +17,10 @@ jobs:
       E2E_BIN_DIR: ${{ github.workspace }}/build/e2e
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Set up Go
-        uses: actions/setup-go@v7
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: "e2e_tests/go.mod"
           cache: false
@@ -41,7 +41,7 @@ jobs:
       # archives are already compressed.
 
       - name: Upload abstract-account
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: e2e-linux-amd64-abstract-account
           path: build/e2e/abstract-account.tar.zst
@@ -50,7 +50,7 @@ jobs:
           retention-days: 7
 
       - name: Upload app
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: e2e-linux-amd64-app
           path: build/e2e/app.tar.zst
@@ -59,7 +59,7 @@ jobs:
           retention-days: 7
 
       - name: Upload dkim
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: e2e-linux-amd64-dkim
           path: build/e2e/dkim.tar.zst
@@ -68,7 +68,7 @@ jobs:
           retention-days: 7
 
       - name: Upload ibc
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: e2e-linux-amd64-ibc
           path: build/e2e/ibc.tar.zst
@@ -77,7 +77,7 @@ jobs:
           retention-days: 7
 
       - name: Upload indexer
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: e2e-linux-amd64-indexer
           path: build/e2e/indexer.tar.zst
@@ -86,7 +86,7 @@ jobs:
           retention-days: 7
 
       - name: Upload jwk
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: e2e-linux-amd64-jwk
           path: build/e2e/jwk.tar.zst
@@ -95,7 +95,7 @@ jobs:
           retention-days: 7
 
       - name: Upload xion
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: e2e-linux-amd64-xion
           path: build/e2e/xion.tar.zst
@@ -104,7 +104,7 @@ jobs:
           retention-days: 7
 
       - name: Upload zk
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: e2e-linux-amd64-zk
           path: build/e2e/zk.tar.zst
