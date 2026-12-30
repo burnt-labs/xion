@@ -61,16 +61,17 @@ test-zk-all: .ensure-docker-image
 	@cd ./e2e_tests/zk && go test -mod=readonly -tags='ledger test_ledger_mock' -ldflags="-w" -v ./...
 
 # Compile each e2e test directory once and pack it as <dir>.tar.zst together with
-# the shared libraries it links, so the archive runs on a machine without the Go
-# module cache or libc++.
+# every shared library it links outside glibc and libgcc, so the archive runs on
+# a machine without the Go module cache or libc++.
 test-e2e-build: override E2E_BIN_DIR := $(abspath $(or $(E2E_BIN_DIR),build/e2e))
 test-e2e-build: barretenberg-build-wrapper
 	@mkdir -p "$(E2E_BIN_DIR)/lib"
 	@cd ./e2e_tests && go vet -mod=readonly $(E2E_VET) -tags='$(E2E_TAGS)' $(addprefix ./,$(E2E_DIRS))
 	@cd ./e2e_tests && go test -c -mod=readonly -tags='$(E2E_TAGS)' -ldflags="-w -s" -o "$(E2E_BIN_DIR)/" $(addprefix ./,$(E2E_DIRS))
 	@set -e; cd "$(E2E_BIN_DIR)"; for d in $(E2E_DIRS); do \
-		libs=$$(ldd "$$d.test" | awk '$$1 ~ /^(libwasmvm|libc\+\+)/ { print $$3 }'); \
-		[ "$$(echo "$$libs" | grep -c '^/')" -eq 3 ] || { echo "$$d.test: expected libwasmvm, libc++ and libc++abi, got: $$libs" >&2; exit 1; }; \
+		libs=$$(ldd "$$d.test" | awk '$$2 == "=>" && $$1 !~ /^(libc|libm|libdl|librt|libpthread|libgcc_s)\.so/ { print $$3 }'); \
+		case "$$libs" in *libwasmvm*) ;; *) echo "$$d.test: ldd lists no libwasmvm: $$libs" >&2; exit 1;; esac; \
+		case "$$libs" in *not*) echo "$$d.test: a shared library is missing: $$libs" >&2; exit 1;; esac; \
 		cp -Lf $$libs lib/; \
 		tar -cf - "$$d.test" lib | zstd -q -T0 -6 -f -o "$$d.tar.zst"; \
 	done
