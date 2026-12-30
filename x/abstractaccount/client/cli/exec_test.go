@@ -320,12 +320,16 @@ func TestQueryAccountsByAuthenticatorPrintsResponse(t *testing.T) {
 	cmd := subcommand(t, cli.GetQueryCmd(), "accounts-by-authenticator")
 	withClientContext(cmd, clientCtx)
 	require.NoError(t, cmd.Flags().Set(flags.FlagLimit, "7"))
+	// The response prints next_key in base64, and the flag takes it as printed.
+	nextKey := []byte{0x00, 0xff, 0x10}
+	require.NoError(t, cmd.Flags().Set(flags.FlagPageKey, base64.StdEncoding.EncodeToString(nextKey)))
 
 	const lookup = `{"Jwt":{"aud":"a","sub":"s"}}`
 	require.NoError(t, cmd.RunE(cmd, []string{lookup}))
 
 	require.Equal(t, []byte(lookup), srv.byAuthenticatorReq.Authenticator)
 	require.Equal(t, uint64(7), srv.byAuthenticatorReq.Pagination.Limit)
+	require.Equal(t, nextKey, srv.byAuthenticatorReq.Pagination.Key)
 	var printed types.QueryAccountsByAuthenticatorResponse
 	require.NoError(t, clientCtx.Codec.UnmarshalJSON(out.Bytes(), &printed))
 	require.Equal(t, srv.byAuthenticator.Accounts, printed.Accounts)
@@ -338,6 +342,15 @@ func TestQueryAccountsByAuthenticatorRejectsBadPagination(t *testing.T) {
 	withClientContext(cmd, clientCtx)
 	require.NoError(t, cmd.Flags().Set(flags.FlagPage, "2"))
 	require.NoError(t, cmd.Flags().Set(flags.FlagOffset, "3"))
+
+	require.Error(t, cmd.RunE(cmd, []string{`{"Jwt":{"aud":"a","sub":"s"}}`}))
+}
+
+func TestQueryAccountsByAuthenticatorRejectsBadPageKey(t *testing.T) {
+	clientCtx, _ := newQueryClientContext(t, &stubQueryServer{})
+	cmd := subcommand(t, cli.GetQueryCmd(), "accounts-by-authenticator")
+	withClientContext(cmd, clientCtx)
+	require.NoError(t, cmd.Flags().Set(flags.FlagPageKey, "not base64"))
 
 	require.Error(t, cmd.RunE(cmd, []string{`{"Jwt":{"aud":"a","sub":"s"}}`}))
 }

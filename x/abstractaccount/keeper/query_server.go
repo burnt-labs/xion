@@ -80,6 +80,29 @@ const maxAuthenticatorLookupSize = 128 * 1024
 // authenticator.
 const maxAccountLookupPageSize = query.DefaultLimit
 
+// accountLookupPage returns the page to read for a lookup. It refuses offsets
+// and total counts, because query.Paginate reads every entry they cover. It
+// also sets the default limit, because query.Paginate counts all entries when
+// the limit is zero.
+func accountLookupPage(req *query.PageRequest) (*query.PageRequest, error) {
+	if req == nil {
+		return &query.PageRequest{Limit: maxAccountLookupPageSize}, nil
+	}
+	if req.Offset != 0 || req.CountTotal {
+		return nil, types.ErrInvalidAuthenticatorLookup.Wrap(
+			"offset and count_total are not supported, use next_key to read the next page")
+	}
+	if req.Limit > maxAccountLookupPageSize {
+		return nil, types.ErrInvalidAuthenticatorLookup.Wrapf(
+			"page size must be at most %d, got %d", maxAccountLookupPageSize, req.Limit)
+	}
+	page := *req
+	if page.Limit == 0 {
+		page.Limit = maxAccountLookupPageSize
+	}
+	return &page, nil
+}
+
 func (qs queryServer) AccountsByAuthenticator(
 	goCtx context.Context, req *types.QueryAccountsByAuthenticatorRequest,
 ) (*types.QueryAccountsByAuthenticatorResponse, error) {
@@ -90,9 +113,9 @@ func (qs queryServer) AccountsByAuthenticator(
 		return nil, types.ErrInvalidAuthenticatorLookup.Wrapf(
 			"authenticator must have 1 to %d bytes, got %d", maxAuthenticatorLookupSize, len(req.Authenticator))
 	}
-	if req.Pagination != nil && req.Pagination.Limit > maxAccountLookupPageSize {
-		return nil, types.ErrInvalidAuthenticatorLookup.Wrapf(
-			"page size must be at most %d, got %d", maxAccountLookupPageSize, req.Pagination.Limit)
+	page, err := accountLookupPage(req.Pagination)
+	if err != nil {
+		return nil, err
 	}
 	ref, err := authenticator.LookupRefKey(req.Authenticator)
 	if err != nil {
@@ -102,7 +125,7 @@ func (qs queryServer) AccountsByAuthenticator(
 
 	var accounts []types.AccountAuthenticatorRef
 	store := prefix.NewStore(ctx.KVStore(qs.k.storeKey), authenticatorIndexPrefix(ref))
-	pageRes, err := query.Paginate(store, req.Pagination, func(key, _ []byte) error {
+	pageRes, err := query.Paginate(store, page, func(key, _ []byte) error {
 		account, id, err := parseAccountRef(key)
 		if err != nil {
 			return err
