@@ -97,8 +97,7 @@ func RunZKEmailAuthenticatorAssertions(t *testing.T, cfg ZKEmailAssertionConfig)
 		require.NoError(t, err)
 	}
 
-	currentHeight, _ := xion.Height(ctx)
-	err = testutil.WaitForBlocks(ctx, int(currentHeight)+8, xion)
+	err = testutil.WaitForBlocks(ctx, 8, xion)
 	require.NoError(t, err)
 	t.Logf("Using xion user %s for ZKEmail test", xionUser.FormattedAddress())
 

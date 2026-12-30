@@ -380,8 +380,7 @@ func TestAABasic(t *testing.T) {
 	fundAmount := math.NewInt(10_000_000)
 	xionUser, err := ibctest.GetAndFundTestUserWithMnemonic(ctx, "default", testlib.DeployerMnemonic, fundAmount, xion)
 	require.NoError(t, err)
-	currentHeight, _ := xion.Height(ctx)
-	err = testutil.WaitForBlocks(ctx, int(currentHeight)+8, xion)
+	err = testutil.WaitForBlocks(ctx, 8, xion)
 	require.NoError(t, err)
 	t.Logf("created xion user %s", xionUser.FormattedAddress())
 
@@ -608,8 +607,7 @@ func TestAAClientEvent(t *testing.T) {
 	fundAmount := math.NewInt(10_000_000)
 	xionUser, err := ibctest.GetAndFundTestUserWithMnemonic(ctx, "default", testlib.DeployerMnemonic, fundAmount, xion)
 	require.NoError(t, err)
-	currentHeight, _ := xion.Height(ctx)
-	err = testutil.WaitForBlocks(ctx, int(currentHeight)+8, xion)
+	err = testutil.WaitForBlocks(ctx, 8, xion)
 	require.NoError(t, err)
 	t.Logf("created xion user %s", xionUser.FormattedAddress())
 

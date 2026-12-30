@@ -88,8 +88,7 @@ func TestIBCMinFeeMultiDenom(t *testing.T) {
 
 	xionUser := users[0]
 	osmoUser := usersB[0]
-	currentHeight, _ := chain.Height(ctx)
-	testutil.WaitForBlocks(ctx, int(currentHeight)+8, chain)
+	require.NoError(t, testutil.WaitForBlocks(ctx, 8, chain))
 	t.Logf("created xion user %s", xionUser.FormattedAddress())
 
 	xionUserBalInitial, err := chain.GetBalance(ctx, xionUser.FormattedAddress(), chain.Config().Denom)
@@ -145,9 +144,7 @@ func TestIBCMinFeeMultiDenom(t *testing.T) {
 	require.NoError(t, err)
 
 	// Wait for a few blocks to ensure the proposal changes take effect
-	currentHeight, err = chain.Height(ctx)
-	require.NoError(t, err)
-	testutil.WaitForBlocks(ctx, int(currentHeight)+3, chain)
+	require.NoError(t, testutil.WaitForBlocks(ctx, 3, chain))
 
 	recipientKeyName := "recipient-key"
 	err = chain.CreateKey(ctx, recipientKeyName)

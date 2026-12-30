@@ -43,8 +43,7 @@ func TestAppMintNoInflationNoFees(t *testing.T) {
 	xion := testlib.BuildXionChainWithSpec(t, chainSpec)
 
 	// Wait for some blocks and check if that supply stays the same
-	chainHeight, _ := xion.Height(ctx)
-	testutil.WaitForBlocks(ctx, int(chainHeight)+10, xion)
+	require.NoError(t, testutil.WaitForBlocks(ctx, 10, xion)) // the harness needs height 12; the chain starts at 3 or more
 
 	assertion := func(t *testing.T, provision math.LegacyDec, feesAccrued int64, tokenChange int64) {
 		require.Equal(t, math.NewInt(0), math.NewInt(tokenChange))
@@ -70,8 +69,7 @@ func TestAppMintInflationNoFees(t *testing.T) {
 
 	xion := testlib.BuildXionChain(t)
 
-	chainHeight, _ := xion.Height(ctx)
-	testutil.WaitForBlocks(ctx, int(chainHeight)+10, xion)
+	require.NoError(t, testutil.WaitForBlocks(ctx, 10, xion)) // the harness needs height 12; the chain starts at 3 or more
 	assertion := func(t *testing.T, provision math.LegacyDec, feesAccrued int64, tokenChange int64) {
 		require.Truef(t, provision.TruncateInt().GT(math.NewInt(feesAccrued)), "provision should be greater if tokens where minted, provision: %s, fees accrued:%s", provision.TruncateInt(), feesAccrued)
 		// We have minted tokens because the fees accrued is less than the block provision

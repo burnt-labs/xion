@@ -35,8 +35,7 @@ func TestAppTokenFactory(t *testing.T) {
 	xionUser2 := users[1]
 	uaddr2 := xionUser2.FormattedAddress()
 
-	currentHeight, _ := xion.Height(ctx)
-	testutil.WaitForBlocks(ctx, int(currentHeight)+8, xion)
+	require.NoError(t, testutil.WaitForBlocks(ctx, 8, xion))
 
 	t.Logf("created xion user %s", uaddr)
 	t.Logf("created xion user 2 %s", uaddr2)
