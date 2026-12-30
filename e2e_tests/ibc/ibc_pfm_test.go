@@ -67,11 +67,11 @@ func TestIBCPacketForward(t *testing.T) {
 		relayerName = "relayer"
 	)
 
-	r := interchaintest.NewBuiltinRelayerFactory(
+	r := testlib.KeepRelayerLog(t, client, interchaintest.NewBuiltinRelayerFactory(
 		ibc.CosmosRly,
 		zaptest.NewLogger(t),
 		relayer.StartupFlags("-b", "1"),
-	).Build(t, client, network)
+	).Build(t, client, network))
 
 	ic := interchaintest.NewInterchain().
 		AddChain(osmosisA).

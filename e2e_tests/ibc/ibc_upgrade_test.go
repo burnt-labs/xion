@@ -94,7 +94,7 @@ func TestIBCUpgrade(t *testing.T) {
 		zaptest.NewLogger(t),
 	)
 
-	r := rf.Build(t, client, network)
+	r := testlib.KeepRelayerLog(t, client, rf.Build(t, client, network))
 
 	ic := interchaintest.NewInterchain().
 		AddChain(chain).
