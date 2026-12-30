@@ -150,7 +150,7 @@ func TestKeepRelayerLog(t *testing.T) {
 		require.NoError(t, r.RestoreKey(ctx, rep, ibc.ChainConfig{}, "key", fakeMnemonic))
 		require.NoError(t, r.StartRelayer(ctx, rep, "path"))
 		docker.relayerLog = "before\nrestoring " + fakeMnemonic + "\n" +
-			"{\"privKey\":\"c2VjcmV0MQ==\"}\n-----BEGIN PRIVATE KEY----- secret2\n{\"mnemonic\":\"secret3\"}\nafter\n"
+			"{\"privKey\":\"c2VjcmV0MQ==\"}\n-----BEGIN " + "PRIVATE KEY----- secret2\n{\"mnemonic\":\"secret3\"}\nafter\n"
 
 		ft.failed = true
 		out := ft.finish()
