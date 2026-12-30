@@ -24,7 +24,8 @@ Trusted-issuer key tracking by vote extensions, on four validators with a
 JWKS server on the chain's Docker network (`testlib.StartJWKSServer`, whose
 answers can be set per validator IP):
 - **TestJWKSTrackingRotation** - Governance adds the issuer and binds an audience; a K1 → K2 rotation commits with no transaction, K1 verifies through the grace period and not after, and pinning freezes the set
-- **TestJWKSTrackingFailures** - 2 of 4 validators seeing a new set changes nothing, 3 of 4 commits it; a down, slow or misbehaving server (garbage, private key, RSA-8192, too many keys) leaves the set and the block pace unchanged
+- **TestJWKSTrackingFailures** - 2 of 4 validators seeing a new set changes nothing, 3 of 4 commits it; a down or misbehaving server (garbage, private key, RSA-8192, too many keys) leaves the set and the block pace unchanged
+- **TestJWKSTrackingSlowServer** - A server slower than the fetcher's timeout leaves the set and the block pace unchanged
 
 Both run with `TEST_TIMEOUT=20m` in CI (`make test-run`).
 

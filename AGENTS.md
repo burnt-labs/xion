@@ -40,7 +40,8 @@ To republish only the apt/yum/apk packages for a release that is already out (fo
 | `binaries-linux.yaml` | Build Linux binaries |
 | `tests.yaml` | Run unit tests |
 | `golangci-lint.yaml` | Lint |
-| `e2e-tests.yaml` | End-to-end tests |
+| `e2e-build.yaml` | Compile the end-to-end test binaries once |
+| `e2e-tests.yaml` | End-to-end tests; every leg runs a prebuilt binary |
 | `docker-build.yaml` / `docker-push.yaml` | Docker image build/push |
 | `exec-goreleaser.yaml` | GoReleaser execution |
 | `trigger-types.yaml` | Calls xion-types release workflow |

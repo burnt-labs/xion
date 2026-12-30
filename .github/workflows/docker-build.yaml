@@ -17,7 +17,9 @@ on:
 jobs:
   build-docker-images:
     name: Build ${{ matrix.os }}/${{ matrix.arch }}
-    runs-on: ${{ matrix.arch == 'arm64' && 'ubicloud-standard-4-arm' || 'ubicloud-standard-4' }}
+    # Compiling xiond is most of this job. The e2e tests wait for the amd64
+    # image, and on 4 cores the arm64 build outlasted nearly every e2e leg.
+    runs-on: ${{ matrix.arch == 'arm64' && 'ubicloud-standard-8-arm' || 'ubicloud-standard-16' }}
 
     strategy:
       fail-fast: false

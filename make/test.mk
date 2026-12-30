@@ -5,6 +5,13 @@ BINDIR ?= $(GOPATH)/bin
 export XION_IMAGE ?= xiond:local
 # TEST_TIMEOUT bounds one test-run; long suites (the upgrade tests) raise it.
 TEST_TIMEOUT ?= 10m
+# Prebuilt e2e test binaries: test-e2e-build writes them here, and test-run uses
+# them when E2E_BIN_DIR is set (CI). Without it test-run compiles as go test does.
+E2E_BIN_DIR ?=
+E2E_DIRS := abstract-account app dkim ibc indexer jwk xion zk
+E2E_TAGS := ledger test_ledger_mock
+# The analyzers go test runs before a test; go test -c skips them.
+E2E_VET := -atomic -bool -buildtags -directive -errorsas -ifaceassert -nilfunc -printf -stringintconv -tests
 
 # Target to ensure Docker image exists (only runs once when needed)
 .ensure-docker-image:
@@ -53,9 +60,30 @@ test-indexer-all: .ensure-docker-image
 test-zk-all: .ensure-docker-image
 	@cd ./e2e_tests/zk && go test -mod=readonly -tags='ledger test_ledger_mock' -ldflags="-w" -v ./...
 
+# Compile each e2e test directory once and pack it as <dir>.tar.zst together with
+# every shared library it links outside glibc and libgcc, so the archive runs on
+# a machine without the Go module cache or libc++.
+test-e2e-build: override E2E_BIN_DIR := $(abspath $(or $(E2E_BIN_DIR),build/e2e))
+test-e2e-build: barretenberg-build-wrapper
+	@mkdir -p "$(E2E_BIN_DIR)/lib"
+	@cd ./e2e_tests && go vet -mod=readonly $(E2E_VET) -tags='$(E2E_TAGS)' $(addprefix ./,$(E2E_DIRS))
+	@cd ./e2e_tests && go test -c -mod=readonly -tags='$(E2E_TAGS)' -ldflags="-w -s" -o "$(E2E_BIN_DIR)/" $(addprefix ./,$(E2E_DIRS))
+	@set -e; cd "$(E2E_BIN_DIR)"; for d in $(E2E_DIRS); do \
+		libs=$$(ldd "$$d.test" | awk '$$2 == "=>" && $$1 !~ /^(libc|libm|libdl|librt|libpthread|libgcc_s)\.so/ { print $$3 }'); \
+		case "$$libs" in *libwasmvm*) ;; *) echo "$$d.test: ldd lists no libwasmvm: $$libs" >&2; exit 1;; esac; \
+		case "$$libs" in *not*) echo "$$d.test: a shared library is missing: $$libs" >&2; exit 1;; esac; \
+		cp -Lf $$libs lib/; \
+		tar -cf - "$$d.test" lib | zstd -q -T0 -6 -f -o "$$d.tar.zst"; \
+	done
+	@ls -l "$(E2E_BIN_DIR)"
+
 test-run: .ensure-docker-image
 	@echo "Running test: $(TEST_NAME) in directory: $(DIR_NAME)"
+ifneq ($(strip $(E2E_BIN_DIR)),)
+	@cd ./e2e_tests/$(DIR_NAME) && LD_LIBRARY_PATH="$(abspath $(E2E_BIN_DIR))/lib" "$(abspath $(E2E_BIN_DIR))/$(DIR_NAME).test" -test.paniconexit0 -test.failfast -test.v -test.timeout $(TEST_TIMEOUT) -test.run "$(TEST_NAME)"
+else
 	@cd ./e2e_tests/$(DIR_NAME) && go test -mod=readonly -tags='ledger test_ledger_mock' -ldflags="-w" -failfast -v -timeout $(TEST_TIMEOUT) -run "$(TEST_NAME)" ./...
+endif
 
 # Abstract Account Module Tests
 test-aa-basic:
@@ -361,7 +389,7 @@ test-sim-deterministic: runsim
 	@$(BINDIR)/runsim -Jobs=4 -SimAppPkg=$(SIMAPP) -ExitOnFail 1 1 TestAppStateDeterminism
 
 .PHONY: test test-all test-unit test-race benchmark \
-        test-run test-e2e-all \
+        test-run test-e2e-build test-e2e-all \
         test-aa-all test-app-all test-dkim-all test-jwk-all test-xion-all test-indexer-all test-zk-all \
         test-aa-basic test-aa-client-event test-aa-jwt-cli \
         test-aa-multi-auth test-aa-panic \
@@ -419,6 +447,7 @@ help-test:
 	@echo "  test-e2e                   Run all e2e tests (deprecated - use test-e2e-all)"
 	@echo "  test-e2e-all               Run all e2e tests"
 	@echo "  test-run                   Run specific e2e test"
+	@echo "  test-e2e-build             Compile the e2e test binaries once into E2E_BIN_DIR (test-run reuses them)"
 	@echo ""
 	@echo "E2E Tests by Module:"
 	@echo "  test-e2e-abstract-account  Run all Abstract Account module tests (deprecated - use test-aa-all)"

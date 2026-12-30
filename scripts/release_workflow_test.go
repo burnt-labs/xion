@@ -1166,6 +1166,9 @@ func TestE2EWaitsOnlyForTheImageItLoads(t *testing.T) {
 		t.Fatalf("build-test.yaml must build amd64 and arm64 in separate docker-build calls, got %v", byArch)
 	}
 	deps := releaseNeeds(t, jobs["e2e-tests"])
+	if !slices.Contains(deps, "build-e2e") {
+		t.Error("e2e tests can start before their binaries exist")
+	}
 	if !slices.Contains(deps, amd) {
 		t.Error("e2e tests can start before the amd64 image exists")
 	}
@@ -1181,6 +1184,76 @@ func TestE2EWaitsOnlyForTheImageItLoads(t *testing.T) {
 	for name, j := range readReleaseWorkflow(t, "create-release.yaml") {
 		if j.Uses == dockerBuild && j.With["arch"] != nil {
 			t.Errorf("create-release.yaml %s narrows the docker build to %v; the release pushes and scans both", name, j.With["arch"])
+		}
+	}
+}
+
+// The e2e matrix has about 50 legs, and compiling the test binary took each of
+// them longer than most of the tests. e2e-build.yaml compiles every directory
+// once, beside the Docker image, and the legs only run the result.
+func TestE2ERunsPrebuiltBinaries(t *testing.T) {
+	const e2eBuild = "./.github/workflows/e2e-build.yaml"
+	uploaded := map[string]bool{}
+	for _, step := range readReleaseWorkflow(t, "e2e-build.yaml")["build"].Steps {
+		if !strings.HasPrefix(step.Uses, "actions/upload-artifact@") {
+			continue
+		}
+		name, _ := step.With["name"].(string)
+		dir := strings.TrimPrefix(name, "e2e-linux-amd64-")
+		if path, _ := step.With["path"].(string); path != "build/e2e/"+dir+".tar.zst" {
+			t.Errorf("artifact %q uploads %q", name, path)
+		}
+		uploaded[dir] = true
+	}
+
+	b, err := os.ReadFile(filepath.Join("..", ".github", "workflows", "e2e-tests.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var w struct {
+		Jobs map[string]struct {
+			Strategy struct {
+				Matrix struct {
+					Test []struct {
+						Dir string `json:"dir"`
+					} `json:"test"`
+				} `json:"matrix"`
+			} `json:"strategy"`
+		} `json:"jobs"`
+	}
+	if err := yaml.Unmarshal(b, &w); err != nil {
+		t.Fatal(err)
+	}
+	legs := w.Jobs["e2e-tests"].Strategy.Matrix.Test
+	if len(legs) == 0 {
+		t.Fatal("no e2e matrix legs")
+	}
+	mk, err := os.ReadFile(filepath.Join("..", "make", "test.mk"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := regexp.MustCompile(`(?m)^E2E_DIRS := (.+)$`).FindSubmatch(mk)
+	if m == nil {
+		t.Fatal("make/test.mk has no E2E_DIRS")
+	}
+	built := strings.Fields(string(m[1]))
+	for _, leg := range legs {
+		if !uploaded[leg.Dir] || !slices.Contains(built, leg.Dir) {
+			t.Errorf("e2e leg directory %q is not both built (%v) and uploaded (%v)", leg.Dir, built, uploaded)
+		}
+	}
+
+	e2e := readReleaseWorkflow(t, "e2e-tests.yaml")["e2e-tests"]
+	if run, _ := releaseStepByName(t, e2e, "Run e2e test"); run.Env["E2E_BIN_DIR"] == nil {
+		t.Error("the e2e legs compile their own test binary: E2E_BIN_DIR is not set")
+	}
+	for _, name := range []string{"build-test.yaml", "create-release.yaml"} {
+		jobs := readReleaseWorkflow(t, name)
+		if jobs["build-e2e"].Uses != e2eBuild {
+			t.Errorf("%s: build-e2e does not call %s", name, e2eBuild)
+		}
+		if !slices.Contains(releaseNeeds(t, jobs["e2e-tests"]), "build-e2e") {
+			t.Errorf("%s: e2e tests can start before their binaries exist", name)
 		}
 	}
 }
