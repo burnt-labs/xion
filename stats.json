@@ -20,7 +20,7 @@
     "already_posted": 0,
     "by_severity": {
       "held": {
-        "low": 161
+        "low": 181
       },
       "killed": {
         "high": 1,
@@ -28,19 +28,19 @@
       },
       "posted": {
         "low": 1,
-        "medium": 38
+        "medium": 40
       },
       "raised": {
         "high": 1,
-        "low": 161,
-        "medium": 42
+        "low": 181,
+        "medium": 44
       }
     },
-    "duration_s": 21671.7,
-    "held": 161,
+    "duration_s": 22964.1,
+    "held": 181,
     "held_by_stage": {
       "no_scenario": 0,
-      "scanner_dismissed": 161,
+      "scanner_dismissed": 181,
       "unreachable": 0
     },
     "killed": 4,
@@ -53,29 +53,29 @@
     },
     "outcomes": {
       "empty-diff": 29,
-      "posted": 163,
+      "posted": 172,
       "triage-skip": 7
     },
     "outside_diff": 1,
-    "posted": 39,
+    "posted": 41,
     "pre_existing": 6,
-    "raised": 204,
+    "raised": 226,
     "refuted": 3,
-    "reviews": 199,
+    "reviews": 208,
     "tokens": {
-      "billed_input": 111193110,
-      "cache_read": 22690360,
+      "billed_input": 118005294,
+      "cache_read": 24414306,
       "cache_write": 0,
-      "input": 111193110,
-      "output": 565240
+      "input": 118005294,
+      "output": 603549
     },
     "tokens_per_posted_finding": {
-      "billed_input": 2851105,
-      "output": 14493
+      "billed_input": 2878178,
+      "output": 14721
     },
     "window_days": 30
   },
-  "generated_at": "2026-12-30T02:40:50+00:00",
+  "generated_at": "2026-12-31T02:40:58+00:00",
   "users": {
     "2xburnt": {
       "accepts": 1,
