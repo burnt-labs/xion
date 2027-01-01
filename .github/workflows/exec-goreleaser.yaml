@@ -95,10 +95,23 @@ jobs:
           fi
           echo "flags=$SKIP" >> "$GITHUB_OUTPUT"
 
+      - name: Determine changelog base
+        id: changelog-base
+        # A historical line has no generated changelog, a branch run no release tag.
+        if: ${{ !inputs.historical && github.ref_type == 'tag' }}
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          # By default GoReleaser compares with the previous git tag, which may
+          # never have been deployed. Compare with the version that is live.
+          base=$(scripts/changelog-base.sh "$RELEASE_TAG")
+          echo "tag=$base" >> "$GITHUB_OUTPUT"
+
       - name: Run GoReleaser
         uses: goreleaser/goreleaser-action@v7
         env:
           GORELEASER_CURRENT_TAG: ${{ github.ref_name }}
+          GORELEASER_PREVIOUS_TAG: ${{ steps.changelog-base.outputs.tag }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           HOMEBREW_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
           RELEASE_OWNER: ${{ github.repository_owner }}

@@ -502,6 +502,136 @@ func TestReleaseTagGuard(t *testing.T) {
 	}
 }
 
+// TestChangelogBaseIsWired checks that GoReleaser gets the base from the script.
+func TestChangelogBaseIsWired(t *testing.T) {
+	j := readReleaseWorkflow(t, "exec-goreleaser.yaml")["build-release"]
+	step, at := releaseStepByName(t, j, "Determine changelog base")
+	run, runAt := releaseStepByName(t, j, "Run GoReleaser")
+	if at > runAt {
+		t.Fatal("the changelog base must be known before GoReleaser runs")
+	}
+	if !strings.Contains(step.Run, `scripts/changelog-base.sh "$RELEASE_TAG"`) || step.Env["RELEASE_TAG"] != "${{ github.ref_name }}" {
+		t.Fatalf("unexpected changelog base step: %+v", step)
+	}
+	if got := run.Env["GORELEASER_PREVIOUS_TAG"]; got != "${{ steps.changelog-base.outputs.tag }}" {
+		t.Fatalf("GoReleaser does not use the changelog base: %v", got)
+	}
+}
+
+// TestChangelogBase runs the script in a throwaway repository with a fake curl.
+// The base must be the recommended version of the live upgrade on the release's
+// own network: testnet for a candidate, mainnet for a final version.
+func TestChangelogBase(t *testing.T) {
+	script, err := filepath.Abs("changelog-base.sh")
+	if err != nil {
+		t.Fatal(err)
+	}
+	repo := t.TempDir()
+	git := func(args ...string) {
+		t.Helper()
+		cmd := exec.Command("git", append([]string{
+			"-c", "user.name=test", "-c", "user.email=test@example.com",
+			"-c", "commit.gpgsign=false", "-c", "tag.gpgsign=false", "-c", "core.hooksPath=/dev/null",
+		}, args...)...)
+		cmd.Dir = repo
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v\n%s", args, err, out)
+		}
+	}
+	commit := func(tags ...string) {
+		git("commit", "-q", "--allow-empty", "-m", tags[0])
+		for _, tag := range tags {
+			git("tag", "-a", "-m", tag, tag)
+		}
+	}
+	git("init", "-q", "-b", "main")
+	commit("v34.0.0")
+	commit("v35.0.0-rc5")
+	commit("v35.0.0-rc6", "v35.0.1")
+	commit("v36.0.0-rc1")
+	commit("v36.0.0-rc2", "v36.0.0")
+	commit("v36.0.1") // released, never recommended
+	commit("v37.0.0-rc1")
+	git("checkout", "-q", "-b", "hotfix", "v35.0.1")
+	commit("v35.0.2")
+
+	const (
+		mainnet = "xion-mainnet-1"
+		testnet = "xion-testnet-2"
+	)
+	for name, tc := range map[string]struct {
+		tag, want   string
+		live        map[string]string // network: version its node reports
+		recommended map[string]string // network/upgrade: recommended tag
+		warns       bool
+	}{
+		"final version starts at mainnet": {
+			tag: "v36.0.0", want: "v35.0.1",
+			live:        map[string]string{mainnet: "v35.0.1", testnet: "v36.0.0-rc1"},
+			recommended: map[string]string{mainnet + "/v35": "v35.0.1", testnet + "/v36": "v36.0.0-rc1"},
+		},
+		"candidate starts at testnet": {
+			tag: "v36.0.0-rc2", want: "v36.0.0-rc1",
+			live:        map[string]string{mainnet: "v35.0.1", testnet: "v36.0.0-rc1"},
+			recommended: map[string]string{mainnet + "/v35": "v35.0.1", testnet + "/v36": "v36.0.0-rc1"},
+		},
+		"recommended version wins over an older one a node still runs": {
+			tag: "v36.0.0-rc1", want: "v35.0.0-rc6",
+			live:        map[string]string{testnet: "v35.0.0-rc5"},
+			recommended: map[string]string{testnet + "/v35": "v35.0.0-rc6"},
+		},
+		"a release that was never deployed is not the base": {
+			tag: "v37.0.0-rc1", want: "v36.0.0-rc2",
+			live:        map[string]string{testnet: "v36.0.0-rc2"},
+			recommended: map[string]string{testnet + "/v36": "v36.0.0-rc2"},
+		},
+		"rebuild of the live version starts at the upgrade before it": {
+			tag: "v36.0.0", want: "v35.0.1",
+			live:        map[string]string{mainnet: "v36.0.0"},
+			recommended: map[string]string{mainnet + "/v36": "v36.0.0", mainnet + "/v35": "v35.0.1"},
+		},
+		"patch for an older line": {
+			tag: "v35.0.2", want: "v35.0.1",
+			live:        map[string]string{mainnet: "v36.0.0"},
+			recommended: map[string]string{mainnet + "/v36": "v36.0.0", mainnet + "/v35": "v35.0.1"},
+		},
+		"unreachable network falls back with a warning": {
+			tag: "v36.0.0-rc2", want: "v35.0.1", warns: true,
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			dir := t.TempDir()
+			fake := "#!/usr/bin/env bash\nfor url; do :; done\ncase \"$url\" in\n"
+			for network, version := range tc.live {
+				fake += "https://api." + network + `.burnt.com/*) echo '{"application_version":{"version":"` + version + "\"}}' ;;\n"
+			}
+			for key, tag := range tc.recommended {
+				network, upgrade, _ := strings.Cut(key, "/")
+				fake += "*/" + network + "/main/releases/" + upgrade + `.json) echo '{"binaries":{"linux/amd64":"https://github.com/burnt-labs/xion/releases/download/` + tag + "/xiond.tar.gz?checksum=sha256:0\"}}' ;;\n"
+			}
+			fake += "*) exit 22 ;;\nesac\n"
+			if err := os.WriteFile(filepath.Join(dir, "curl"), []byte(fake), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			cmd := exec.Command(script, tc.tag)
+			cmd.Dir = repo
+			cmd.Env = append(os.Environ(), "PATH="+dir+string(os.PathListSeparator)+os.Getenv("PATH"))
+			var stderr strings.Builder
+			cmd.Stderr = &stderr
+			out, err := cmd.Output()
+			if err != nil {
+				t.Fatalf("%v\n%s", err, stderr.String())
+			}
+			if got := strings.TrimSpace(string(out)); got != tc.want {
+				t.Errorf("got %q, want %q\n%s", got, tc.want, stderr.String())
+			}
+			if got := strings.Contains(stderr.String(), "::warning::"); got != tc.warns {
+				t.Errorf("warning = %v, want %v\n%s", got, tc.warns, stderr.String())
+			}
+		})
+	}
+}
+
 func TestReleaseArtifactsRequired(t *testing.T) {
 	jobs := readReleaseWorkflow(t, "exec-goreleaser.yaml")
 	step, moveIndex := releaseStepByName(t, jobs["build-release"], "Move artifacts")
